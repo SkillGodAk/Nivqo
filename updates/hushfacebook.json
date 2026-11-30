@@ -1,9 +1,9 @@
 {
-  "created_at": "2026-11-27T03:33:12",
-  "description": "HushFacebook 0.25.0（128 項補丁），支援原版 Facebook 588.0.0.42.55，新增聊天室背景、分享到 Facebook 聊天室、社團貼文過濾、長影片側邊按鈕及多項 Reels 修正。保留 Nivqo 原有繁體中文、Messenger 按鈕路由和 Ed25519 簽章。",
-  "changelog_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/main/updates/hushfacebook-changelog.md",
+  "created_at": "2026-12-01T00:31:29",
+  "description": "HushFacebook 0.26.0（132 項補丁），適用 Facebook 588.0.0.42.55 原版。新增個人檔案搜尋、舊貼文過濾、限時動態控制與 Reels 版面修正。保留 Nivqo 繁中、Messenger 路由及原 Ed25519 簽章。",
+  "changelog_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/7b5742e8b884f4841462769daa355705b1fd0aec/updates/hushfacebook-changelog.md",
   "signature_download_url": "",
-  "download_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/4841d3c1f21840f01dd6e4fe9a81ece73541fc61/updates/bundles/hushfacebook.mpp",
-  "version": "0.25.0-nivqo.1",
+  "download_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/7b5742e8b884f4841462769daa355705b1fd0aec/updates/bundles/hushfacebook.mpp",
+  "version": "0.26.0-nivqo.1",
   "public_key": "fMGzMRGjstF23zuh75Ik2udYy4iBfajArK08d+qHd2U="
 }

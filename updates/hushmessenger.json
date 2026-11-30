@@ -1,9 +1,9 @@
 {
-  "created_at": "2026-11-27T03:33:12",
-  "description": "HushMessenger 0.31.0（129 項補丁、117 個控制項鍵值），支援相容原版 Messenger 588.1.0.66.98，新增 Instants 分頁、置頂訊息、自訂聊天音效、離線控制及安靜模式。保留 Nivqo 繁體中文和原 Ed25519 簽章。",
-  "changelog_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/main/updates/hushmessenger-changelog.md",
+  "created_at": "2026-12-01T00:31:29",
+  "description": "HushMessenger 0.32.0（145 項補丁、133 個控制項鍵值），適用 Messenger 588.1.0.66.98 原版。包含排程訊息與聊天設定，保留 Nivqo 繁中及原 Ed25519 簽章。",
+  "changelog_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/7b5742e8b884f4841462769daa355705b1fd0aec/updates/hushmessenger-changelog.md",
   "signature_download_url": "",
-  "download_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/4841d3c1f21840f01dd6e4fe9a81ece73541fc61/updates/bundles/hushmessenger.mpp",
-  "version": "0.31.0-nivqo.1",
+  "download_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/7b5742e8b884f4841462769daa355705b1fd0aec/updates/bundles/hushmessenger.mpp",
+  "version": "0.32.0-nivqo.1",
   "public_key": "fMGzMRGjstF23zuh75Ik2udYy4iBfajArK08d+qHd2U="
 }

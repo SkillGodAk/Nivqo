@@ -2,7 +2,7 @@ package app.morphe.manager.domain.repository
 
 import app.morphe.manager.data.room.bundles.PatchBundleEntity
 import app.morphe.manager.data.room.bundles.Source
-import app.morphe.manager.util.isPatcherOutdated
+import app.morphe.manager.util.isNewerVersion
 import io.ktor.http.Url
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,9 +50,9 @@ class NivqoLegacySourceMigrationTest {
         ))
     }
 
-    @Test fun officialNivqoCoreVersionsAreCompatibleWithBundledPatcher() {
-        assertFalse(isPatcherOutdated("2.1.0", "2.3.0")) // Facebook & Nivqo combined
-        assertFalse(isPatcherOutdated("2.2.0", "2.3.0")) // Messenger
-        assertTrue(isPatcherOutdated("2.4.0", "2.3.0")) // Real future incompatibility remains flagged
+    @Test fun requiredPatcherVersionOrderingIsCorrect() {
+        assertFalse(isNewerVersion("2.7.0", "2.1.0")) // Older requirement is not newer
+        assertFalse(isNewerVersion("2.7.0", "2.2.0")) // Older requirement is not newer
+        assertTrue(isNewerVersion("2.7.0", "2.8.0")) // Newer requirement must be flagged
     }
 }
