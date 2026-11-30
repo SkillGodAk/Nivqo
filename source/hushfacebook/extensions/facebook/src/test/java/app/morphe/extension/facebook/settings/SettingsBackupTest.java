@@ -163,20 +163,6 @@ public class SettingsBackupTest {
         out.put("hushfacebook_header_picture",
                 "it names the picture at the top of Home, whose shrunk copy only this install holds. A settings file "
                         + "can't carry the picture itself, and the name alone would point at nothing on another phone.");
-        out.put("hushfacebook_stories_tray_size",
-                "it is a width in dp picked for this phone's screen, which reads differently on another phone.");
-        out.put("hushfacebook_see_through_opacity",
-                "it is picked by eye for this phone's screen, and the same number reads darker on an AMOLED one.");
-        out.put("hushfacebook_text_box_darkness",
-                "it is picked by eye for this phone's screen, like See-through opacity, and the same number reads "
-                        + "darker on an AMOLED one.");
-        out.put("hushfacebook_burn_in_level",
-                "it is picked by eye for this phone's screen, like Box darkness, and how much a dimmed button can "
-                        + "show before it burns in differs between screens.");
-        out.put("hushfacebook_tab_bar_width",
-                "it is a size picked for this phone's screen, which reads differently on another phone.");
-        out.put("hushfacebook_tab_bar_height",
-                "it is a size picked for this phone's screen, which reads differently on another phone.");
         out.put("hushfacebook_in_app_proxy",
                 "it names a proxy on this phone or its network, often a VLESS app's local port. On a phone "
                         + "without that proxy, Facebook couldn't connect at all.");
@@ -194,9 +180,6 @@ public class SettingsBackupTest {
                 "it records the 3-dot menu rows this install's Facebook showed, which the hook writes, not a choice.");
         out.put("hushfacebook_seen_menu_tiles",
                 "it records the Menu tiles this install's Facebook showed, which the hook writes, not a choice.");
-        out.put("hushfacebook_chat_background_color",
-                "it waits for the settings file format to carry a one or two color code (#573), with its check "
-                        + "for a code that reads as a color.");
         out.put("hushfacebook_chat_backgrounds",
                 "it lists this account's chats by their keys, other people's ids among them, which a shared "
                         + "settings file shouldn't show.");
@@ -204,6 +187,9 @@ public class SettingsBackupTest {
                 "it records the last chat this install opened, which the hook writes, not a choice.");
         out.put("hushfacebook_reset_undo",
                 "it is the settings file Undo the reset puts back, which Reset settings writes, not a choice.");
+        out.put("hushfacebook_app_icon",
+                "it picks this phone's home screen icon (#467), which a settings file opened on another phone would swap "
+                        + "the next time Facebook goes to the background, without anyone picking it there.");
         return Collections.unmodifiableMap(out);
     }
 
@@ -213,7 +199,8 @@ public class SettingsBackupTest {
                 BaseSettings.DEBUG_LOG_FILTERS, BaseSettings.DEBUG_STACKTRACE, BaseSettings.DEBUG_TOAST_ON_ERROR,
                 BaseSettings.CAPTURE_JAVA_CRASHES, BaseSettings.MORPHE_LANGUAGE, BaseSettings.SHOW_MENU_ICONS,
                 BaseSettings.FIRST_TIME_APP_LAUNCHED, BaseSettings.EXPERIMENTAL_APP_CONFIRMED,
-                BaseSettings.CHECK_ENVIRONMENT_WARNINGS_ISSUED, BaseSettings.HIDE_QUICK_SETUPS);
+                BaseSettings.CHECK_ENVIRONMENT_WARNINGS_ISSUED, BaseSettings.HIDE_QUICK_SETUPS,
+                BaseSettings.SETTINGS_LANGUAGE);
     }
 
     private static final String EXPORT_ROW = "action_export_settings";
@@ -296,6 +283,14 @@ public class SettingsBackupTest {
         Settings.HEADER_TEXT_FONT.resetToDefault();
         Settings.ACCENT_CUSTOM.resetToDefault();
         Settings.LOGO_EMOJI.resetToDefault();
+        Settings.STORIES_TRAY_SIZE.resetToDefault();
+        Settings.BURN_IN_LEVEL.resetToDefault();
+        Settings.SEE_THROUGH_OPACITY.resetToDefault();
+        Settings.TAB_BAR_WIDTH.resetToDefault();
+        Settings.TAB_BAR_HEIGHT.resetToDefault();
+        Settings.TEXT_BOX_DARKNESS.resetToDefault();
+        Settings.POST_PICTURE_SIZE.resetToDefault();
+        Settings.COMMENT_PICTURE_SIZE.resetToDefault();
         Settings.SEEN_MENU_TILES.resetToDefault();
         Settings.SEEN_SHARE_ITEMS.resetToDefault();
         Settings.HIDDEN_POST_MENU_ITEMS.resetToDefault();
@@ -343,7 +338,7 @@ public class SettingsBackupTest {
         for (Setting<?> setting : SettingsBackup.VALUES) {
             assertFalse(setting.key + " is carried and kept out at once", VALUES_STAY_OUT.containsKey(setting.key));
         }
-        assertEquals(Arrays.<Setting<?>>asList(Settings.HIDDEN_WORDS, Settings.KEPT_WORDS, Settings.HIDDEN_SOURCES, Settings.HIDDEN_FEED_TYPES, Settings.HIDE_POSTS_OVER_REACTIONS, Settings.REEL_CLEAN_RETURN, Settings.BURN_IN_GUARD, Settings.BURN_IN_WAIT, Settings.GRAY_REELS_OVER, Settings.REEL_POST_DATE_STYLE, Settings.REELS_ORDER, Settings.HOLD_REACTION, Settings.COMMENTS_HEIGHT, Settings.RECENTLY_WATCHED_KEEP, Settings.HIDDEN_SHARE_ITEMS, Settings.HIDDEN_POST_MENU_ITEMS, Settings.HIDDEN_MENU_TILES, Settings.HOME_FEED, Settings.TAB_ORDER, Settings.AMOLED_BACKGROUND, Settings.AMOLED_LIGHT_BACKGROUND, Settings.HEADER_TEXT, Settings.HEADER_TEXT_FONT, Settings.SEEN_POSTS_KEEP, Settings.FOLD_POST_TEXT, Settings.FOLD_COMMENTS, Settings.FOLD_REEL_CAPTIONS, Settings.SAVE_TO,
+        assertEquals(Arrays.<Setting<?>>asList(Settings.HIDDEN_WORDS, Settings.KEPT_WORDS, Settings.HIDDEN_SOURCES, Settings.HIDDEN_FEED_TYPES, Settings.HIDE_POSTS_OVER_REACTIONS, Settings.HIDE_POSTS_OLDER_THAN, Settings.STORIES_TRAY_SIZE, Settings.REEL_CLEAN_RETURN, Settings.BURN_IN_GUARD, Settings.BURN_IN_WAIT, Settings.BURN_IN_LEVEL, Settings.GRAY_REELS_OVER, Settings.REEL_POST_DATE_STYLE, Settings.REELS_ORDER, Settings.HOLD_REACTION, Settings.COMMENTS_HEIGHT, Settings.RECENTLY_WATCHED_KEEP, Settings.CHAT_BACKGROUND_COLOR, Settings.HIDDEN_SHARE_ITEMS, Settings.HIDDEN_POST_MENU_ITEMS, Settings.HIDDEN_MENU_TILES, Settings.HOME_FEED, Settings.TAB_ORDER, Settings.SEE_THROUGH_OPACITY, Settings.SEE_THROUGH_BLUR, Settings.TAB_BAR_WIDTH, Settings.TAB_BAR_HEIGHT, Settings.AMOLED_BACKGROUND, Settings.AMOLED_LIGHT_BACKGROUND, Settings.HEADER_TEXT, Settings.HEADER_TEXT_FONT, Settings.POST_PICTURE_SIZE, Settings.COMMENT_PICTURE_SIZE, Settings.SEEN_POSTS_KEEP, Settings.FOLD_POST_TEXT, Settings.FOLD_COMMENTS, Settings.FOLD_REEL_CAPTIONS, Settings.TEXT_BOX_DARKNESS, Settings.SAVE_TO,
                 Settings.SAVE_FOLDER, Settings.VIDEO_SUBFOLDER, Settings.PHOTO_SUBFOLDER, Settings.DOWNLOAD_QUALITY,
                 Settings.FILENAME_TEMPLATE, Settings.PHOTO_FILENAME_TEMPLATE, Settings.DOWNLOAD_ACTION, Settings.SEND_TO_APP,
                 Settings.START_TAB, Settings.FEEDS_SUBTAB, Settings.COMMENT_ORDER, Settings.PLAYBACK_QUALITY,
@@ -1394,6 +1389,87 @@ public class SettingsBackupTest {
     }
 
     /**
+     * Chat background (#573) goes out and comes back as its row keeps it, one code or two for a
+     * fade, and a code written any other way refuses the whole file. The chats with a color of their
+     * own stay out, since their keys are this account's chats.
+     */
+    @Test
+    public void chatBackgroundRoundTripsAsItsRowKeepsIt() throws Exception {
+        Settings.CHAT_BACKGROUND_COLOR.save(" 1e1e2e ");
+        Settings.CHAT_BACKGROUNDS.save("100023\t#FF0000");
+        Settings.CHAT_BACKGROUND_LAST.save("100023\tSomeone");
+        String file = SettingsBackup.create();
+        JSONObject settings = new JSONObject(file).getJSONObject("settings");
+        assertEquals("#1E1E2E", settings.get(SettingsBackup.CHAT_BACKGROUND.key));
+        assertFalse("a file names this account's chats", settings.has(Settings.CHAT_BACKGROUNDS.key));
+        assertFalse(settings.has(Settings.CHAT_BACKGROUND_LAST.key));
+        assertFalse("a file holds a chat's key", file.contains("100023"));
+        Settings.CHAT_BACKGROUND_COLOR.resetToDefault();
+
+        SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+        assertEquals("#1E1E2E", snapshot.chatBackgroundChange());
+        assertEquals(1, SettingsBackup.apply(snapshot));
+        assertEquals("#1E1E2E", Settings.CHAT_BACKGROUND_COLOR.savedValue());
+        assertEquals("an import left the chats' own colors alone", "100023\t#FF0000", Settings.CHAT_BACKGROUNDS.savedValue());
+        assertEquals("a file read back is the file", file, SettingsBackup.create());
+        assertEquals(0, SettingsBackup.parse(file).changes().size());
+        assertEquals("If your patched Facebook includes Chat background, chats will show #1E1E2E behind the messages.",
+                plain(SettingsBackupPreference.chatBackgroundSentence(snapshot.chatBackground)));
+
+        JSONObject fade = new JSONObject(file);
+        fade.getJSONObject("settings").put(SettingsBackup.CHAT_BACKGROUND.key, "#1E1E2E #89B4FA");
+        SettingsBackup.Snapshot faded = SettingsBackup.parse(fade.toString());
+        assertEquals(1, SettingsBackup.apply(faded));
+        assertEquals("#1E1E2E #89B4FA", Settings.CHAT_BACKGROUND_COLOR.savedValue());
+        assertEquals("If your patched Facebook includes Chat background, chats will fade from #1E1E2E at the top to "
+                + "#89B4FA at the bottom.", plain(SettingsBackupPreference.chatBackgroundSentence(faded.chatBackground)));
+
+        JSONObject blank = new JSONObject(file);
+        blank.getJSONObject("settings").put(SettingsBackup.CHAT_BACKGROUND.key, "");
+        assertEquals(1, SettingsBackup.apply(SettingsBackup.parse(blank.toString())));
+        assertEquals("", Settings.CHAT_BACKGROUND_COLOR.savedValue());
+        assertEquals("If your patched Facebook includes Chat background, chats will keep Facebook's own background.",
+                SettingsBackupPreference.chatBackgroundSentence(""));
+
+        // A color saved some other way goes out as the row keeps it, and one it refuses goes out blank.
+        Settings.CHAT_BACKGROUND_COLOR.save("1e1e2e,  89b4fa");
+        assertEquals("#1E1E2E #89B4FA",
+                new JSONObject(SettingsBackup.create()).getJSONObject("settings").get(SettingsBackup.CHAT_BACKGROUND.key));
+        Settings.CHAT_BACKGROUND_COLOR.save("#1E1E2E #89B4FA #FFFFFF");
+        assertEquals("", new JSONObject(SettingsBackup.create()).getJSONObject("settings").get(SettingsBackup.CHAT_BACKGROUND.key));
+        Settings.CHAT_BACKGROUND_COLOR.save("#1E1E2E");
+
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"#1e1e2e", "1E1E2E", " #1E1E2E", "#801E1E2E", "navy", "#1E1E2",
+                "#1E1E2E  #89B4FA", "#1E1E2E,#89B4FA", "#1E1E2E #89B4FA #FFFFFF", "#1E1E2E #89b4fa", 5, true, JSONObject.NULL}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.CHAT_BACKGROUND.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the Chat background " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        JSONObject older = new JSONObject(file);
+        older.getJSONObject("settings").remove(SettingsBackup.CHAT_BACKGROUND.key);
+        SettingsBackup.apply(SettingsBackup.parse(older.toString()));
+        assertEquals("#1E1E2E", Settings.CHAT_BACKGROUND_COLOR.savedValue());
+
+        Bundle state = faded.toBundle();
+        assertEquals("#1E1E2E #89B4FA", SettingsBackup.Snapshot.fromBundle(state).chatBackground);
+        state.putString("chat_background_color", "#1e1e2e");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).chatBackground);
+    }
+
+    /** [text] without the isolation marks {@link app.morphe.extension.shared.L10n#isolate} puts around a code. */
+    private static String plain(String text) {
+        return text.replace(String.valueOf((char) 0x2068), "").replace(String.valueOf((char) 0x2069), "");
+    }
+
+    /**
      * Home header text (#230) goes out and comes back as its row keeps it, one trimmed line, and
      * text written any other way refuses the whole file.
      */
@@ -1572,6 +1648,94 @@ public class SettingsBackupTest {
         assertEquals(party, SettingsBackup.Snapshot.fromBundle(state).logoEmoji);
         state.putString("logo_emoji", " " + party);
         assertNull(SettingsBackup.Snapshot.fromBundle(state).logoEmoji);
+    }
+
+    /**
+     * The rows that take a typed number (#589: Bar opacity came back as its default after a reinstall
+     * and an import) go out and come back as their rows store them. A blank goes back to the row's
+     * default, an older file without them leaves them alone, and a value no row would store refuses
+     * the whole file.
+     */
+    @Test
+    public void theNumberRowsRoundTripAsTheirRowsStoreThem() throws Exception {
+        Settings.SEE_THROUGH_OPACITY.save("40");
+        Settings.TEXT_BOX_DARKNESS.save("85");
+        Settings.BURN_IN_LEVEL.save("10");
+        Settings.TAB_BAR_WIDTH.save("90");
+        Settings.TAB_BAR_HEIGHT.save("120");
+        Settings.STORIES_TRAY_SIZE.save("72");
+        Settings.POST_PICTURE_SIZE.save("52");
+        Settings.COMMENT_PICTURE_SIZE.save("32");
+        String file = SettingsBackup.create();
+        JSONObject carried = new JSONObject(file).getJSONObject("settings");
+        assertEquals("40", carried.get(Settings.SEE_THROUGH_OPACITY.key));
+        assertEquals("85", carried.get(Settings.TEXT_BOX_DARKNESS.key));
+        assertEquals("10", carried.get(Settings.BURN_IN_LEVEL.key));
+        assertEquals("90", carried.get(Settings.TAB_BAR_WIDTH.key));
+        assertEquals("120", carried.get(Settings.TAB_BAR_HEIGHT.key));
+        assertEquals("72", carried.get(Settings.STORIES_TRAY_SIZE.key));
+        assertEquals("52", carried.get(Settings.POST_PICTURE_SIZE.key));
+        assertEquals("32", carried.get(Settings.COMMENT_PICTURE_SIZE.key));
+        for (StringSetting number : SettingsBackup.NUMBERS) number.resetToDefault();
+
+        SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+        assertEquals(8, snapshot.numberChanges().size());
+        assertEquals(8, SettingsBackup.apply(snapshot));
+        assertEquals("40", Settings.SEE_THROUGH_OPACITY.savedValue());
+        assertEquals("85", Settings.TEXT_BOX_DARKNESS.savedValue());
+        assertEquals("10", Settings.BURN_IN_LEVEL.savedValue());
+        assertEquals("90", Settings.TAB_BAR_WIDTH.savedValue());
+        assertEquals("120", Settings.TAB_BAR_HEIGHT.savedValue());
+        assertEquals("72", Settings.STORIES_TRAY_SIZE.savedValue());
+        assertEquals("52", Settings.POST_PICTURE_SIZE.savedValue());
+        assertEquals("32", Settings.COMMENT_PICTURE_SIZE.savedValue());
+        assertEquals("a file read back is the file", file, SettingsBackup.create());
+        assertEquals(0, SettingsBackup.parse(file).changes().size());
+        assertEquals("The Bar opacity row will be set to 40.",
+                SettingsBackupPreference.numberSentence(SettingsBackup.OPACITY, "40"));
+        assertEquals("The Box darkness row will go back to its default.",
+                SettingsBackupPreference.numberSentence(SettingsBackup.BOX_DARKNESS, ""));
+        assertEquals("The Picture size on comments row will be set to 32.",
+                SettingsBackupPreference.numberSentence(SettingsBackup.COMMENT_PICTURE_SIZE, "32"));
+        for (StringSetting number : SettingsBackup.NUMBERS) SettingsBackupPreference.numberTitle(number);
+
+        // A number saved some other way goes out as its row would keep it, or blank past its field.
+        Settings.SEE_THROUGH_OPACITY.save(" 040 ");
+        Settings.TAB_BAR_WIDTH.save("1234");
+        JSONObject cleaned = new JSONObject(SettingsBackup.create()).getJSONObject("settings");
+        assertEquals("40", cleaned.get(Settings.SEE_THROUGH_OPACITY.key));
+        assertEquals("", cleaned.get(Settings.TAB_BAR_WIDTH.key));
+        Settings.SEE_THROUGH_OPACITY.save("40");
+        Settings.TAB_BAR_WIDTH.save("90");
+
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"040", " 40", "40 ", "4O", "-5", "1000", "12.5", 40, true, JSONObject.NULL}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(Settings.SEE_THROUGH_OPACITY.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the Bar opacity " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        JSONObject blank = new JSONObject(file);
+        blank.getJSONObject("settings").put(Settings.SEE_THROUGH_OPACITY.key, "");
+        assertEquals(1, SettingsBackup.apply(SettingsBackup.parse(blank.toString())));
+        assertEquals("", Settings.SEE_THROUGH_OPACITY.savedValue());
+
+        Settings.SEE_THROUGH_OPACITY.save("55");
+        JSONObject older = new JSONObject(file);
+        older.getJSONObject("settings").remove(Settings.SEE_THROUGH_OPACITY.key);
+        SettingsBackup.apply(SettingsBackup.parse(older.toString()));
+        assertEquals("55", Settings.SEE_THROUGH_OPACITY.savedValue());
+
+        Bundle state = snapshot.toBundle();
+        assertEquals("40", SettingsBackup.Snapshot.fromBundle(state).numbers.get(SettingsBackup.OPACITY));
+        state.putString(Settings.SEE_THROUGH_OPACITY.key, "040");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).numbers.get(SettingsBackup.OPACITY));
     }
 
     /**
@@ -1765,6 +1929,7 @@ public class SettingsBackupTest {
         assertTrue("the share items stop within a type of their room",
                 shareItems.length() > ShareSheetItems.MAX_HIDDEN_CHARS - 20);
         Settings.HIDDEN_SHARE_ITEMS.save(shareItems);
+        for (StringSetting number : SettingsBackup.NUMBERS) number.save("999");
         String file = SettingsBackup.create();
         int size = file.getBytes(StandardCharsets.UTF_8).length;
         assertTrue("a file of " + size + " bytes", size <= SettingsBackup.MAX_BYTES);
@@ -2264,7 +2429,7 @@ public class SettingsBackupTest {
 
             click(page.findPreference(RESET_ROW));
             settle();
-            assertNull("Reset settings opened a picker", shadowOf(activity).getNextStartedActivityForResult());
+            assertNull("Reset settings opened a picker", shadowOf(activity).getNextStartedActivity());
             assertNull("Reset settings asked first", ShadowAlertDialog.getLatestAlertDialog());
             assertEquals("Settings reset. Undo the reset puts yours back.", ShadowToast.getTextOfLatestToast());
             for (BooleanSetting setting : SettingsBackup.ALLOWLIST) {
@@ -3994,7 +4159,7 @@ public class SettingsBackupTest {
             assertTrue("the picker would suggest " + name, name.matches("hushfacebook-settings-\\d{8}-\\d{6}\\.json"));
 
             Uri uri = SettingsFileProvider.put(AUTHORITY, "export.json", new byte[0]);
-            shadowOf(activity).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
+            shadowOf(answering).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
             settle();
 
             assertEquals("Settings exported.", ShadowToast.getTextOfLatestToast());
@@ -4014,7 +4179,7 @@ public class SettingsBackupTest {
             Activity activity = controller.get();
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
             Uri uri = SettingsFileProvider.put(AUTHORITY, "round-trip.json", new byte[0]);
-            shadowOf(activity).receiveResult(tap(activity, page, EXPORT_ROW).intent, Activity.RESULT_OK,
+            tapAndAnswer(activity, page, EXPORT_ROW, Activity.RESULT_OK,
                     new Intent().setData(uri));
             settle();
 
@@ -4063,7 +4228,7 @@ public class SettingsBackupTest {
                 };
                 Setting.preferences.preferences.registerOnSharedPreferenceChangeListener(betweenRows);
                 try {
-                    shadowOf(activity).receiveResult(picker.intent, Activity.RESULT_OK, new Intent().setData(uri));
+                    shadowOf(answering).receiveResult(picker.intent, Activity.RESULT_OK, new Intent().setData(uri));
                     page.applyQuickSetup(QuickSetupKeys.quiet());
                 } finally {
                     Setting.preferences.preferences.unregisterOnSharedPreferenceChangeListener(betweenRows);
@@ -4105,7 +4270,7 @@ public class SettingsBackupTest {
 
             String midway;
             try (WorkerPoolForTests held = WorkerPoolForTests.hold()) {
-                shadowOf(activity).receiveResult(picker.intent, Activity.RESULT_OK, new Intent().setData(uri));
+                shadowOf(answering).receiveResult(picker.intent, Activity.RESULT_OK, new Intent().setData(uri));
                 Settings.HIDDEN_WORDS.save("spoiler");
                 midway = letTheExportRunAndRead(held);
                 Settings.KEPT_WORDS.save("my team");
@@ -4145,13 +4310,18 @@ public class SettingsBackupTest {
         org.robolectric.shadows.ShadowApplication application = shadowOf(RuntimeEnvironment.getApplication());
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(controller.get()));
+            SettingsL10nTest.declareSettingsFileScreen();
             application.checkActivities(true);
             for (String row : new String[]{EXPORT_ROW, IMPORT_ROW}) {
                 ShadowToast.reset();
                 click(page.findPreference(row));
+                Intent opened = shadowOf(controller.get()).getNextStartedActivity();
+                assertNotNull(row + " opened nothing", opened);
+                Activity screen = Robolectric.buildActivity(SettingsFileActivity.class, opened).create().get();
                 ShadowLooper.idleMainLooper();
                 assertEquals(row, "This phone has no file picker, so there's no way to choose a file here.",
                         ShadowToast.getTextOfLatestToast());
+                assertTrue(row + " left its screen up", screen.isFinishing());
                 assertTrue(row + " stayed out of reach", page.findPreference(row).isEnabled());
             }
         } finally {
@@ -4492,7 +4662,7 @@ public class SettingsBackupTest {
             Activity activity = controller.get();
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
             for (String row : new String[]{EXPORT_ROW, IMPORT_ROW}) {
-                shadowOf(activity).receiveResult(tap(activity, page, row).intent, Activity.RESULT_CANCELED, null);
+                tapAndAnswer(activity, page, row, Activity.RESULT_CANCELED, null);
                 settle();
             }
             assertNull(ShadowToast.getTextOfLatestToast());
@@ -4538,7 +4708,7 @@ public class SettingsBackupTest {
             ShadowLooper.idleMainLooper();
 
             Uri uri = SettingsFileProvider.put(AUTHORITY, "rebuilt-export.json", new byte[0]);
-            shadowOf(controller.get()).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
+            shadowOf(answering).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
             settle();
             assertEquals("Settings exported.", ShadowToast.getTextOfLatestToast());
             assertEquals(SettingsBackup.create(), new String(SettingsFileProvider.get(uri), StandardCharsets.UTF_8));
@@ -4640,7 +4810,7 @@ public class SettingsBackupTest {
             SettingsFileProvider.stall = release;
             Uri uri = SettingsFileProvider.put(AUTHORITY, "slow.json", SettingsBackup.create().getBytes(StandardCharsets.UTF_8));
             ShadowActivity.IntentForResult started = tap(activity, page, IMPORT_ROW);
-            shadowOf(activity).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
+            shadowOf(answering).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
             try {
                 assertFalse(export.isEnabled());
                 assertFalse(importRow.isEnabled());
@@ -4648,7 +4818,7 @@ public class SettingsBackupTest {
                 assertEquals("a row that isn't acting changed its summary", exportSummary, String.valueOf(export.getSummary()));
 
                 click(export);
-                assertNull("a tap during a read opened a picker", shadowOf(activity).getNextStartedActivityForResult());
+                assertNull("a tap during a read opened a picker", shadowOf(activity).getNextStartedActivity());
             } finally {
                 release.countDown();
             }
@@ -4679,7 +4849,7 @@ public class SettingsBackupTest {
             ShadowActivity.IntentForResult started = tap(activity, page, IMPORT_ROW);
 
             try (WorkerPoolForTests full = WorkerPoolForTests.fill()) {
-                shadowOf(activity).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
+                shadowOf(answering).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
                 ShadowLooper.idleMainLooper();
                 assertEquals("Couldn't start that. Try again in a moment.", ShadowToast.getTextOfLatestToast());
                 assertEquals("the file was read anyway", 0, SettingsFileProvider.opened.get());
@@ -4838,7 +5008,7 @@ public class SettingsBackupTest {
             ShadowAlertDialog.reset();
             Preference importRow = page.findPreference(IMPORT_ROW);
             try {
-                shadowOf(activity).receiveResult(tap(activity, page, IMPORT_ROW).intent, Activity.RESULT_OK,
+                tapAndAnswer(activity, page, IMPORT_ROW, Activity.RESULT_OK,
                         new Intent().setData(uri));
                 ShadowLooper.idleMainLooper();
                 assertFalse(importRow.isEnabled());
@@ -4852,7 +5022,7 @@ public class SettingsBackupTest {
                 ShadowToast.reset();
                 click(page.findPreference(EXPORT_ROW));
                 assertNull("a picker opened while a stuck app held a worker",
-                        shadowOf(activity).getNextStartedActivityForResult());
+                        shadowOf(activity).getNextStartedActivity());
                 assertEquals(STALLED, ShadowToast.getTextOfLatestToast());
             } finally {
                 release.countDown();
@@ -4885,7 +5055,7 @@ public class SettingsBackupTest {
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
             ShadowAlertDialog.reset();
             try {
-                shadowOf(activity).receiveResult(tap(activity, page, IMPORT_ROW).intent, Activity.RESULT_OK,
+                tapAndAnswer(activity, page, IMPORT_ROW, Activity.RESULT_OK,
                         new Intent().setData(uri));
                 ShadowLooper.idleMainLooper();
                 awaitHeldOpen();
@@ -4919,7 +5089,7 @@ public class SettingsBackupTest {
             Activity activity = controller.get();
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
             SettingsFileProvider.stall = new CountDownLatch(1);
-            shadowOf(activity).receiveResult(tap(activity, page, EXPORT_ROW).intent, Activity.RESULT_OK,
+            tapAndAnswer(activity, page, EXPORT_ROW, Activity.RESULT_OK,
                     new Intent().setData(uri));
             ShadowLooper.idleMainLooper();
             awaitHeldOpen();
@@ -4934,7 +5104,7 @@ public class SettingsBackupTest {
             SettingsFileProvider.stall = release;
             SettingsFileProvider.ignoresCancel = true;
             try {
-                shadowOf(activity).receiveResult(tap(activity, page, EXPORT_ROW).intent, Activity.RESULT_OK,
+                tapAndAnswer(activity, page, EXPORT_ROW, Activity.RESULT_OK,
                         new Intent().setData(uri));
                 ShadowLooper.idleMainLooper();
                 awaitHeldOpen();
@@ -4942,7 +5112,7 @@ public class SettingsBackupTest {
                 assertEquals(EXPORT_TIMEOUT, ShadowToast.getTextOfLatestToast());
                 ShadowToast.reset();
                 click(page.findPreference(EXPORT_ROW));
-                assertNull("a second write could reach the file", shadowOf(activity).getNextStartedActivityForResult());
+                assertNull("a second write could reach the file", shadowOf(activity).getNextStartedActivity());
                 assertEquals(STALLED, ShadowToast.getTextOfLatestToast());
             } finally {
                 release.countDown();
@@ -4971,7 +5141,7 @@ public class SettingsBackupTest {
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
             Activity activity = controller.get();
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
-            shadowOf(activity).receiveResult(tap(activity, page, IMPORT_ROW).intent, Activity.RESULT_OK,
+            tapAndAnswer(activity, page, IMPORT_ROW, Activity.RESULT_OK,
                     new Intent().setData(held));
             assertFalse(page.findPreference(EXPORT_ROW).isEnabled());
             awaitHeldOpen();
@@ -4991,11 +5161,32 @@ public class SettingsBackupTest {
     // ---- Helpers -------------------------------------------------------------------------------
 
     /** Taps a row and hands back the picker it opened. */
+    /**
+     * The screen holding the picker the last tap opened (#623). Android hands it the picker's
+     * answer, so every answer here goes to it.
+     */
+    private static Activity answering;
+
+    /** Taps [row], brings up the screen it opens and answers the picker that screen opened. */
     private static ShadowActivity.IntentForResult tap(Activity activity, HushfacebookPreferenceFragment page, String row) {
         click(page.findPreference(row));
-        ShadowActivity.IntentForResult started = shadowOf(activity).getNextStartedActivityForResult();
+        Intent opened = shadowOf(activity).getNextStartedActivity();
+        assertNotNull(row + " opened nothing", opened);
+        assertEquals(SettingsFileActivity.class.getName(), opened.getComponent().getClassName());
+        answering = Robolectric.buildActivity(SettingsFileActivity.class, opened).create().get();
+        ShadowActivity.IntentForResult started = shadowOf(answering).getNextStartedActivityForResult();
         assertNotNull(row + " opened no picker", started);
+        // Robolectric keeps one list of started screens for the app: the picker leaves it here, so a
+        // later look for what a tap opened finds only that tap's screen.
+        shadowOf(answering).clearNextStartedActivities();
         return started;
+    }
+
+    /** Taps [row] and answers the picker it opened, on the screen holding that picker. */
+    private static void tapAndAnswer(Activity activity, HushfacebookPreferenceFragment page, String row,
+            int result, Intent data) {
+        ShadowActivity.IntentForResult started = tap(activity, page, row);
+        shadowOf(answering).receiveResult(started.intent, result, data);
     }
 
     private static void click(Preference row) {
@@ -5005,7 +5196,7 @@ public class SettingsBackupTest {
 
     /** Exports through the picker to [uri], and waits for what that sets off. */
     private static void export(Activity activity, HushfacebookPreferenceFragment page, Uri uri) throws Exception {
-        shadowOf(activity).receiveResult(tap(activity, page, EXPORT_ROW).intent, Activity.RESULT_OK, new Intent().setData(uri));
+        tapAndAnswer(activity, page, EXPORT_ROW, Activity.RESULT_OK, new Intent().setData(uri));
         settle();
     }
 
@@ -5049,7 +5240,7 @@ public class SettingsBackupTest {
     /** Answers a picker with a file holding [text], and waits for what that sets off. */
     private static void deliver(Activity activity, ShadowActivity.IntentForResult started, String text) throws Exception {
         Uri uri = SettingsFileProvider.put(AUTHORITY, System.nanoTime() + ".json", text.getBytes(StandardCharsets.UTF_8));
-        shadowOf(activity).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
+        shadowOf(answering).receiveResult(started.intent, Activity.RESULT_OK, new Intent().setData(uri));
         settle();
     }
 

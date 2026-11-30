@@ -66,6 +66,7 @@ final class ChoiceCodec {
     static final List<Value> VALUES = Collections.unmodifiableList(Arrays.asList(
         text(AutoReply.RULES, AutoReply.KEY),
         bool(AutoReply.GROUPS, AutoReply.KEY),
+        text(AutoReply.WAIT, AutoReply.KEY),
         text(ChatMenuItems.HIDDEN, ChatMenuItems.KEY),
         text(ProfileMenu.HIDDEN, ProfileMenu.KEY),
         text(MenuRows.HIDDEN, MENU_ROW),
@@ -73,8 +74,13 @@ final class ChoiceCodec {
         bool("hide_drawer_icon", MENU_ROW),
         text(InvisibleButtons.HIDDEN, InvisibleButtons.KEY),
         text(InvisibleButtons.LEVELS, InvisibleButtons.KEY),
+        text(SeeThroughTabBar.LEVEL, SeeThroughTabBar.KEY),
+        text(StoryRowSize.LEVEL, StoryRowSize.KEY),
+        text(Settings.THIN_RING_LEVEL, Settings.THIN_STORY_RINGS),
+        text(TabIcons.SIZE, TabIcons.KEY),
         text(HiddenWords.WORDS, HiddenWords.KEY),
         text(HomeHeader.TEXT, HomeHeader.KEY),
+        number(HomeHeader.COLOR, HomeHeader.KEY),
         number(MessageLog.KEEP_DAYS, MessageLog.KEY),
         number(QuietMode.FROM, QuietMode.KEY),
         number(QuietMode.TO, QuietMode.KEY),
@@ -229,6 +235,7 @@ final class ChoiceCodec {
                 if (!(value instanceof String)) return null;
                 String text = (String) value;
                 if (AutoReply.RULES.equals(spec.key)) return AutoReply.clean(text);
+                if (AutoReply.WAIT.equals(spec.key)) return Arrays.asList(AutoReply.WAITS).contains(text) ? text : null;
                 if (HomeHeader.TEXT.equals(spec.key)) return HomeHeader.clean(text);
                 if (HiddenWords.WORDS.equals(spec.key)) return cut(text, HiddenWords.MAX_LENGTH);
                 if (MaterialYouTheme.STYLE_KEY.equals(spec.key))

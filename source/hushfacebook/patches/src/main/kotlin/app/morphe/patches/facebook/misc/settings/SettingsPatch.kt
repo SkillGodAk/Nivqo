@@ -22,6 +22,8 @@ import app.morphe.patches.facebook.coexist.taskLabels
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
 import app.morphe.patches.facebook.media.hdr.playbackFormatEvidencePatch
 import app.morphe.patches.facebook.misc.appicons.LauncherIconStyle
+import app.morphe.patches.facebook.misc.appicons.MAX_PICTURE_SIDE
+import app.morphe.patches.facebook.misc.appicons.MIN_PICTURE_SIDE
 import app.morphe.patches.facebook.misc.appicons.NotificationIconStyle
 import app.morphe.patches.facebook.misc.appicons.launcherIconPatch
 import app.morphe.patches.facebook.misc.appicons.notificationIconPatch
@@ -36,6 +38,7 @@ import app.morphe.util.findMutableMethodOf
 import app.morphe.util.superclassChain
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
+import java.util.Locale
 
 internal const val ENTRY = "$EXTENSION_PACKAGE/settings/SettingsEntry;"
 
@@ -53,12 +56,21 @@ internal const val MAIN_TAB_ACTIVITY = "Lcom/facebook/katana/activity/FbMainTabA
  * read (checked 2026-09-26: 0 of 26 patches apply). The application class is in the startup dex and
  * the main tab activity isn't, so without this the settings patch stopped saying no class of the
  * activity's hierarchy declares onCreate, which named the symptom and not the build.
+ *
+ * [readableClasses], when given, counts the classes the patcher could read, and the refusal says
+ * how many (#630): about 4,400 for the Android 9 build, over 200,000 for the Android 11+ one, so a
+ * report of it shows which build reached the patcher whatever the reporter picked.
  */
-internal fun compressedCodeRefusal(hasApplication: Boolean, mainTab: ClassDef?): String? {
+internal fun compressedCodeRefusal(hasApplication: Boolean, mainTab: ClassDef?, readableClasses: (() -> Int)? = null): String? {
     if (!hasApplication) return null
     if (mainTab != null && mainTab.methods.any { it.implementation != null }) return null
+    val count = readableClasses?.invoke()?.let { classes ->
+        val noun = if (classes == 1) "class" else "classes"
+        "The patcher could read ${String.format(Locale.US, "%,d", classes)} $noun of code in it, where the " +
+            "Android 11+ build has over 200,000. "
+    }.orEmpty()
     return "This Facebook build has FacebookApplication but no readable code for FbMainTabActivity, the screen " +
-        "Facebook opens on. That's what a Facebook build for Android 9 or older looks like. Meta packs all but " +
+        "Facebook opens on. ${count}That's what a Facebook build for Android 9 or older looks like. Meta packs all but " +
         "its startup code into a compressed archive (assets/secondary-program-dex-jars/store-0.dex.spo) that " +
         "the patcher can't read, so none of Hushfacebook's patches can apply. Hushfacebook supports Android 11 " +
         "and newer. Patch the (arm64-v8a) (Android 11+) build of Facebook instead."
@@ -87,8 +99,8 @@ internal fun BytecodePatchContext.declaredInHierarchy(
  * other tabs (#374). From the home screen, a long-press shortcut on
  * Facebook's launcher icon opens Facebook with an extra, the activity reports it, and the screen
  * opens over the next Facebook activity to resume. Every name used here is a manifest component,
- * a framework override or call, or a class name and trace string Facebook keeps. Nothing is added
- * to the manifest.
+ * a framework override or call, or a class name and trace string Facebook keeps. The one screen it
+ * adds to the manifest holds the settings file picker (see SettingsFile.kt, #623).
  */
 @Suppress("unused")
 val settingsPatch = patch(
@@ -96,8 +108,8 @@ val settingsPatch = patch(
     description = "Adds Hushfacebook settings to Facebook, where you turn features on or off, pause Hushfacebook " +
         "and back up your choices. To open them, long-press the Facebook logo at the top of your feed, the " +
         "title at the top of another tab, or Facebook's app icon. Its App name option shows a name you pick under the icon, Icon style can make " +
-        "the icon Hushfacebook's logo, white on black or black on white, and Notification icon puts Hushfacebook's H on " +
-        "notifications. Other patches need it, " +
+        "the icon Hushfacebook's logo in color or black and white, Icon picture and Icon background use your own picture " +
+        "and color, and Notification icon puts Hushfacebook's H on notifications. Other patches need it, " +
         "so keep it selected.",
     default = true,
 ) {
@@ -116,8 +128,26 @@ val settingsPatch = patch(
         values = LauncherIconStyle.entries.associate { it.label to it.key },
         title = "Icon style",
         description = "Facebook colors keeps the home screen icon as it is. Hushfacebook draws Hushfacebook's blue H " +
-            "logo instead, so this copy is easy to tell apart from the official app. White on black and Black on white draw " +
-            "Facebook's \"f\" in one color on a plain icon. Themed icons on Android 13 and up still work.",
+            "logo instead, so this copy is easy to tell apart from the official app, and its white on black and black on " +
+            "white versions draw the H alone. White on black and Black on white draw Facebook's \"f\" in one color on a " +
+            "plain icon. Themed icons on Android 13 and up still work.",
+    )
+    val iconBackground by stringOption(
+        key = "iconBackground",
+        default = null,
+        title = "Icon background",
+        description = "A color like #1E88E5 to put behind the icon's logo, or behind your picture, instead of the " +
+            "style's own. Leave it empty to keep the style's.",
+    )
+    val iconPicture by stringOption(
+        key = "iconPicture",
+        default = null,
+        title = "Icon picture",
+        description = "Where to find a square PNG picture of your own, $MIN_PICTURE_SIDE to $MAX_PICTURE_SIDE pixels on " +
+            "each side, to use as the home screen icon instead of the style's logo. Home screens trim icons to their own " +
+            "shape, so keep what matters in the middle two thirds. With a picture, the style only sets the color behind " +
+            "it and there's no themed icon. A folder works too when the picture is the only PNG in it or is named " +
+            "icon.png. Leave it empty to keep the logo.",
     )
     val notificationIcon by stringOption(
         key = "notificationIcon",
@@ -130,12 +160,15 @@ val settingsPatch = patch(
     // The name goes into the manifest and the resources, which only a resource patch can write.
     dependsOn(appLabelPatch { appName })
     // So does the icon's look (#278, #467).
-    dependsOn(launcherIconPatch { iconStyle })
+    dependsOn(launcherIconPatch(iconStyle = { iconStyle }, iconBackground = { iconBackground }, iconPicture = { iconPicture }))
     // And the notification icon's (#467). See NotificationIconStyle.kt.
     dependsOn(notificationIconPatch { notificationIcon })
     // The settings page's header shows Hushfacebook's logo, which ships with this patch into
     // drawable-nodpi. See SettingsLogo.kt.
     dependsOn(settingsLogoPatch)
+    // Export settings and Import settings open the file picker from a screen of their own, which
+    // Android brings back with the answer even after it ended Facebook (#623). See SettingsFile.kt.
+    dependsOn(settingsFilePatch)
     dependsOn(facebookExtensionPatch)
     // Every patch depends on this one, so a copy renamed with Clone app works whatever is picked,
     // and the patches Morphe runs before Clone app bring it in early enough. See ClonedPackage.kt.
@@ -159,8 +192,11 @@ val settingsPatch = patch(
     executeBytecode {
         // A build whose code the patcher can't read is refused first, naming the build it most
         // likely is, before anything in it changes.
-        compressedCodeRefusal(classDefByOrNull(FACEBOOK_APPLICATION) != null, classDefByOrNull(MAIN_TAB_ACTIVITY))
-            ?.let { throw PatchException(it) }
+        compressedCodeRefusal(classDefByOrNull(FACEBOOK_APPLICATION) != null, classDefByOrNull(MAIN_TAB_ACTIVITY)) {
+            var classes = 0
+            classDefForEach { classes++ }
+            classes
+        }?.let { throw PatchException(it) }
 
         // Before each return of the application's onCreate, after Facebook's own startup: the
         // application overrides registerActivityLifecycleCallbacks, and the override is only safe

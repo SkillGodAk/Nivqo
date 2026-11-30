@@ -7,6 +7,7 @@
 package app.morphe.extension.facebook.settings;
 
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.backgroundSummary;
+import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.appIconSummary;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.burnInSummary;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.burnInWaitSummary;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.cleanReturnSummary;
@@ -36,6 +37,7 @@ import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragm
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.refreshRateSummary;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.newRowMarkSummary;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.headerFontSummary;
+import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.postAgeSummary;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.quietHourLabel;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.saveStorageSummary;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.saveToSummary;
@@ -75,6 +77,7 @@ import androidx.annotation.Nullable;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import app.morphe.extension.facebook.misc.AppIconChoice;
 import app.morphe.extension.facebook.comments.CommentOrder;
 import app.morphe.extension.facebook.comments.CommentsHeight;
 import app.morphe.extension.facebook.reels.BurnInMode;
@@ -91,6 +94,7 @@ import app.morphe.extension.facebook.download.SaveTo;
 import app.morphe.extension.facebook.download.SendLink;
 import app.morphe.extension.facebook.feed.FoldLines;
 import app.morphe.extension.facebook.feed.PostWords;
+import app.morphe.extension.facebook.feed.PostAge;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
 import app.morphe.extension.facebook.feed.TopicPacks;
 import app.morphe.extension.facebook.feed.SeenPosts;
@@ -1266,6 +1270,39 @@ final class ValueRows {
         }
     }
 
+    /** Settings language (#582), with the picked language's name under the title. */
+    static final class SettingsLanguageRow extends PlainSummaryList {
+        SettingsLanguageRow(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void setValue(String value) {
+            super.setValue(value);
+            showSummary();
+        }
+
+        void showSummary() {
+            CharSequence chosen = getEntry();
+            setSummary(chosen == null ? L10n.t("Same as Facebook") : chosen);
+        }
+
+        @Override
+        protected void onBindView(View view) {
+            super.onBindView(view);
+            showAllText(view);
+            ScreenColors.row(view, this);
+            view.setAccessibilityDelegate(new RowSemantics(this, Button.class));
+        }
+
+        /** Its list takes the screen's colours, as the other rows' dialogs do. */
+        @Override
+        protected void showDialog(Bundle state) {
+            super.showDialog(state);
+            if (getDialog() instanceof AlertDialog) ScreenColors.dialog((AlertDialog) getDialog());
+        }
+    }
+
     static final class FeedsSubtabRow extends PlainSummaryList {
         FeedsSubtabRow(Context context) {
             super(context);
@@ -1694,6 +1731,42 @@ final class ValueRows {
                 if (candidate.name().equals(getValue())) mode = candidate;
             }
             setSummary(burnInSummary(mode));
+        }
+
+        @Override
+        protected void onBindView(View view) {
+            super.onBindView(view);
+            showAllText(view);
+            ScreenColors.row(view, this);
+            view.setAccessibilityDelegate(new RowSemantics(this, Button.class));
+        }
+
+        /** Its list takes the screen's colours, as the other rows' dialogs do. */
+        @Override
+        protected void showDialog(Bundle state) {
+            super.showDialog(state);
+            if (getDialog() instanceof AlertDialog) ScreenColors.dialog((AlertDialog) getDialog());
+        }
+    }
+
+    /** The App icon row (#467). Its summary follows its value, whoever sets it. */
+    static final class AppIconRow extends PlainSummaryList {
+        AppIconRow(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void setValue(String value) {
+            super.setValue(value);
+            showSummary();
+        }
+
+        void showSummary() {
+            AppIconChoice choice = AppIconChoice.AS_PATCHED;
+            for (AppIconChoice candidate : AppIconChoice.values()) {
+                if (candidate.name().equals(getValue())) choice = candidate;
+            }
+            setSummary(appIconSummary(choice));
         }
 
         @Override
@@ -2153,6 +2226,45 @@ final class ValueRows {
                 if (candidate.name().equals(getValue())) ceiling = candidate;
             }
             setSummary(ceilingSummary(ceiling));
+        }
+
+        @Override
+        protected void onBindView(View view) {
+            super.onBindView(view);
+            showAllText(view);
+            ScreenColors.row(view, this);
+            view.setAccessibilityDelegate(new RowSemantics(this, Button.class));
+        }
+
+        /** Its list takes the screen's colours, as the other rows' dialogs do. */
+        @Override
+        protected void showDialog(Bundle state) {
+            super.showDialog(state);
+            if (getDialog() instanceof AlertDialog) ScreenColors.dialog((AlertDialog) getDialog());
+        }
+    }
+
+    /**
+     * The Hide posts older than row (#627). Its summary follows its value, whoever sets it: the
+     * person, the shared page syncing it from the setting, or an import.
+     */
+    static final class PostAgeRow extends PlainSummaryList {
+        PostAgeRow(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void setValue(String value) {
+            super.setValue(value);
+            showSummary();
+        }
+
+        void showSummary() {
+            PostAge age = PostAge.OFF;
+            for (PostAge candidate : PostAge.values()) {
+                if (candidate.name().equals(getValue())) age = candidate;
+            }
+            setSummary(postAgeSummary(age));
         }
 
         @Override

@@ -81,6 +81,7 @@ public class TranslucentBarsTest {
         Settings.TRANSLUCENT_BARS.resetToDefault();
         Settings.ROUNDED_TAB_BAR.resetToDefault();
         Settings.SEE_THROUGH_OPACITY.resetToDefault();
+        Settings.SEE_THROUGH_BLUR.resetToDefault();
         HookStatus.clear();
     }
 
@@ -242,6 +243,46 @@ public class TranslucentBarsTest {
         shadowOf(screen.window).clearWasInvalidated();
         ShadowLooper.idleMainLooper(3 * TranslucentBars.RESCAN_MS, TimeUnit.MILLISECONDS);
         assertFalse("the booked frame books none", shadowOf(screen.window).wasInvalidated());
+    }
+
+    /**
+     * #503: the stretch looks once a second, so a tab opened just after a look kept its page
+     * stopping at the tab bar for up to a second. The first reel on the Reels tab had its name,
+     * caption and buttons cut off by the bar, then jumped up (S22: 0.8 s after the tap). A tab shown
+     * has the next frames look until one takes the page, and then the wait is back, so Facebook
+     * putting the gap back is still counted a look a second.
+     */
+    @Test
+    @Config(qualifiers = "w720dp-h1800dp")
+    public void aTabShownHasItsPageRunUnderTheBarOnTheNextFrame() {
+        TranslucentBarsForTests screen = new TranslucentBarsForTests();
+        FrameLayout holder = new FrameLayout(screen.activity);
+        View reels = new View(screen.activity);
+        holder.addView(reels, new FrameLayout.LayoutParams(720, FrameLayout.LayoutParams.MATCH_PARENT));
+        screen.page.addView(holder, new FrameLayout.LayoutParams(720, 1600));
+        screen.layOut();
+        screen.bars.update();
+        assertEquals("nothing stops at the tab bar on the tab before", 1600, reels.getBottom());
+
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+        TranslucentBars.tabShown();
+        screen.bars.update();
+        assertEquals("the new tab's page isn't laid out yet", 1600, reels.getBottom());
+        holder.setPadding(0, 0, 0, 160);
+        screen.layOut();
+        assertEquals("it stops at the tab bar", 1440, reels.getBottom());
+        screen.bars.update();
+        screen.layOut();
+        assertEquals("under the tab bar on the next frame", 1600, reels.getBottom());
+        assertTrue(statusLine(), statusLine().contains(TranslucentBars.STRETCHED + " 1"));
+
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        holder.setPadding(0, 0, 0, 160);
+        screen.layOut();
+        screen.bars.update();
+        assertEquals("a gap put back waits for the next look", 1440, reels.getBottom());
+        nextLook(screen);
+        assertEquals("under the tab bar again", 1600, reels.getBottom());
     }
 
     /** A page held off the tab bar by its own bottom margin, which Facebook keeps putting back, is left alone. */
@@ -652,6 +693,65 @@ public class TranslucentBarsTest {
         screen.bars.update();
         assertEquals(SEE_THROUGH, screen.topHolder.getBackground().getAlpha());
         assertTrue(statusLine(), statusLine().contains(TranslucentBars.MADE_SEE_THROUGH + " 2"));
+    }
+
+    /**
+     * #588: at the top of the feed only the list's empty padding sits under the top bar, so the
+     * page's background showed through it as a plain strip. The top bar's fill keeps Facebook's own
+     * alpha there and goes see-through in proportion to how far the list's highest row reaches
+     * under the bar; the tab bar keeps the usual. A row of stories or reels passing under the bar
+     * isn't the feed, and with no list under it the bar is as before.
+     */
+    @Test
+    public void atTheTopOfTheFeedTheTopBarKeepsItsColorUntilRowsSlideUnderIt() {
+        TranslucentBarsForTests screen = new TranslucentBarsForTests();
+        RecyclerView feed = new RecyclerView(screen.activity, true);
+        View first = new View(screen.activity);
+        FrameLayout.LayoutParams firstRow = new FrameLayout.LayoutParams(720, 400);
+        firstRow.topMargin = 88;
+        feed.addView(first, firstRow);
+        screen.page.addView(feed, new FrameLayout.LayoutParams(720, 1600));
+        screen.layOut();
+
+        screen.bars.update();
+        assertEquals("over the list's padding the top bar keeps Facebook's own alpha", 255,
+                screen.topHolder.getBackground().getAlpha());
+        assertEquals("the tab bar keeps its tint", SEE_THROUGH, screen.tabBar.getBackground().getAlpha());
+
+        firstRow.topMargin = 44;
+        first.setLayoutParams(firstRow);
+        screen.layOut();
+        screen.bars.update();
+        Rect rows = new Rect();
+        screen.topBar.getGlobalVisibleRect(rows);
+        int[] rowTop = new int[2];
+        first.getLocationInWindow(rowTop);
+        float under = (rows.bottom - rowTop[1]) / (float) rows.height();
+        assertTrue("the first row reaches partway under the bar: " + under, under > 0.3f && under < 0.7f);
+        int partway = screen.topHolder.getBackground().getAlpha();
+        int plain = TranslucentBars.PLAIN_ALPHA;
+        int expected = TranslucentBars.seeThrough(255, Math.round(plain + (255 - plain) * (1f - under)));
+        assertTrue("the bar goes see-through as far as the first row reaches under it: " + partway + " for " + expected,
+                Math.abs(partway - expected) <= 2 && partway > SEE_THROUGH && partway < 255);
+
+        firstRow.topMargin = -200;
+        first.setLayoutParams(firstRow);
+        screen.layOut();
+        screen.bars.update();
+        assertEquals("scrolled, the whole tint", SEE_THROUGH, screen.topHolder.getBackground().getAlpha());
+
+        // A row of reels passing under the bar isn't the feed: the tint stays whole.
+        screen.page.removeView(feed);
+        RecyclerView reelsRow = new RecyclerView(screen.activity, false);
+        View tile = new View(screen.activity);
+        FrameLayout.LayoutParams tileRow = new FrameLayout.LayoutParams(720, 400);
+        tileRow.topMargin = 88;
+        reelsRow.addView(tile, tileRow);
+        screen.page.addView(reelsRow, new FrameLayout.LayoutParams(720, 1200));
+        screen.layOut();
+        ShadowLooper.idleMainLooper(TranslucentBars.RESCAN_MS + 1, TimeUnit.MILLISECONDS);
+        screen.bars.update();
+        assertEquals("a row of reels isn't the feed", SEE_THROUGH, screen.topHolder.getBackground().getAlpha());
     }
 
     @Test
@@ -1203,5 +1303,39 @@ public class TranslucentBarsTest {
         Settings.TRANSLUCENT_BARS.save(false);
         screen.bars.update();
         assertEquals("Facebook's own alpha comes back", 255, header.getAlpha());
+    }
+
+    @Test
+    public void blurStrengthScalesTheFrostFromNoneToThreeTimes() {
+        // #596: the blur behind the see-through bars was one fixed amount.
+        assertEquals("blank is the stock blur", 100, TranslucentBars.blurPercent(""));
+        assertEquals(100, TranslucentBars.blurPercent(null));
+        assertEquals(100, TranslucentBars.blurPercent("abc"));
+        assertEquals(0, TranslucentBars.blurPercent("0"));
+        assertEquals(300, TranslucentBars.blurPercent("350"));
+        assertEquals(50, TranslucentBars.blurPercent(" 50 "));
+
+        assertEquals("the stock radius", 36f, TranslucentBars.frostRadius(2f), 0f);
+        Settings.SEE_THROUGH_BLUR.save("50");
+        assertEquals(18f, TranslucentBars.frostRadius(2f), 0f);
+        Settings.SEE_THROUGH_BLUR.save("0");
+        assertEquals("no blur at all", 0f, TranslucentBars.frostRadius(2f), 0f);
+        Settings.SEE_THROUGH_BLUR.save("300");
+        assertEquals(108f, TranslucentBars.frostRadius(2f), 0f);
+    }
+
+    @Test
+    @Config(sdk = 34)
+    public void aNewBlurStrengthReachesAFrostAlreadyDrawn() {
+        TranslucentBarsForTests screen = new TranslucentBarsForTests();
+        TranslucentBars.Frost frost = new TranslucentBars.Frost(screen.page, 36f);
+        assertEquals(36f, frost.radius, 0f);
+        frost.radius(0f);
+        assertEquals("a sharp feed behind the bar", 0f, frost.radius, 0f);
+        frost.radius(72f);
+        assertEquals(72f, frost.radius, 0f);
+        frost.update(new Rect(0, 1440, 720, 1600), 1f, 1, 0f);
+        assertEquals("the box is the same at any blur", 160, frost.node.getHeight());
+        frost.remove();
     }
 }

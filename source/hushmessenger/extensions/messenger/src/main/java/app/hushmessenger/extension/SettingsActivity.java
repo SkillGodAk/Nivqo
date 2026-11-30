@@ -1,6 +1,7 @@
 package app.hushmessenger.extension;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -54,7 +55,9 @@ public final class SettingsActivity extends Activity {
     private int barTitleShown = -1;
     private EditText search;
     private SettingsDialog licenses;
-    private boolean compact, scrollHeader, binding, lightTheme, recreatingTheme;
+    private boolean compact, scrollHeader, binding, lightTheme, recreatingTheme, lightRowFollows;
+    /** The Light theme row, rebuilt in place when Follow your phone's dark mode turns on or off under it. */
+    private LinearLayout lightRow;
     private int restoreControlsScroll = -1, restoreAppScroll = -1;
     private final List<Switch> switches = new ArrayList<>();
     private final List<RadioButton> bubbleModes = new ArrayList<>();
@@ -69,6 +72,7 @@ public final class SettingsActivity extends Activity {
     private final HomeHeaderRow homeHeader = new HomeHeaderRow(this);
     private final HiddenWordsRow hiddenWords = new HiddenWordsRow(this);
     private final TabIconsRow tabIcons = new TabIconsRow(this);
+    private final OwnChatSoundsRow ownChatSounds = new OwnChatSoundsRow(this);
     private final MessageActionsRow messageActions = new MessageActionsRow(this);
     private final ChatMenuItemsRow chatMenuItems = new ChatMenuItemsRow(this);
     private final ProfileMenuRow profileMenuItems = new ProfileMenuRow(this);
@@ -76,8 +80,14 @@ public final class SettingsActivity extends Activity {
     private final MenuRowsRow menuRows = new MenuRowsRow(this);
     private final CallCaptionsRow callCaptions = new CallCaptionsRow(this);
     private final RefreshRateRow refreshRates = new RefreshRateRow(this);
+    private final SeeThroughTabBarRow seeThroughLevels = new SeeThroughTabBarRow(this);
+    private final StoryRowSizeRow storyRowSizes = new StoryRowSizeRow(this);
+    private final ThinStoryRingsRow thinRingWidths = new ThinStoryRingsRow(this);
+    private final AutoReplyWaitRow autoReplyWaits = new AutoReplyWaitRow(this);
+    private final EmojiFontRow emojiFont = new EmojiFontRow(this);
     private final CallRecordingRow callRecording = new CallRecordingRow(this);
     private final SpecialContactsRow specialContacts = new SpecialContactsRow(this);
+    final ScheduledMessagesRow scheduledMessages = new ScheduledMessagesRow(this);
     private final QuietModeRow quietMode = new QuietModeRow(this);
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (preferences, key) -> {
         if (key == null || "paused".equals(key) || Settings.SUB_SWITCHES.containsKey(key) || Settings.installed.contains(key))
@@ -130,7 +140,8 @@ public final class SettingsActivity extends Activity {
     boolean started;
     static final int UNDO_MILLIS = 10_000;
     static final int SAVE_CHOICES = 7101, READ_CHOICES = 7102, PICK_FONT = 7103, PICK_AUTO_REPLY_PICTURE = 7104, SAVE_MESSAGE_LOG = 7105,
-        PICK_HOME_HEADER = 7106, PICK_TAB_ICON = 7107, PICK_RECORDING_FOLDER = 7108, SAVE_THEME = 7109, READ_THEME = 7110;
+        PICK_HOME_HEADER = 7106, PICK_TAB_ICON = 7107, PICK_RECORDING_FOLDER = 7108, SAVE_THEME = 7109, READ_THEME = 7110,
+        PICK_HOME_HEADER_FONT = 7111, PICK_CHAT_SOUND = 7112, PICK_EMOJI_FONT = 7113;
     /**
      * The switch for each way back in (#22, HushFacebook#146), and the help and reason each was built with. Turning one
      * way off can change what the others say or whether they can turn off, so they're rebuilt when that changes.
@@ -151,7 +162,7 @@ public final class SettingsActivity extends Activity {
     /** The switches that take a way into these settings away, each with a reason when it can't turn on. */
     static final Set<String> WAYS_IN = Set.of("hide_menu_row", Settings.HIDE_ICON_SHORTCUTS, Settings.HIDE_LOGO_PRESS);
     /** Switches whose effect hasn't been confirmed on a phone. Each shows the Experimental badge. */
-    static final Set<String> EXPERIMENTAL = Set.of("pinned_chats", "hidden_chats", "nearby_scans", "phone_id_sync", "mark_read_button", "story_hold", "chat_preview", "chat_preview_size", "chat_menu_items", "quiet_calls", QuietMode.KEY, "save_voice", "gallery_to_chat", PastePhoto.KEY, InstantGallery.KEY, "call_recording", "inbox_search_bar", "inbox_typing", "media_caption", "landscape", "restricted_notify", "tab_bar_scroll_away", "floating_tab_bar", TabSwipe.KEY, StoryEye.KEY, SpecialContacts.KEY, MenuBlur.KEY, CallCaptions.KEY, TabIcons.KEY, LinkPlayer.KEY, "profile_menu_items", "chat_bar_plus", "recovery_code_row", "longer_notes", "refresh_rate", "thin_story_rings", SearchSections.SUGGESTED, SearchSections.REELS, SearchSections.AI_CHATS, StoryTray.KEY, PinnedBar.KEY, OpenChatSound.KEY, Settings.SHOW_INSTANTS_TAB);
+    static final Set<String> EXPERIMENTAL = Set.of("pinned_chats", "hidden_chats", ScheduledMessages.KEY, "nearby_scans", "phone_id_sync", "mark_read_button", "story_hold", "chat_preview", "chat_preview_size", PreviewTaps.KEY, "chat_menu_items", "quiet_calls", QuietMode.KEY, "save_voice", "gallery_to_chat", PastePhoto.KEY, InstantGallery.KEY, "call_recording", "inbox_search_bar", "inbox_typing", "media_caption", "landscape", "restricted_notify", "tab_bar_scroll_away", "floating_tab_bar", TabSwipe.KEY, StoryEye.KEY, SpecialContacts.KEY, MenuBlur.KEY, CallCaptions.KEY, TabIcons.KEY, LinkPlayer.KEY, "profile_menu_items", "chat_bar_plus", "recovery_code_row", "longer_notes", "refresh_rate", "thin_story_rings", SearchSections.SUGGESTED, SearchSections.REELS, SearchSections.STRANGERS, SearchSections.AI_CHATS, StoryTray.KEY, StoryRowSize.KEY, PinnedBar.KEY, OpenChatSound.KEY, OwnChatSounds.KEY, Settings.SHOW_INSTANTS_TAB, "mark_read_locally", StrangerSend.KEY, "remove_contact", Settings.SHOW_MENU_TAB, FriendButton.KEY, SelectAllChats.KEY, UnsendMore.KEY, "hide_call_games");
     static final String[][] CONTROLS = {
         {"people", "Hide People You May Know", "Hides suggested people in chats, search and stories, and on the People and Notifications tabs. Good if you only want people you know.", "inbox"},
         {"friend_requests", "Hide friend request cards", "Hides friend request cards in your chat list. It doesn't accept or decline anyone.", "inbox"},
@@ -160,21 +171,28 @@ public final class SettingsActivity extends Activity {
         {"inbox_promotions", "Hide inbox promotions", "Hides promotion banners in your chat list.", "inbox"},
         {"stories", "Hide stories and notes", "Hides the row of stories and notes above your chats, and the story rings around profile pictures.", "inbox"},
         {"story_create_tile", "Hide Create story", "Takes the Create story tile off the start of the row of stories and notes above your chats. Your own story and note sit on that tile, so they go with it.", "inbox"},
-        {"instants_button", "Hide the Instants button", "Hides the + button that slides in at the right edge of your chat list and the one under your chat heads. Both open Instants.", "inbox"},
         {"subtabs", "Hide inbox tabs", "Hides the All, Unread and Groups tabs above your chats.", "inbox"},
         {"inbox_typing", "Typing in your chat list", "Writes typing over a chat's last message in your list while the other person types, instead of only showing it once you're in the chat. Messenger carries this already and Meta's server keeps it off. Restart Messenger to see it start.", "inbox"},
         {"inbox_search_bar", "Keep the search bar", "Brings back the search bar at the top of your chat list when Messenger has swapped it for a search icon. Restart Messenger to see the change. Nothing changes if you never got the icon.", "inbox"},
         {"search_suggested", "Hide Suggested in search", "Hides the suggested people at the top of search before you type anything. People still come up when you search for them.", "inbox"},
         {"search_reels", "Hide recent reels in search", "Hides the reels you watched lately from search before you type anything.", "inbox"},
-        {"longer_notes", "Write longer notes", "Lets the note box take up to 500 characters instead of 60. Facebook decides whether a long note goes through.", "inbox"},
+        {"search_strangers", "Hide people you don't know in search", "Hides the people you aren't friends with when you type in search, so you don't message a stranger by mistake. Your friends and groups still come up.", "inbox"},
+        {"confirm_strangers", "Ask before messaging people you don't know", "Holds the first Send in a chat with someone you aren't friends with and asks you to tap Send again. A second tap within 5 seconds sends it as a message request. Groups, pages and chats where they've written to you send right away.", "inbox"},
+        {"longer_notes", "Write longer notes", "Lets the note box take up to 600 characters instead of 60. Facebook decides whether a long note goes through.", "inbox"},
         {"chat_preview", "Preview chats on long press", "Press and hold a chat to peek at it in Messenger's own preview, with the chat's menu under it, without opening the chat.", "chat_menu"},
         {"chat_preview_size", "Bigger chat preview", "Gives the chat more room in the preview you get when you press and hold a chat, and lets you scroll back through it there. The menu under it keeps a set height and scrolls when it has more items.", "chat_menu"},
+        {"chat_preview_taps", "Keep taps in the chat preview", "A tap on the chat in the preview you get when you press and hold a chat no longer opens it. Your taps go to the chat itself, so its arrow down to the newest message works, and Open chat at the top of the menu under it opens the chat.", "chat_menu"},
         {"mark_read_action", "Hide Mark as read", "Hides Mark as read in the menu you get when you press and hold a chat in your chat list, so you can't mark a chat read by accident. Mark as unread stays.", "chat_menu"},
         {"pinned_chats", "Pin more chats", "Lets you pin chats past Messenger's limit and puts Pin back on chats that don't offer it. Pins past the limit stay on this phone, so they won't show on your other devices.", "chat_menu"},
         {"hidden_chats", "Hide chosen chats", "Adds Hide from chat list to the menu you get when you press and hold a chat. A hidden chat stays off your chat list when new messages come in, and search still finds it. Hiding stays on this phone, and you can unhide chats in HushMessenger settings. It doesn't stop notifications, so mute the chat in Messenger for that.", "chat_menu"},
         {"special_contacts", "Special contacts", "Adds Track this person to the menu you get when you press and hold a chat with one person. HushMessenger then keeps a history of when they come online, go offline, type to you and change their name, from what Messenger already shows you. The history stays on this phone, and you can read it in HushMessenger settings.", "chat_menu"},
+        {"scheduled_messages", "Scheduled messages", "Adds Schedule a message to the menu you get when you press and hold a chat. Write the message and pick a day and time, and HushMessenger sends it from this phone then, through Messenger's own notification reply, so encrypted chats work too. The phone has to be on, and you can see or cancel what's waiting in HushMessenger settings.", "chat_menu"},
         {"chat_menu_items", "Hide chat menu items", "Hides the items you pick from the menu you get when you press and hold a chat in your chat list. Press and hold any chat once, and that menu's items show up under this switch for you to pick.", "chat_menu"},
         {"profile_menu_items", "Hide profile menu items", "Hides the items you pick from the menu you get when you tap someone's picture beside their message in a chat. Tap one picture once, and that menu's items show up under this switch for you to pick.", "chat_menu"},
+        {"remove_contact", "Show Remove contact", "Adds Remove contact back to the menu you get when you press and hold someone in People, your contacts or search, for people you aren't friends with. It takes them out of your Messenger contacts without blocking them.", "chat_menu"},
+        {"hide_customize", "Hide Customize", "Takes the Customize button off the details page you get by tapping a chat's name, in group chats and in chats with one person.", "chat_menu"},
+        {"select_all_chats", "Select all chats", "Adds a Select all button next to Delete, Archive and Hide when you pick chats with Select chats. It picks every chat your list has loaded, and once they're all picked it reads Unselect all.", "chat_menu"},
+        {"unsend_more", "Unsend several messages", "Adds a Pick more button to the Unsend dialog you get by holding a message you sent. It lists your messages the chat has loaded, with Select all, and unsends the ones you pick one after another, the same way Unsend does for one. Scroll up in the chat first to reach older ones.", "chat_menu"},
         {"facebook", "Hide Facebook shortcuts", "Hides Facebook buttons, profile and sharing shortcuts, and the Also from Meta and Subscriptions sections in the Menu tab. Handy if you only use Messenger.", "navigation"},
         {"meta_ai", "Hide Meta AI", "Hides the Meta AI floating button, toolbar button, tab and menu entries, AI in search and in @ suggestions, and the offer to summarize a chat's unread messages. Restart Messenger to see the tab go.", "navigation"},
         {"ai_chat_block", "Block Meta AI chats", "Stops chats with Meta AI and other AI bots from opening, from search, a link or your chat list. A group with an AI in it still opens.", "navigation"},
@@ -186,6 +204,8 @@ public final class SettingsActivity extends Activity {
         {"tab_people_show", "Show People tab", "Puts the People tab back in the bar at the bottom, right after Chats, on accounts where Messenger took it away. Hide People tab wins if both are on. Restart Messenger to see the tab.", "tab_bar"},
         {"tab_settings_show", "Show settings tab", "Puts Messenger's own settings tab at the end of the bar at the bottom, with your picture on it, so your account settings are one tap away. Restart Messenger to see the tab.", "tab_bar"},
         {"tab_instants_show", "Show Instants tab", "Puts Instants in the middle of the bar at the bottom, where Messenger has it on some accounts. Turn on Hide the Instants button too to take the + out of Chats. Restart Messenger to see the tab.", "tab_bar"},
+        {"instants_button", "Hide the Instants button", "Hides the + button that slides in at the right edge of your chat list and the one under your chat heads. Both open Instants.", "tab_bar"},
+        {"tab_menu_show", "Show Menu tab", "Puts Messenger's own Menu tab in the bar at the bottom on accounts that get the side menu instead. Restart Messenger to see the tab.", "tab_bar"},
         {"tab_badges", "Hide tab badges", "Hides the red dots and counts on the tabs at the bottom and on the Facebook button at the top. Turn on Keep for any you still want. Restart Messenger to see the change.", "tab_bar"},
         {"hide_tab_labels", "Hide tab labels", "Takes the words off the tabs at the bottom and leaves the icons on their own. Screen readers still name every tab. Restart Messenger to see the change.", "tab_bar"},
         {"tab_icons", "Your own tab icons", "Swaps the icons in the bar at the bottom for plain outlined ones, and lets you put your own picture on any tab. Restart Messenger to see the change.", "tab_bar"},
@@ -193,6 +213,7 @@ public final class SettingsActivity extends Activity {
         {"tab_stories", "Hide Stories tab", "Hides the Stories tab in the bar at the bottom. Restart Messenger to see the tab go.", "tab_bar"},
         {"tab_bar_scroll_away", "Hide the tab bar while scrolling", "Slides the tab bar at the bottom out of the way as you scroll down your chats and brings it back when you scroll up. Restart Messenger to see the change.", "tab_bar"},
         {"floating_tab_bar", "Floating tab bar", "Switches the tab bar at the bottom to the floating style Messenger is trying out, which sits over your chats instead of below them. Messenger may keep its usual bar on some screens. Restart Messenger to see the change.", "tab_bar"},
+        {"see_through_tab_bar", "See-through tab bar", "Lets your chats show through the floating tab bar at the bottom, as much as you pick below. The tab you're on and the icons stay as they are. Needs Floating tab bar, or Messenger's own floating bar. Restart Messenger to see the change.", "tab_bar"},
         {"tab_swipe", "Swipe between tabs", "Swipe sideways on your chats to move to the next tab in the bar at the bottom, instead of reaching down for its button. Hidden tabs are skipped, and a list that scrolls sideways keeps the swipe. Restart Messenger after you turn it on.", "tab_bar"},
         {"ai_stickers", "Hide AI sticker tools", "Hides the Generate and Generate AI sticker buttons, the AI sticker tab and AI sticker suggestions. Custom and music stickers in the Generate menu go with it.", "stickers"},
         {"avatar_stickers", "Hide avatar stickers", "Hides the avatar tab in the sticker keyboard.", "stickers"},
@@ -203,25 +224,27 @@ public final class SettingsActivity extends Activity {
         {"suggested_replies", "Hide business reply suggestions", "Hides suggested replies in conversations with businesses.", "conversations"},
         {"business_suggestions", "Hide business typing suggestions", "Hides business suggestions that pop up as you type.", "conversations"},
         {"event_prompts", "Hide event prompts", "Hides event promotion prompts inside chats.", "conversations"},
+        {"hide_add_friend", "Hide Add friend", "Takes the Add friend button out of the top bar of a chat with someone you aren't friends with. You can still add them from the chat's details page.", "conversations"},
         {"typing", "Hide typing indicator", "Stops Messenger from showing others when you're typing, even in end-to-end encrypted chats.", "conversations"},
         {"disappearing_swipe", "Ignore the swipe up for disappearing messages", "Swiping up at the bottom of a chat no longer turns on disappearing messages. Scrolling works as usual, and you can still set them in the chat's settings.", "conversations"},
         {"message_actions", "Customize message actions", "Choose the order of the actions you get when you press and hold a message, and hide the ones you don't use, separately for messages you sent and messages you got. The first ones show in the row under the message and the rest under More. Press and hold a message once and its actions show up below.", "conversations"},
-        {"auto_reply", "Auto reply", "Answers a message with a reply you write below when it has words you pick, or any message if you leave the words empty. Replies go out through Messenger's own notification reply, encrypted chats too, at most once every five minutes per chat. One-to-one chats only unless you allow groups. A chat with disappearing messages on gets no notification reply from Messenger, so it isn't answered.", "conversations"},
+        {"auto_reply", "Auto reply", "Answers a message with a reply you write below when it has words you pick, or any message if you leave the words empty. Replies go out through Messenger's own notification reply, encrypted chats too, once every five minutes per chat unless you pick another wait below. One-to-one chats only unless you allow groups. A chat with disappearing messages on gets no notification reply from Messenger, so it isn't answered.", "conversations"},
         {"text_style", "Bold and italic text", "Select words you typed and pick Bold or Italic in the menu that pops up (it can be behind the three dots). Pick it again to undo. Bold changes the letters A to Z (accents are fine) and digits. Italic changes only the letters, and other alphabets stay as they are. They're special Unicode letters, so they show on any phone, but screen readers may read them oddly.", "conversations"},
         {"local_chat_search", "Search saved messages", "Adds a button to a chat's search results that searches the messages saved on this phone. It helps with old chats Messenger's own search finds nothing in. It works in chats that aren't end-to-end encrypted, and it can only find what the phone has loaded, so scroll up in the chat first.", "conversations"},
         {"chat_jump", "Jump to the first message or a date", "Long press a chat's name at the top of the chat to jump to its first message or to a day you pick. An arrow at the bottom left of a chat goes to its first message, and a long press on the arrow asks for a day. Tapping one of the dates between the messages opens the same day picker on that day. Messenger loads a chat a page at a time, so it scrolls back with a count on screen until it gets there, and Cancel stops it. It can only go as far back as Messenger can load.", "conversations"},
-        {"pinned_bar", "Show pinned messages", "Shows a chat's pinned messages in a bar under its name. Messenger has that bar already, but only turns it on in some chats.", "conversations"},
-        {"landscape", "Allow landscape", "Lets Messenger turn sideways with your phone, for a wider keyboard and bigger photos and videos. It follows your phone's auto-rotate setting. Calls, the camera, payments and a few other screens stay upright. Restart Messenger after you change it.", "conversations"},
+        {"pinned_bar", "Show pinned messages", "Shows a bar under the chat's name with its newest pinned message, in end-to-end encrypted chats. Tap it to jump to the message.", "conversations"},
         {"chat_bar_plus", "Chat bar buttons in the + menu", "Only + stays next to the message box. The camera, gallery and mic buttons become rows in the menu + opens, and they work the same from there. Needs Android 10 or newer.", "conversations"},
         {"quiet_mode", "Quiet mode", "A break from Messenger. Pick 15 minutes, an hour, two hours, eight hours or until you end it yourself, and nothing from Messenger makes a sound or vibrates for that long. Messages and calls still arrive and wait in the notification shade, so nothing goes missing while you're away from it. Every night, under it, does the same between two times you pick. Anyone on your Special contacts list still comes through, whether they message you or call.", "notifications"},
         {"restricted_notify", "Notify for restricted chats", "Chats with people you've restricted notify you like your other chats, unless they're end-to-end encrypted. A chat you've muted stays quiet. Restricted people still can't see when you're active or when you've read their messages.", "notifications"},
         {"open_chat_sound", "Sound in the open chat", "Plays Messenger's in-app message sound when a message comes into the chat you have open. Messenger already does that for likes and stickers. A silent phone or Messenger's own In-app sounds switch still keeps it quiet.", "notifications"},
+        {"own_chat_sounds", "Your own chat sounds", "Plays sound files you pick instead of Messenger's sounds as you send a message, once it has gone through, and for a new message while Messenger is open. Choose them below. Any you leave alone stay Messenger's own, and Messenger still decides when each one plays.", "notifications"},
         {"car_messages", "Android Auto messages", "Lets Android Auto read your messages out loud and send the replies you speak, on its own messaging screen. Android Auto only shows apps from the Play Store. Unknown sources in its developer settings opens that up on a desktop head unit, and a real car can still leave Messenger out. Playing a message aloud marks the chat read and shows Seen, even with Hide read receipts on.", "notifications"},
         {"quiet_calls", "Quiet incoming calls", "Calls still come in, but Messenger doesn't ring, vibrate or pop the call up over your screen. The call waits in the notification shade with Answer and Decline. A call you miss still shows in the chat. Only chosen chats keeps this to the chats you pick, and every other call rings. If the Facebook app is on your phone, it can still ring for the same call.", "calls"},
         {"call_recording", "Record calls", "Adds a Record button over Messenger during a call. The call goes into one sound file in Recordings/Messenger Calls on your phone (Music/Messenger Calls on Android 10 and 11). While it's on, calls use Android's regular audio path instead of Messenger's own, and Messenger needs a restart after you change it. Messenger doesn't tell the other people, and recording laws differ from place to place, so get everyone's OK first.", "calls"},
         {"call_captions", "Live captions on calls", "Shows what the other people say during a call as captions over Messenger. Your phone makes them itself, and it can translate them into your language and read them aloud. It needs Android 13 or newer with speech recognition on the phone. While it's on, calls use Android's regular audio path instead of Messenger's own, and Messenger needs a restart after you change it.", "calls"},
         {"hide_call_buttons", "Hide call buttons", "Takes the audio and video call buttons out of a chat's top bar, business chats and the New message screen, so you can't tap one by accident. Calls still ring, and you can still join one that's going.", "calls"},
         {"call_confirm", "Ask before a call", "Tapping an audio or video call button asks first, so a stray tap doesn't ring anyone. That covers a chat's top bar, the menu on someone's picture, business chats and the New message screen. Call starts it, Cancel doesn't. Calls coming in aren't affected.", "calls"},
+        {"hide_call_games", "Hide games in calls", "Takes the games out of video calls, so nobody starts one by accident. They leave the call's menu and the list of things you can share in a call. Your next call picks up the change.", "calls"},
         {"original_photo", "Send photos at original quality", "With HD on, sends JPEG photos at their full size, not a smaller copy. Location is still removed. Photos over 20 MB are still made smaller.", "photos_videos"},
         {"original_video", "Send videos without re-encoding", "Sends a video as the original file when Messenger allows it, instead of a recompressed copy. Videos over 25 MB and edited videos are still compressed.", "photos_videos"},
         {"xhe_audio", "Fix videos that won't send", "Some videos fail with \"Unable to send\", even in stock Messenger, because of a newer sound format (xHE-AAC) or a tag Samsung's screen recorder adds. This fixes the sound or drops the tag before the video goes out, whether you share it into Messenger or pick it in a chat. The picture isn't touched.", "photos_videos"},
@@ -253,6 +276,7 @@ public final class SettingsActivity extends Activity {
         {"hide_read_receipts", "Hide read receipts", "Opening a chat no longer tells people you read their message, and the chat stays unread here. Marking it read yourself, replying or reacting to a message marks it read and shows Seen, like Messenger does. Group chats aren't tested. Messenger's own Read receipts setting under Privacy & safety marks chats read without Seen.", "privacy"},
         {"mark_read_button", "Mark as read button", "Puts Messenger's Mark as read icon in a chat's top bar while Hide read receipts is on. Opening the chat still sends nothing. Tap the icon when you want the sender to see Seen, and the chat turns read here too. When the bar is full it takes the place of the chat details button (tapping the chat's name opens the same page), or of another button that isn't for calls when a chat doesn't have one, so the call buttons stay put.", "privacy"},
         {"read_chats_locally", "Mark chats read on this phone", "Clears the unread look of a chat you've opened while Hide read receipts is on, so the chat list stops showing it bold with a count. Nothing goes to Messenger, so the other person still isn't told you read it. A new message in the chat brings the unread look back.", "privacy"},
+        {"mark_read_locally", "Mark as read stays on this phone", "Messenger's Mark as read on a chat in your list tells the other person you read their message. With this on it clears the unread look on this phone only and nothing goes to Messenger. A new message in the chat brings the unread look back.", "privacy"},
         {"keep_unsent", "Keep unsent messages", "Keeps messages on screen after someone unsends them. In encrypted chats it keeps the words you already saw in the chat or a notification, and still has them after Messenger restarts. Group chats aren't tested. Your own unsends may be limited.", "privacy"},
         {"hidden_words", "Hide messages with your words", "Hides messages that have words you choose. Type them below, separated by commas. A message that arrives with one of them shows as [hidden] in the chat instead of its words, and no notification goes up for it. Nothing is sent back and nothing is deleted, so the message is still there for whoever sent it, and the messages you send go out as they always did. The chat list's last line still shows Messenger's own preview of the message.", "privacy"},
         {"anonymous_stories", "View stories anonymously", "Opens other people's stories without adding you to their viewer list. Messenger still marks them as seen on your side.", "privacy"},
@@ -262,14 +286,17 @@ public final class SettingsActivity extends Activity {
         {"recovery_code_row", "Show the 40-character code option", "Adds Messenger's own Generate 40-character code row to Message storage when your account only shows More options. Everything else on that page stays the same.", "privacy"},
         {"material_you", "Material You theme", "Colors Messenger's dark mode with your wallpaper colors on Android 12 and newer, and a fixed blue on Android 11. Turn on dark mode in Messenger first. Light mode keeps its colors unless you turn on Light mode accent.", "theme"},
         {"avatar_shape", "Square profile pictures", "Shows people's profile pictures as squares instead of circles. Turn on Round the corners below for rounded squares. Restart Messenger to see the change.", "theme"},
-        {"thin_story_rings", "Thin story rings", "Draws the colored ring around a profile picture with a story at half its usual width, so it takes less room.", "theme"},
-        {"home_header", "Your own home header", "Puts words or a picture of your own at the top of the chat list in place of Messenger's wordmark. Type the words or choose the picture below. With neither, the wordmark stays. Restart Messenger to see a change.", "theme"},
+        {"thin_story_rings", "Thin story rings", "Draws the colored ring around a profile picture with a story thinner, at the width you pick below, so it takes less room.", "theme"},
+        {"story_row_size", "Smaller stories row", "Draws the row of stories and notes above your chats smaller, by the size you pick below, so more of it fits across the screen. A tap still opens the story or note under your finger.", "theme"},
+        {"home_header", "Your own home header", "Puts words or a picture of your own at the top of the chat list in place of Messenger's wordmark. Type the words or choose the picture below. With neither, the wordmark stays. Center it and Color below work on the wordmark too. Restart Messenger to see a change.", "theme"},
+        {"hide_new_message", "Hide the new message button", "Takes the new message button off the top of your chat list. You can still start a chat by searching for someone.", "theme"},
         {"custom_font", "Use your own font", "Shows Messenger's text in your phone's font instead of Meta's, or in a .ttf or .otf font file you choose below, which you can also make larger or smaller and move up or down. Emoji don't change. Restart Messenger to see a change.", "theme"},
         {"use_system_emoji", "Use system emoji", "Shows emoji in your phone's own style instead of Messenger's built-in set.", "theme"},
         {"menu_blur", "Blur behind menus", "Blurs the screen behind the menu you get when you press and hold a chat or a message, and behind Messenger's other pop-up menus and sheets, like on an iPhone. It needs Android 12 or newer.", "theme"},
         {"invisible_buttons", "Invisible buttons", "Makes buttons you pick below invisible or partly see-through while they keep their place, their size and what they do, so a tap still lands on them. Works on the chat list, inside chats and in menus, HushMessenger's own buttons included. Every button Messenger has shown you is listed by the name a screen reader says for it, so use Messenger for a bit to fill the list.", "theme"},
         {"ios_bars", "Translucent chat bars", "The chat's top bar and message box go see-through, with the messages scrolling under them and showing through blurred, the way the bars on an iPhone do it. Needs Android 12 or newer.", "theme"},
         {"refresh_rate", "Screen refresh rate", "Asks your screen for the refresh rate you pick below every time a Messenger screen opens, like 60 Hz to save battery or the fastest your screen does for smoother scrolling. Your phone can still overrule it, for example in power saving mode or when its own motion smoothness setting caps the rate.", "theme"},
+        {"landscape", "Allow landscape", "Lets Messenger turn sideways with your phone, for a wider keyboard and bigger photos and videos. It follows your phone's auto-rotate setting. Calls, the camera, payments and a few other screens stay upright. Restart Messenger after you change it.", "theme"},
     };
 
     static final String DRAWER_ALIAS = "app.hushmessenger.extension.SettingsLauncher";
@@ -288,6 +315,8 @@ public final class SettingsActivity extends Activity {
         try {
             boolean disabled = packages.getComponentEnabledSetting(alias) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
             if (hidden != disabled) {
+                // Android closes a screen opened through the icon when the icon goes, so the hide can wait for it.
+                if (hidden && DrawerIconWait.holdHide(context)) return;
                 packages.setComponentEnabledSetting(alias, hidden ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED
                     : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
             }
@@ -300,8 +329,9 @@ public final class SettingsActivity extends Activity {
         // On a Root Mount install this screen can be the first thing in the process, before any hook.
         HostScreens.start(this);
         Settings.initialize(this);
+        DrawerIconWait.opened(this);
         syncDrawerIcon(this);
-        boolean light = Settings.preferences.getBoolean("light", false);
+        boolean light = SettingsTheme.light(this);
         lightTheme = light;
         setTheme(light ? android.R.style.Theme_Material_Light_NoActionBar : android.R.style.Theme_Material_NoActionBar);
         super.onCreate(state);
@@ -430,14 +460,35 @@ public final class SettingsActivity extends Activity {
             backup.restoreState(state);
             if (draft != null) root.post(() -> autoReplies.showAutoReplies(draft));
             else if (state.getBoolean("message_log_open")) root.post(messageLog::showMessageLog);
+            else if (state.getBundle(ScheduledMessagesRow.STATE) != null) root.post(() -> scheduledMessages.restoreState(state));
         }
         messageLog.adopt(getLastNonConfigurationInstance(), root);
         // The top bar's message log button opens straight into the log, and a chat menu's row into that chat's part of it.
         // Coming back from a rotation or a restart keeps whatever was showing.
-        if (state == null && getIntent().getBooleanExtra(MessageLogSheet.OPEN_EXTRA, false)) {
+        if (state == null && onlyForTheLog()) {
             String thread = getIntent().getStringExtra(MessageLogSheet.THREAD_EXTRA);
             root.post(() -> messageLog.showMessageLog(thread));
         }
+        // #275: a chat menu's Schedule a message opens straight into its sheet, the same way.
+        if (state == null && onlyForTheSchedule()) root.post(() -> scheduledMessages.show(getIntent().getStringExtra(ScheduledMessages.OPEN_EXTRA),
+            getIntent().getStringExtra(ScheduledMessages.NAME_EXTRA), null, 0));
+        // #248: opened for the log, settings never shows behind it, and closing the log closes this screen too.
+        if (onlyForTheLog() || onlyForTheSchedule()) root.setVisibility(View.INVISIBLE);
+    }
+
+    /** Whether this screen was opened by the clock, the Menu tab row or a chat menu's row, just to show the log. */
+    boolean onlyForTheLog() {
+        return getIntent().getBooleanExtra(MessageLogSheet.OPEN_EXTRA, false);
+    }
+
+    /** Whether a chat menu's Schedule a message opened this screen, just for its sheet. */
+    boolean onlyForTheSchedule() {
+        return getIntent().getStringExtra(ScheduledMessages.OPEN_EXTRA) != null;
+    }
+
+    /** Closing the schedule sheet goes back to Messenger when that's all this screen was opened for. */
+    void finishIfOnlyForASheet() {
+        if (onlyForTheSchedule() && !isChangingConfigurations() && !isFinishing()) finish();
     }
 
     @Override public Object onRetainNonConfigurationInstance() { return messageLog.retained(); }
@@ -450,6 +501,8 @@ public final class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        // Back on screen, so Back can close settings for good without leaving a card (#54).
+        inRecents(this, false);
         refreshChoices();
         if (hiddenChats != null) fillHiddenChats();
         if (quietCallers != null) fillQuietCallers();
@@ -460,6 +513,7 @@ public final class SettingsActivity extends Activity {
         invisibleButtons.fill(null);
         menuRows.fill(null);
         specialContacts.fill(null);
+        scheduledMessages.fill(null);
         quietMode.fill();
         updates.syncUpdateChoice(false);
         showGmsCoreNotice();
@@ -495,11 +549,40 @@ public final class SettingsActivity extends Activity {
     @Override protected void onDestroy() {
         autoReplies.destroy();
         messageLog.destroy();
+        scheduledMessages.destroy();
         backup.destroy();
         themeColors.destroy();
         updates.cancelUpdateCheck();
         if (licenses != null) licenses.dialog.dismiss();
         super.onDestroy();
+    }
+
+    /**
+     * #207: settings left open with Home or the Recents button keep their card in Recents, to come back where they were.
+     * The manifest keeps their task out of Recents (#54), which with this off still takes the card away on leaving.
+     */
+    static final String IN_RECENTS = "settings_in_recents";
+
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (Settings.preferences.getBoolean(IN_RECENTS, false)) inRecents(this, true);
+    }
+
+    /** Lets this screen's task into Recents, or keeps it out again. Nothing changes when the task can't be found. */
+    static void inRecents(Activity activity, boolean shown) {
+        try {
+            ActivityManager activities = activity.getSystemService(ActivityManager.class);
+            if (activities == null) return;
+            for (ActivityManager.AppTask task : activities.getAppTasks()) {
+                ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+                @SuppressWarnings("deprecation") int id = Build.VERSION.SDK_INT >= 29 ? info.taskId : info.persistentId;
+                if (id != activity.getTaskId()) continue;
+                task.setExcludeFromRecents(!shown);
+                return;
+            }
+        } catch (RuntimeException gone) {
+            android.util.Log.w("HushMessenger", "Can't change the settings card in Recents", gone);
+        }
     }
 
     /** Kept in the settings file like the other choices, but not a control: backups and Quick setups never carry it. */
@@ -562,6 +645,34 @@ public final class SettingsActivity extends Activity {
         }
     }
 
+    /** The Light theme row, usable only while Follow your phone's dark mode is off. */
+    private LinearLayout lightControl() {
+        lightRowFollows = SettingsTheme.followsPhone();
+        return lightRow = controlRow(SettingsTheme.LIGHT, text.format("light"), text.format("light_help"), false);
+    }
+
+    /** Follow your phone's dark mode flipped without the look changing, so only the Light theme row above it does. */
+    private void rebuildLightControl() {
+        if (lightRow == null || lightRowFollows == SettingsTheme.followsPhone()) return;
+        LinearLayout old = lightRow, parent = (LinearLayout) old.getParent();
+        if (parent == null) return;
+        switches.remove(old.findViewWithTag(SettingsTheme.LIGHT));
+        int at = parent.indexOfChild(old);
+        ViewGroup.LayoutParams params = old.getLayoutParams();
+        LinearLayout row = lightControl();
+        parent.removeViewAt(at);
+        parent.addView(row, at, params);
+    }
+
+    /**
+     * Without configChanges Android remakes this screen when the phone's dark mode changes. A Root Mount host screen
+     * that takes the change itself keeps it, so this screen follows here instead.
+     */
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (lightTheme != SettingsTheme.light(this)) refreshChoices();
+    }
+
     private String accessHelpText() {
         // The Menu row patch also makes the Messenger logo open settings where it finds the logo's handler, and that keeps
         // working while the row is hidden, unless its own switch turns it off.
@@ -598,13 +709,14 @@ public final class SettingsActivity extends Activity {
     }
 
     void refreshChoices() {
-        if (lightTheme != Settings.preferences.getBoolean("light", false)) {
+        if (lightTheme != SettingsTheme.light(this)) {
             if (!recreatingTheme) {
                 recreatingTheme = true;
                 recreate();
             }
             return;
         }
+        rebuildLightControl();
         // Opening settings from the long-press shortcut can bring this screen back rather than a new one, and turning one
         // way in off changes what the others can do.
         rebuildWayControls();
@@ -790,7 +902,14 @@ public final class SettingsActivity extends Activity {
         open.setBackground(new android.graphics.drawable.InsetDrawable(ui.interactive(ui.background, ui.accent, 12), 0, ui.dp(6), 0, ui.dp(6)));
         open.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
         open.setOnClickListener(view -> openMessenger());
-        LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(ui.largeText ? -2 : ui.dp(68), -2);
+        // As wide as its word, and never under the width English gets: a longer word (Bulgarian's) widens the button
+        // rather than breaking in two.
+        open.setMaxLines(1);
+        if (!ui.largeText) {
+            open.setMinWidth(ui.dp(68));
+            open.setMinimumWidth(ui.dp(68));
+        }
+        LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(-2, -2);
         // Large text stacks Open under the bar, on the page's line rather than the bar's.
         openParams.setMarginStart(ui.dp(12));
         openParams.topMargin = ui.dp(ui.largeText ? 8 : 0);
@@ -924,6 +1043,9 @@ public final class SettingsActivity extends Activity {
         }
         // The header is drawn once as the chat list opens, so new words or a new picture wait for a restart.
         if (Settings.installed.contains(HomeHeader.KEY)) values.put(HomeHeader.KEY, HomeHeader.inUse(this));
+        // Messenger loads its emoji font once a run, so a picked emoji font waits for a restart while Use system emoji is on.
+        if (Settings.installed.contains("use_system_emoji") && Settings.wouldUse("use_system_emoji"))
+            values.put(OwnEmojiFont.NAME_KEY, OwnEmojiFont.inUse(this));
         // The bar at the bottom is built once as Messenger opens, so a picked tab icon waits for a restart too.
         if (Settings.installed.contains(TabIcons.KEY)) values.put(TabIcons.KEY, TabIcons.inUse(this));
         // Messenger reads the encrypted chats' mute check as it starts, so Log chats that don't notify waits for one there.
@@ -1101,12 +1223,14 @@ public final class SettingsActivity extends Activity {
                     || MessageLog.KEY.equals(spec[0]) || AutoReply.KEY.equals(spec[0]) || Settings.AVATAR_SHAPE.equals(spec[0])
                     || QuietCalls.KEY.equals(spec[0]) || HomeHeader.KEY.equals(spec[0]) || ChatHiding.KEY.equals(spec[0])
                     || HiddenWords.KEY.equals(spec[0])
-                    || TabIcons.KEY.equals(spec[0])
+                    || TabIcons.KEY.equals(spec[0]) || OwnChatSounds.KEY.equals(spec[0])
                     || MessageActions.KEY.equals(spec[0]) || ChatMenuItems.KEY.equals(spec[0]) || ProfileMenu.KEY.equals(spec[0]) || CameraActivity.KEY.equals(spec[0])
                     || InvisibleButtons.KEY.equals(spec[0]) || QuietMode.KEY.equals(spec[0])
                     || StoryEye.OWNER.equals(spec[0]) || SpecialContacts.KEY.equals(spec[0]) || CallCaptions.KEY.equals(spec[0])
                     || MenuBlur.KEY.equals(spec[0]) || "hide_read_receipts".equals(spec[0]) || CallRecording.KEY.equals(spec[0])
-                    || RefreshRate.KEY.equals(spec[0])
+                    || RefreshRate.KEY.equals(spec[0]) || ChatJump.KEY.equals(spec[0]) || SeeThroughTabBar.KEY.equals(spec[0])
+                    || StoryRowSize.KEY.equals(spec[0]) || TabSwipe.KEY.equals(spec[0]) || "use_system_emoji".equals(spec[0])
+                    || Settings.THIN_STORY_RINGS.equals(spec[0]) || ScheduledMessages.KEY.equals(spec[0])
                     || ("allow_screenshot".equals(spec[0]) && Build.VERSION.SDK_INT >= 29)) {
                 // Below the row, where TalkBack reaches them: the row's label column hides its descendants.
                 LinearLayout wrapper = ui.column();
@@ -1136,15 +1260,33 @@ public final class SettingsActivity extends Activity {
                     controlRow(QuietMode.DAILY, text.format(QuietMode.DAILY), text.format("quiet_mode_daily_help"), false));
                 else if (ChatHiding.KEY.equals(spec[0])) addHiddenChats(wrapper);
                 else if (SpecialContacts.KEY.equals(spec[0])) specialContacts.addTo(wrapper);
+                else if (ScheduledMessages.KEY.equals(spec[0])) scheduledMessages.addTo(wrapper);
                 else if (OwnFont.KEY.equals(spec[0])) fontFile.addTo(wrapper);
-                else if (HomeHeader.KEY.equals(spec[0])) homeHeader.addTo(wrapper);
+                else if (HomeHeader.KEY.equals(spec[0])) {
+                    homeHeader.addTo(wrapper);
+                    ui.add(wrapper, controlRow(HomeHeader.CENTER, text.format(HomeHeader.CENTER), text.format("home_header_center_help"), false), 8);
+                    homeHeader.addColors(wrapper);
+                }
                 else if (HiddenWords.KEY.equals(spec[0])) hiddenWords.addTo(wrapper);
                 else if (TabIcons.KEY.equals(spec[0])) tabIcons.addTo(wrapper);
+                else if (OwnChatSounds.KEY.equals(spec[0])) ownChatSounds.addTo(wrapper);
                 else if (MessageActions.KEY.equals(spec[0])) messageActions.addTo(wrapper);
                 else if (ChatMenuItems.KEY.equals(spec[0])) chatMenuItems.addTo(wrapper);
                 else if (ProfileMenu.KEY.equals(spec[0])) profileMenuItems.addTo(wrapper);
-                else if (InvisibleButtons.KEY.equals(spec[0])) invisibleButtons.addTo(wrapper);
+                else if (InvisibleButtons.KEY.equals(spec[0])) {
+                    ui.add(wrapper, controlRow(InvisibleButtonsPick.KEY, text.format(InvisibleButtonsPick.KEY),
+                        text.format("invisible_buttons_pick_help"), false), 8);
+                    invisibleButtons.addTo(wrapper);
+                }
                 else if (RefreshRate.KEY.equals(spec[0])) refreshRates.addTo(wrapper);
+                else if (SeeThroughTabBar.KEY.equals(spec[0])) seeThroughLevels.addTo(wrapper);
+                else if (StoryRowSize.KEY.equals(spec[0])) storyRowSizes.addTo(wrapper);
+                else if (Settings.THIN_STORY_RINGS.equals(spec[0])) thinRingWidths.addTo(wrapper);
+                else if ("use_system_emoji".equals(spec[0])) emojiFont.addTo(wrapper);
+                else if (TabSwipe.KEY.equals(spec[0])) {
+                    ui.add(wrapper, controlRow(TabFollow.KEY, text.format(TabFollow.KEY), text.format("tab_swipe_follow_help"), false), 8);
+                    ui.add(wrapper, controlRow(TabSlide.KEY, text.format(TabSlide.KEY), text.format("tab_bar_slide_help"), false), 8);
+                }
                 else if (CallRecording.KEY.equals(spec[0])) {
                     callRecording.addScopeTo(wrapper);
                     addRecordCallChats(wrapper);
@@ -1160,7 +1302,10 @@ public final class SettingsActivity extends Activity {
                     ui.add(wrapper, controlRow(CallCaptions.SPEAK, text.format(CallCaptions.SPEAK), text.format("call_captions_speak_help"), false), 8);
                     ui.add(wrapper, controlRow(CallCaptions.DUCK, text.format(CallCaptions.DUCK), text.format("call_captions_duck_help"), false), 8);
                 }
-                else if (AutoReply.KEY.equals(spec[0])) autoReplies.addAutoReplyActions(wrapper);
+                else if (AutoReply.KEY.equals(spec[0])) {
+                    autoReplies.addAutoReplyActions(wrapper);
+                    autoReplyWaits.addTo(wrapper);
+                }
                 else {
                     messageLog.addMessageLogActions(wrapper);
                     ui.add(wrapper, controlRow(MessageLogButton.KEY, text.format(MessageLogButton.KEY), text.format("message_log_button_help"), false), 8);
@@ -1425,12 +1570,15 @@ public final class SettingsActivity extends Activity {
     @SuppressWarnings("deprecation")
     private LinearLayout controlRow(String key, String title, String description, boolean divided) {
         boolean overlay = !"paused".equals(key) && !ui.largeText;
-        boolean available = Settings.available(key);
-        String reason = available ? "" : text.format(CameraActivity.KEY.equals(key) ? "camera_unsupported"
+        // Light theme waits while the phone's dark mode decides, and keeps its choice for when that's off again.
+        boolean available = Settings.available(key) && !(SettingsTheme.LIGHT.equals(key) && SettingsTheme.followsPhone());
+        String reason = available ? "" : text.format(SettingsTheme.LIGHT.equals(key) ? "light_follows_phone"
+            : CameraActivity.KEY.equals(key) ? "camera_unsupported"
             : GalleryPicker.KEY.equals(key) ? "gallery_unsupported"
             : LocalChatSearch.KEY.equals(key) ? "local_search_unsupported"
             : CallRecording.KEY.equals(key) ? "call_recording_unsupported"
             : CallCaptions.KEY.equals(key) ? "call_captions_unsupported"
+            : ScheduledMessages.KEY.equals(key) ? "scheduled_messages_unsupported"
             : WAYS_IN.contains(key) ? wayReason(key)
             : "bubbles".equals(key) && Build.VERSION.SDK_INT >= 30 ? "bubble_unsupported" : "unavailable");
         LinearLayout row = ui.row();
@@ -1565,9 +1713,10 @@ public final class SettingsActivity extends Activity {
 
     /** A row's icon: one its key's words call for, else its section's. Fixed per key, since some rows are rebuilt later. */
     private static String rowIcon(String key) {
-        if (WAYS_IN.contains(key) || "hide_drawer_icon".equals(key) || MenuRows.LOG_OUT.equals(key))
+        if (WAYS_IN.contains(key) || "hide_drawer_icon".equals(key) || MenuRows.LOG_OUT.equals(key) || IN_RECENTS.equals(key))
             return SettingsIcons.forKey(key, sectionIcon("quick_access"));
-        if ("light".equals(key) || "material_you_black".equals(key) || MaterialYouTheme.LIGHT_KEY.equals(key) || MaterialYouTheme.LIGHT_GRAYS_KEY.equals(key))
+        if ("light".equals(key) || SettingsTheme.FOLLOW_PHONE.equals(key) || "material_you_black".equals(key)
+                || MaterialYouTheme.LIGHT_KEY.equals(key) || MaterialYouTheme.LIGHT_GRAYS_KEY.equals(key))
             return SettingsIcons.forKey(key, sectionIcon("appearance"));
         if ("check_updates".equals(key)) return SettingsIcons.forKey(key, sectionIcon("about"));
         // A switch under another one takes that one's section.
@@ -1585,7 +1734,8 @@ public final class SettingsActivity extends Activity {
                 || MessageLog.SAVE_EXPIRING.equals(key)
                 || QuietChats.KEY.equals(key) ? MessageLog.KEY
             : QuietCalls.CHOSEN_ONLY.equals(key) || key.startsWith(QuietCalls.CHAT_PREFIX) ? QuietCalls.KEY
-            : QuietMode.DAILY.equals(key) ? QuietMode.KEY : key;
+            : QuietMode.DAILY.equals(key) ? QuietMode.KEY
+            : HomeHeader.CENTER.equals(key) ? HomeHeader.KEY : key;
         String section = "";
         for (String[] spec : CONTROLS) if (spec[0].equals(parent)) { section = spec[3]; break; }
         return SettingsIcons.forKey(key, sectionIcon(section));
@@ -1740,6 +1890,11 @@ public final class SettingsActivity extends Activity {
             ui.rule(access, 12);
             ui.add(access, wayControl(Settings.HIDE_LOGO_PRESS), 10);
         }
+        // A Root Mount install shows settings inside a stock screen, which never hears that it was left.
+        if (!hosted) {
+            ui.rule(access, 12);
+            ui.add(access, controlRow(IN_RECENTS, text.format(IN_RECENTS), text.format(IN_RECENTS + "_help"), false), 10);
+        }
         if (drawerAlias && !hosted) {
             // Amber, since uninstalling from there wipes Messenger's data along with the icon.
             TextView sharedInstall = ui.notice(text.get("shared_install_help"), true);
@@ -1789,7 +1944,10 @@ public final class SettingsActivity extends Activity {
         appearance.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
         ui.add(appearance, languageModeRow(), 0);
         ui.rule(appearance, 14);
-        ui.add(appearance, controlRow("light", text.format("light"), text.format("light_help"), false), 14);
+        ui.add(appearance, lightControl(), 14);
+        // Under Light theme the way a switch sits under its control, since it decides for Light theme while it's on.
+        ui.add(appearance, controlRow(SettingsTheme.FOLLOW_PHONE, text.format(SettingsTheme.FOLLOW_PHONE),
+            text.format("follow_phone_theme_help"), false), 8);
         if (Settings.installed.contains("material_you")) {
             ui.rule(appearance, 10);
             ui.add(appearance, controlRow("material_you_black", text.format("material_you_black"), text.format("material_you_black_help"), false), 12);
@@ -1857,6 +2015,18 @@ public final class SettingsActivity extends Activity {
         ui.add(help, ui.text(text.get("missing_help"), 13, ui.muted, false), 6);
         ui.add(usage, help, 12);
         section(content, "usage", usage);
+        // #256: Messenger's own App lock page. Messenger hides its Privacy and safety row on some accounts and phones while
+        // a lock already on keeps locking, so this is the way back to its switch. A build without the page says where to look.
+        LinearLayout appLock = linkPanel("app_lock", "app_lock", SettingsIcons.LOCK, true, this::openAppLock);
+        if (!AppLock.available(this)) {
+            appLock.setOnClickListener(null);
+            appLock.setEnabled(false);
+            appLock.setClickable(false);
+            appLock.getChildAt(0).setAlpha(0.38f);
+            ((TextView) appLock.getChildAt(1)).setText(text.get("app_lock_unavailable"));
+            appLock.setContentDescription(text.get("app_lock") + ". " + text.get("app_lock_unavailable"));
+        }
+        addOverview(content, appLock, 16, false);
         // #88: Messenger's own Log out, no dialog in front of it. A build the patch found none in says where to go instead.
         // Log out acts on the spot, so it gets no chevron.
         LinearLayout logOut = linkPanel("log_out", "log_out", SettingsIcons.PERSON, false, this::logOut);
@@ -1933,7 +2103,10 @@ public final class SettingsActivity extends Activity {
         content.addView(row, params);
     }
 
-    /** What Report a problem fills in: versions, the phone and the English titles of the controls saved on. */
+    /**
+     * What Report a problem fills in: versions, the phone, the English titles of the controls saved on with the ones not
+     * used yet marked, and the controls whose hook failed since its last use.
+     */
     private ProblemReport.Facts reportFacts() {
         String messenger = "";
         long code = 0;
@@ -1944,12 +2117,15 @@ public final class SettingsActivity extends Activity {
         } catch (PackageManager.NameNotFoundException unknown) {
             // The report says "unknown" instead.
         }
-        List<String> on = new ArrayList<>();
-        for (String[] spec : installedControls) if (Settings.preferences.getBoolean(spec[0], false)) on.add(spec[1]);
+        Map<String, String> failures = Settings.lastHookErrors();
+        java.util.function.Predicate<String> switchOn = key -> Settings.preferences.getBoolean(key, false);
+        List<String> on = ProblemReport.titlesOn(installedControls, switchOn, Settings::lastActive, failures,
+            ProblemReport.subSwitchesOn(Settings.SUB_SWITCHES, switchOn, key -> SettingsText.ENGLISH.getOrDefault(key, key)));
         return new ProblemReport.Facts(BuildConfig.VERSION_NAME, messenger, code,
             ProblemReport.patchedFrom(HostScreens.originalBuild(), Settings.preview), Build.MANUFACTURER, Build.MODEL,
             Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Settings.preferences.getBoolean("paused", false), CrashGuard.isSafeMode(), on,
-            GalleryPicker.reportLine(), LastCrash.read(getFilesDir(), System.currentTimeMillis()), reportNotifications());
+            GalleryPicker.reportLine(), LastCrash.read(getFilesDir(), System.currentTimeMillis()), reportNotifications(),
+            ProblemReport.errors(installedControls, Settings::lastActive, failures), LinkPlayerSheet.reportLine());
     }
 
     /** Whether Messenger's notifications can pop up, for the report: Android's switches and each channel's importance. */
@@ -2075,8 +2251,20 @@ public final class SettingsActivity extends Activity {
             homeHeader.pictureResult(result, data);
             return;
         }
+        if (request == PICK_HOME_HEADER_FONT) {
+            homeHeader.fontResult(result, data);
+            return;
+        }
+        if (request == PICK_EMOJI_FONT) {
+            emojiFont.fontResult(result, data);
+            return;
+        }
         if (request == PICK_TAB_ICON) {
             tabIcons.pictureResult(result, data);
+            return;
+        }
+        if (request == PICK_CHAT_SOUND) {
+            ownChatSounds.soundResult(result, data);
             return;
         }
         if (request == PICK_FONT) {
@@ -2358,7 +2546,8 @@ public final class SettingsActivity extends Activity {
         List<String> terms = SettingsSearch.terms(query);
         clearQuery.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);
         String drawerWords = "hide app drawer icon launcher settings menu row shortcuts " + text.get("hide_drawer_icon") + " "
-            + text.get("hide_menu_row") + " " + text.get("hide_icon_shortcuts") + " " + text.get("hide_logo_press");
+            + text.get("hide_menu_row") + " " + text.get("hide_icon_shortcuts") + " " + text.get("hide_logo_press")
+            + " recents " + text.get(IN_RECENTS);
         // One letter matches almost anything, so the link waits for a second one.
         drawerSearchLink.setVisibility(controlRows.isEmpty() || (query.trim().length() >= 2 && SettingsSearch.matches(terms, drawerWords)) ? View.VISIBLE : View.GONE);
         int visible = 0;
@@ -2374,15 +2563,25 @@ public final class SettingsActivity extends Activity {
             if (MenuBlur.KEY.equals(spec[0])) inside = text.get(FloatingMenu.KEY) + " " + text.get("floating_menu_help");
             if ("hide_read_receipts".equals(spec[0])) inside = text.get(Settings.HIDE_DELIVERED) + " " + text.get("hide_delivered_help");
             if (ChatJump.KEY.equals(spec[0])) inside = text.get(ChatJump.PAGES) + " " + text.get("chat_page_buttons_help");
+            if (InvisibleButtons.KEY.equals(spec[0])) inside = text.get(InvisibleButtonsPick.KEY) + " " + text.get("invisible_buttons_pick_help");
+            if (TabSwipe.KEY.equals(spec[0])) inside = text.get(TabFollow.KEY) + " " + text.get("tab_swipe_follow_help") + " "
+                + text.get(TabSlide.KEY) + " " + text.get("tab_bar_slide_help");
             if (CallCaptions.KEY.equals(spec[0])) inside = text.get("call_captions_heard_title") + " " + text.get("call_captions_shown_title") + " "
                 + text.get(CallCaptions.SPEAK) + " " + text.get("call_captions_speak_help") + " " + text.get(CallCaptions.DUCK) + " "
                 + text.get("call_captions_duck_help");
             if (HomeHeader.KEY.equals(spec[0])) inside = text.get("home_header_words") + " " + text.get("home_header_choose") + " "
-                + text.get("home_header_help", HomeHeaderPicture.MAX_MEGABYTES);
+                + text.get("home_header_help", HomeHeaderPicture.MAX_MEGABYTES) + " " + text.get(HomeHeader.CENTER) + " "
+                + text.get("home_header_center_help") + " " + text.get("home_header_color") + " " + text.get("home_header_color_help");
             if (HiddenWords.KEY.equals(spec[0])) inside = text.get("hidden_words_words") + " " + text.get("hidden_words_help");
             if (TabIcons.KEY.equals(spec[0])) {
                 inside = text.get("tab_icons_choose") + " " + text.get("tab_icons_help", HomeHeaderPicture.MAX_MEGABYTES);
                 for (String tab : TabIcons.SHOWN) inside += " " + text.get("tab_icons_tab_" + tab);
+                inside += " " + text.get(TabIcons.SIZE) + " " + text.get("tab_icons_size_help",
+                    text.percent(Integer.parseInt(TabIcons.SIZES[0])), text.percent(Integer.parseInt(TabIcons.STANDARD)));
+            }
+            if (OwnChatSounds.KEY.equals(spec[0])) {
+                inside = text.get("own_chat_sounds_choose") + " " + text.get("own_chat_sounds_help", OwnChatSounds.MAX_MEGABYTES);
+                for (String sound : OwnChatSounds.SOUNDS) inside += " " + text.get("own_chat_sounds_sound_" + sound);
             }
             if (QuietCalls.KEY.equals(spec[0])) {
                 inside = text.get(QuietCalls.CHOSEN_ONLY) + " " + text.get("quiet_calls_chosen_help");
@@ -2451,6 +2650,7 @@ public final class SettingsActivity extends Activity {
         Bundle draft = autoReplies.autoReplyDraft();
         if (draft != null) state.putBundle("auto_reply_draft", draft);
         messageLog.saveState(state);
+        scheduledMessages.saveState(state);
         backup.saveState(state);
         state.putString("page", page);
         state.putString("query", search.getText().toString());
@@ -2502,6 +2702,16 @@ public final class SettingsActivity extends Activity {
             // Android can refuse a launch it would otherwise resolve. The page and the platform's message stay out of the log.
             android.util.Log.w("HushMessenger", "The phone refused to open a web page from settings");
             feedback(text.get("page_blocked"), Toast.LENGTH_LONG);
+        }
+    }
+
+    /** #256: opens Messenger's App lock page over settings, so Back from it lands here again. Nothing reads the lock. */
+    private void openAppLock() {
+        try { startActivity(AppLock.page(this)); }
+        catch (android.content.ActivityNotFoundException | SecurityException error) {
+            // The platform's message can name the component, so only the fact goes in the log.
+            android.util.Log.w("HushMessenger", "Messenger's App lock page didn't open: " + error.getClass().getSimpleName());
+            feedback(text.get("app_lock_failed"), Toast.LENGTH_SHORT);
         }
     }
 

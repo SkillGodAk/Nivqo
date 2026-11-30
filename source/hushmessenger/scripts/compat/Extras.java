@@ -401,7 +401,180 @@ final class Extras {
         var answers = new ArrayList<Method>();
         for (var cls : classes) for (var method : cls.getMethods())
             if (wanted.equals(hookId(method)) && isUnreadAnswer(method)) answers.add(method);
-        return answers.size() == 1 ? List.of(answers.get(0)) : List.of();
+        if (answers.size() != 1) return List.of();
+        // The hook hands the summary over straight out of its parameter register, so nothing may write that register.
+        var answer = answers.get(0);
+        int summary = answer.getImplementation().getRegisterCount() - 1;
+        for (var instruction : instructions(answer))
+            if (instruction.getOpcode().setsRegister() && instruction instanceof OneRegisterInstruction one
+                && (one.getRegisterA() == summary || (instruction.getOpcode().setsWideRegister() && one.getRegisterA() + 1 == summary)))
+                return List.of();
+        return List.of(answer);
+    }
+
+    static final String BADGE_COUNT_TRACE = "UnreadInboxItemsCalculator.updateBadgeUnreadCount";
+    static final String BADGE_TOTAL_LOG = " total=";
+    static final List<String> BADGE_COUNT_PARAMETERS =
+        List.of("Ljava/lang/String;", "Ljava/lang/String;", "I", "I", "I", "I", "I");
+    /** The unread total is the fourth parameter. Mirrors BADGE_TOTAL_PARAMETER in UnreadBadge.kt. */
+    static final int BADGE_TOTAL_PARAMETER = 3;
+
+    static boolean hasBadgeCountShape(Method method) {
+        return !AccessFlags.STATIC.isSet(method.getAccessFlags()) && "V".equals(method.getReturnType())
+            && params(method).equals(BADGE_COUNT_PARAMETERS);
+    }
+
+    static boolean loadsBadgeString(Method method, String wanted) {
+        for (var instruction : instructions(method))
+            if (instruction instanceof ReferenceInstruction ri && ri.getReference() instanceof StringReference s
+                && wanted.equals(s.getString())) return true;
+        return false;
+    }
+
+    /**
+     * Whether the count logs the register as its total, copied out within three instructions of the label, and the
+     * entry is a spot nothing jumps onto and no try covers. Mirrors validateUnreadBadge in UnreadBadge.kt.
+     */
+    static boolean badgeCountHookable(Method method) {
+        var implementation = method.getImplementation();
+        if (implementation == null) return false;
+        int first = implementation.getRegisterCount() - (BADGE_COUNT_PARAMETERS.size() + 1);
+        if (first < 0) return false;
+        int total = first + 1 + BADGE_TOTAL_PARAMETER;
+        var code = instructions(method);
+        int at = -1;
+        for (int i = 0; i < code.size() && at < 0; i++)
+            if (code.get(i) instanceof ReferenceInstruction ri && ri.getReference() instanceof StringReference s
+                && BADGE_TOTAL_LOG.equals(s.getString())) at = i;
+        if (at < 0) return false;
+        boolean logged = false;
+        for (int i = at + 1; i < Math.min(code.size(), at + 4); i++) {
+            var op = code.get(i).getOpcode();
+            if ((op == Opcode.MOVE || op == Opcode.MOVE_FROM16 || op == Opcode.MOVE_16)
+                && ((TwoRegisterInstruction) code.get(i)).getRegisterB() == total) logged = true;
+        }
+        if (!logged || Media.mediaTargets(method).contains(0)) return false;
+        for (var block : implementation.getTryBlocks()) if (block.getStartCodeAddress() == 0) return false;
+        return true;
+    }
+
+    /** unread_badge: the one badge count, alone in its shape on its class. Mirrors findUnreadBadge in UnreadBadge.kt. */
+    static List<Method> unreadBadge(List<ClassDef> classes) {
+        var found = new ArrayList<Method>();
+        for (var cls : classes) {
+            var shaped = new ArrayList<Method>();
+            for (var method : cls.getMethods()) if (hasBadgeCountShape(method)) shaped.add(method);
+            if (shaped.size() == 1 && loadsBadgeString(shaped.get(0), BADGE_COUNT_TRACE)) found.add(shaped.get(0));
+        }
+        return found.size() == 1 && badgeCountHookable(found.get(0)) ? found : List.of();
+    }
+
+    static final String GAMES_CALL_MODEL = "Lcom/facebook/rsys/call/gen/CallModel;";
+    static final Set<Long> GAMES_FLAGS = Set.of(0x8101ee000114c7L, 0x8101ee000c14c8L);
+
+    /**
+     * HideCallGames.kt's callGamesGate: an instance method with no parameters answering Z that reads CallModel's
+     * converter, asks the model for capability 0x71 with the literal loaded just before the call, and reads both flags.
+     */
+    static boolean isCallGamesGate(Method method) {
+        if (AccessFlags.STATIC.isSet(method.getAccessFlags()) || !"Z".equals(method.getReturnType()) || !method.getParameterTypes().isEmpty()) return false;
+        if (method.getImplementation() == null) return false;
+        var code = instructions(method);
+        boolean converter = false, capability = false;
+        var flags = new HashSet<Long>();
+        for (int at = 0; at < code.size(); at++) {
+            var instruction = code.get(at);
+            var opcode = instruction.getOpcode();
+            if (opcode == Opcode.SGET_OBJECT && ((ReferenceInstruction) instruction).getReference() instanceof FieldReference field &&
+                GAMES_CALL_MODEL.equals(field.getDefiningClass()) && "CONVERTER".equals(field.getName())) converter = true;
+            if (opcode == Opcode.INVOKE_STATIC && ((ReferenceInstruction) instruction).getReference() instanceof MethodReference call &&
+                "Z".equals(call.getReturnType()) && call.getParameterTypes().stream().map(CharSequence::toString).toList().equals(List.of(GAMES_CALL_MODEL, "I")) &&
+                instruction instanceof FiveRegisterInstruction args && args.getRegisterCount() == 2) {
+                Instruction loaded = null;
+                for (int back = at - 1; back >= Math.max(0, at - 3); back--) {
+                    if (code.get(back) instanceof OneRegisterInstruction one && one.getRegisterA() == args.getRegisterD()) { loaded = code.get(back); break; }
+                }
+                if (loaded != null && (loaded.getOpcode() == Opcode.CONST_4 || loaded.getOpcode() == Opcode.CONST_16 || loaded.getOpcode() == Opcode.CONST) &&
+                    ((NarrowLiteralInstruction) loaded).getWideLiteral() == 0x71L) capability = true;
+            }
+            if ((opcode == Opcode.CONST_WIDE || opcode == Opcode.CONST_WIDE_16 || opcode == Opcode.CONST_WIDE_32 || opcode == Opcode.CONST_WIDE_HIGH16) &&
+                instruction instanceof WideLiteralInstruction wide) flags.add(wide.getWideLiteral());
+        }
+        return converter && capability && flags.containsAll(GAMES_FLAGS);
+    }
+
+    /** hide_call_games: the call's games gate, with a free local for the switch. Mirrors findCallGames in HideCallGames.kt. */
+    static List<Method> callGames(List<ClassDef> classes) {
+        var found = new ArrayList<Method>();
+        for (var cls : classes) for (var method : cls.getMethods()) if (isCallGamesGate(method) && hasLocal(method)) found.add(method);
+        return found;
+    }
+
+    static final String BUBBLE_KEYBOARD_THREAD = "SoftInputDetectorNoDi";
+    static final String BUBBLE_KEYBOARD_FRAME = "Landroid/view/View;->getWindowVisibleDisplayFrame(Landroid/graphics/Rect;)V";
+
+    /**
+     * BubbleKeyboard.kt's bubbleKeyboardSite: a static (View, its own class, I, Z)V method with one two-register frame
+     * call, then one own static (Context)I call whose move-result is added to that rect's top straight away, with the
+     * view and rect unwritten in between, every register in four bits, no switch, and nothing branching onto the top read.
+     */
+    static boolean isBubbleKeyboardSite(Method method) {
+        if (!AccessFlags.STATIC.isSet(method.getAccessFlags()) || !"V".equals(method.getReturnType()) || method.getImplementation() == null) return false;
+        String owner = method.getDefiningClass();
+        if (!method.getParameterTypes().stream().map(CharSequence::toString).toList().equals(List.of("Landroid/view/View;", owner, "I", "Z"))) return false;
+        var code = instructions(method);
+        int frame = -1;
+        for (int i = 0; i < code.size(); i++) {
+            var opcode = code.get(i).getOpcode();
+            if (opcode == Opcode.PACKED_SWITCH || opcode == Opcode.SPARSE_SWITCH) return false;
+            if (opcode == Opcode.INVOKE_VIRTUAL && BUBBLE_KEYBOARD_FRAME.equals(ref(code.get(i)))) {
+                if (frame >= 0) return false;
+                frame = i;
+            }
+        }
+        if (frame < 0 || !(code.get(frame) instanceof FiveRegisterInstruction frameCall) || frameCall.getRegisterCount() != 2) return false;
+        int view = frameCall.getRegisterC(), rect = frameCall.getRegisterD();
+        int height = -1;
+        for (int i = frame + 1; i < code.size() - 3; i++) {
+            if (code.get(i).getOpcode() == Opcode.INVOKE_STATIC && ((ReferenceInstruction) code.get(i)).getReference() instanceof MethodReference call &&
+                owner.equals(call.getDefiningClass()) && "I".equals(call.getReturnType()) &&
+                call.getParameterTypes().stream().map(CharSequence::toString).toList().equals(List.of("Landroid/content/Context;"))) {
+                if (height >= 0) return false;
+                height = i;
+            }
+        }
+        if (height < 0 || code.get(height + 1).getOpcode() != Opcode.MOVE_RESULT) return false;
+        int result = ((OneRegisterInstruction) code.get(height + 1)).getRegisterA();
+        var top = code.get(height + 2);
+        if (top.getOpcode() != Opcode.IGET || !"Landroid/graphics/Rect;->top:I".equals(ref(top)) || ((TwoRegisterInstruction) top).getRegisterB() != rect) return false;
+        var sum = code.get(height + 3);
+        if (sum.getOpcode() != Opcode.ADD_INT_2ADDR || ((TwoRegisterInstruction) sum).getRegisterB() != result ||
+            ((TwoRegisterInstruction) sum).getRegisterA() != ((TwoRegisterInstruction) top).getRegisterA()) return false;
+        for (int i = frame + 1; i < height + 2; i++) if (TopBar.writesRegister(code.get(i), view) || TopBar.writesRegister(code.get(i), rect)) return false;
+        if (Math.max(view, Math.max(rect, result)) > 15) return false;
+        int[] addresses = new int[code.size() + 1];
+        for (int i = 0; i < code.size(); i++) addresses[i + 1] = addresses[i] + code.get(i).getCodeUnits();
+        for (int i = 0; i < code.size(); i++) {
+            if (code.get(i) instanceof OffsetInstruction jump && addresses[i] + jump.getCodeOffset() == addresses[height + 2]) return false;
+        }
+        return true;
+    }
+
+    /** bubble_keyboard: the keyboard detector's measure step. Mirrors findBubbleKeyboard in BubbleKeyboard.kt. */
+    static List<Method> bubbleKeyboard(List<ClassDef> classes) {
+        var found = new ArrayList<Method>();
+        for (var cls : classes) {
+            boolean thread = false;
+            for (var method : cls.getMethods()) {
+                if (method.getImplementation() == null) continue;
+                for (var instruction : method.getImplementation().getInstructions()) {
+                    if (instruction.getOpcode() == Opcode.CONST_STRING && ((ReferenceInstruction) instruction).getReference() instanceof StringReference text &&
+                        BUBBLE_KEYBOARD_THREAD.equals(text.getString())) thread = true;
+                }
+            }
+            if (thread) for (var method : cls.getMethods()) if (isBubbleKeyboardSite(method)) found.add(method);
+        }
+        return found;
     }
 
     static final String OVERLAY_CONFIG_HOLDER = "Lcom/facebook/rsys/overlayconfigmanager/OverlayConfigManagerHolder;";
@@ -853,53 +1026,6 @@ final class Extras {
         return List.of();
     }
 
-    /** Mirrors pinnedBarGate in PinnedBar.kt: a ThreadKey ()Z check whose answer jumps straight to the loader's new-instance. */
-    private static boolean hasPinnedBarGate(Method m, String loader) {
-        if (m.getImplementation() == null) return false;
-        var code = instructions(m);
-        int made = -1, branch = -1;
-        for (int i = 0; i < code.size(); i++) {
-            if (code.get(i).getOpcode() != Opcode.NEW_INSTANCE || !loader.equals(((ReferenceInstruction) code.get(i)).getReference().toString())) continue;
-            if (made >= 0) return false;
-            made = i;
-        }
-        if (made < 0) return false;
-        for (int i = 0; i < code.size(); i++) {
-            if (code.get(i).getOpcode() != Opcode.IF_NEZ || !jumpsTo(code, i, made)) continue;
-            if (branch >= 0) return false;
-            branch = i;
-        }
-        // 588 falls into the loader from an if-eqz right above that skips it, and nothing else may land on the loader.
-        if (branch < 0 && made >= 1 && code.get(made - 1).getOpcode() == Opcode.IF_EQZ && mediaTarget(code, made - 1) > made
-            && !mediaTargets(m).contains(made)) branch = made - 1;
-        if (branch < 2 || mediaTargets(m).contains(branch)) return false;
-        int pinnedRegister = ((OneRegisterInstruction) code.get(branch)).getRegisterA();
-        var pinnedResult = code.get(branch - 1);
-        if (pinnedResult.getOpcode() != Opcode.MOVE_RESULT || ((OneRegisterInstruction) pinnedResult).getRegisterA() != pinnedRegister || pinnedRegister > 0xff) return false;
-        var pinnedRead = code.get(branch - 2);
-        if (pinnedRead.getOpcode() != Opcode.INVOKE_VIRTUAL || !(((ReferenceInstruction) pinnedRead).getReference() instanceof MethodReference pinnedCheck)) return false;
-        return "Lcom/facebook/messaging/model/threadkey/ThreadKey;".equals(pinnedCheck.getDefiningClass()) && "Z".equals(pinnedCheck.getReturnType())
-            && pinnedCheck.getParameterTypes().isEmpty();
-    }
-
-    /** pinned_bar: the banner fetch that gates the loader naming the pinned data source. Mirrors findPinnedBar. */
-    static List<Method> pinnedBar(List<ClassDef> classes) {
-        var pinnedLoaders = new ArrayList<String>();
-        for (var cls : classes) for (var method : cls.getMethods())
-            if (method.getImplementation() != null && stringsOf(method).contains("PinnedMessagesMsysBannerDataSource")) {
-                pinnedLoaders.add(cls.getType());
-                break;
-            }
-        if (pinnedLoaders.size() != 1) return List.of();
-        for (var cls : classes) {
-            if (!"Lcom/facebook/messaging/msys/thread/banner/datafetch/ThreadViewBannerDataFetch;".equals(cls.getType())) continue;
-            var found = new ArrayList<Method>();
-            for (var method : cls.getMethods()) if (hasPinnedBarGate(method, pinnedLoaders.get(0))) found.add(method);
-            return found.size() == 1 ? found : List.of();
-        }
-        return List.of();
-    }
-
     private static List<String> typeNames(List<? extends CharSequence> types) {
         var names = new ArrayList<String>();
         for (var type : types) names.add(type.toString());
@@ -956,6 +1082,94 @@ final class Extras {
     static List<Method> openChatSound(List<ClassDef> classes) {
         var found = new ArrayList<Method>();
         for (var cls : classes) for (var method : cls.getMethods()) if (hasOpenChatSite(method)) found.add(method);
+        return found.size() == 1 ? found : List.of();
+    }
+
+    private static final String RAW_SOUND_OPEN = "Landroid/content/res/Resources;->openRawResourceFd(I)Landroid/content/res/AssetFileDescriptor;";
+    private static final String RAW_SOUND_HOOK = "Lapp/hushmessenger/extension/OwnChatSounds;->rawSound(Landroid/content/res/Resources;I)Landroid/content/res/AssetFileDescriptor;";
+    private static final String RAW_SOUND_SOURCE = "Landroid/media/MediaPlayer;->setDataSource(Ljava/io/FileDescriptor;JJ)V";
+    private static final List<String> RAW_SOUND_READS = List.of("Landroid/content/res/AssetFileDescriptor;->getFileDescriptor()Ljava/io/FileDescriptor;",
+        "Landroid/content/res/AssetFileDescriptor;->getStartOffset()J", "Landroid/content/res/AssetFileDescriptor;->getLength()J",
+        "Landroid/content/res/AssetFileDescriptor;->close()V");
+
+    private static String rawSoundCall(Instruction i) {
+        return i instanceof ReferenceInstruction ri && ri.getReference() instanceof MethodReference call ? call.toString() : null;
+    }
+
+    /** Mirrors rawSoundSite in OwnChatSounds.kt: the player's one raw sound open, stock or hooked, feeding the player. */
+    private static boolean hasRawSoundSite(Method m) {
+        if (!AccessFlags.STATIC.isSet(m.getAccessFlags()) || !"Z".equals(m.getReturnType()) || m.getImplementation() == null) return false;
+        if (!typeNames(m.getParameterTypes()).equals(List.of(m.getDefiningClass(), "F", "I", "I", "Z"))) return false;
+        var code = instructions(m);
+        int id = m.getImplementation().getRegisterCount() - 3;
+        var stock = new ArrayList<Integer>();
+        var hooked = new ArrayList<Integer>();
+        for (int i = 0; i < code.size(); i++) {
+            var called = rawSoundCall(code.get(i));
+            if (code.get(i).getOpcode() == Opcode.INVOKE_VIRTUAL && RAW_SOUND_OPEN.equals(called)) stock.add(i);
+            if (code.get(i).getOpcode() == Opcode.INVOKE_STATIC && RAW_SOUND_HOOK.equals(called)) hooked.add(i);
+        }
+        int at;
+        if (stock.size() == 1 && hooked.isEmpty()) at = stock.get(0);
+        else if (stock.isEmpty() && hooked.size() == 1) at = hooked.get(0);
+        else return false;
+        var open = (FiveRegisterInstruction) code.get(at);
+        if (open.getRegisterCount() != 2 || open.getRegisterD() != id || at + 1 >= code.size()) return false;
+        var result = code.get(at + 1);
+        if (result.getOpcode() != Opcode.MOVE_RESULT_OBJECT) return false;
+        int descriptor = ((OneRegisterInstruction) result).getRegisterA();
+        var reads = new HashSet<String>();
+        int sources = 0;
+        for (var i : code) {
+            var called = rawSoundCall(i);
+            if (RAW_SOUND_SOURCE.equals(called)) sources++;
+            if (called != null && i.getOpcode() == Opcode.INVOKE_VIRTUAL && ((FiveRegisterInstruction) i).getRegisterCount() == 1
+                && ((FiveRegisterInstruction) i).getRegisterC() == descriptor) reads.add(called);
+        }
+        return reads.containsAll(RAW_SOUND_READS) && sources == 1;
+    }
+
+    /** own_chat_sounds: the one chat sound player whose raw sound open the extension takes. Mirrors findOwnChatSounds. */
+    static List<Method> ownChatSounds(List<ClassDef> classes) {
+        var found = new ArrayList<Method>();
+        for (var cls : classes) for (var method : cls.getMethods()) if (hasRawSoundSite(method)) found.add(method);
+        return found.size() == 1 ? found : List.of();
+    }
+
+    private static final String MARK_THREADS_PARAMS = "Lcom/facebook/messaging/service/model/MarkThreadsParams;";
+    private static final String MARK_THREADS_RESULT = "Lcom/facebook/fbservice/service/OperationResult;";
+    private static final String MARK_THREAD_KEY = "Lcom/facebook/messaging/model/threadkey/ThreadKey;";
+    private static final Set<String> MARK_THREAD_SHAPES = Set.of(
+        "(" + MARK_THREAD_KEY + "Ljava/lang/Long;Lkotlin/jvm/functions/Function1;)V",
+        "(" + MARK_THREAD_KEY + "Lkotlin/jvm/functions/Function1;)V");
+
+    /**
+     * Mirrors isMarkThreadsHandler in MarkReadLocally.kt: a static method answering an OperationResult that casts the
+     * mark_threads parcel and makes exactly two interface calls with a chat's key first, on one interface, one to mark
+     * the chat read and one to mark it unread.
+     */
+    private static boolean isMarkThreadsHandler(Method m) {
+        if (!AccessFlags.STATIC.isSet(m.getAccessFlags()) || !MARK_THREADS_RESULT.equals(m.getReturnType()) || m.getImplementation() == null) return false;
+        boolean parcel = false;
+        var owners = new HashSet<String>();
+        var shapes = new ArrayList<String>();
+        for (var i : instructions(m)) {
+            if (!(i instanceof ReferenceInstruction referring)) continue;
+            if (i.getOpcode() == Opcode.CHECK_CAST && referring.getReference() instanceof TypeReference type && MARK_THREADS_PARAMS.equals(type.getType())) parcel = true;
+            if (i.getOpcode() != Opcode.INVOKE_INTERFACE && i.getOpcode() != Opcode.INVOKE_INTERFACE_RANGE) continue;
+            if (!(referring.getReference() instanceof MethodReference call)) continue;
+            var types = typeNames(call.getParameterTypes());
+            if (types.isEmpty() || !MARK_THREAD_KEY.equals(types.get(0))) continue;
+            owners.add(call.getDefiningClass());
+            shapes.add("(" + String.join("", types) + ")" + call.getReturnType());
+        }
+        return parcel && shapes.size() == 2 && owners.size() == 1 && new HashSet<>(shapes).equals(MARK_THREAD_SHAPES);
+    }
+
+    /** mark_read_locally: the one mark_threads service handler. Mirrors findMarkReadLocally in MarkReadLocally.kt. */
+    static List<Method> markReadLocally(List<ClassDef> classes) {
+        var found = new ArrayList<Method>();
+        for (var cls : classes) for (var method : cls.getMethods()) if (isMarkThreadsHandler(method)) found.add(method);
         return found.size() == 1 ? found : List.of();
     }
 }

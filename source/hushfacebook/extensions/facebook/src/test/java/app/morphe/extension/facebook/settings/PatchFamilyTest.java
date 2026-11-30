@@ -434,20 +434,20 @@ public class PatchFamilyTest {
                         + "post prompts, Hide profile pictures, Hide seen posts, Hide Meta AI questions under posts, Keep post dates, Show full post text, Fold long text, Translate posts, See who shared, Photo carousel, Turn "
                         + "off auto-translation, Hide the Feeds header, Hide sponsored stories, Hide suggested "
                         + "stories, Stop Story auto-advance, View stories anonymously, Upload Stories in HD, Longer music on photo stories, Round stories tray, Story viewer taps, Clean up the story viewer, Hide story rings, Pinch to zoom, Hide sponsored search results, "
-                        + "Hide sponsored profile posts, Hide profile notes, Local profile counts, Post action buttons, Hide sponsored Marketplace listings, Block Instant Games "
+                        + "Hide sponsored profile posts, Hide profile notes, Local profile counts, Friends no longer on your list, Post action buttons, Hide sponsored Marketplace listings, Block Instant Games "
                         + "ads, Hide affiliate product links, Clean up Reels, Hide reel interest prompts, Don't send "
                         + "reel watch history, Newest reels first, Turn off double tap to like, Ask before a like, Double tap to skip, Tap shows the controls, Open comments with a gesture, Keep the reel speed, Hold a reel for 2x, "
                         + "Default comment order, Hide Meta AI comment summaries, Comment sheet options, Open comments "
                         + "at full height, Tag suggestions only after @, Tap to play, Resume long videos, Frame step, Default playback quality, "
                         + "Picture-in-picture, Keep playing in the background, Turn off HDR brightness, Skip silent parts, Video buffer, Keep feed videos muted, Keep the progress bar, Use the system font, "
-                        + "Use the phone's emoji, Turn off haptics, Hide carrier data banners, Turn off screen transitions, Home header text, Open links in "
+                        + "Use the phone's emoji, Turn off haptics, Hide carrier data banners, Turn off screen transitions, Home header text, Pick the app icon, Open links in "
                         + "external browser, Sanitize sharing links, Stop update prompts, Download any story, "
-                        + "Download any reel, Download any video, Download any photo, Open on a chosen tab, Following "
+                        + "Download any reel, Download any video, Download any photo, Save files to Downloads, Open on a chosen tab, Following "
                         + "feed on Home, Marketplace only, Show View profile on Marketplace sellers, Remove the gap above Marketplace listings, Hide the Reels "
                         + "tab, Hide the Reels tab dot, Hide tab badges, Hide tabs, Tab bar at the bottom, Force dark "
                         + "mode, Hide the Get Messenger card, Clean up Facebook's chat list, Open Messenger from the "
                         + "top bar, Hide Menu promotions, Hide Meta upsells, Share sheet items, Post menu items, Hide Meta AI in search, "
-                        + "Don't save search history, Search date range, Search posts tab, Saved button in search, Hold back analytics uploads, Allow screenshots, Block screenshot detection, Skip location prompts, Hide typing indicator, "
+                        + "Don't save search history, Search date range, Search posts tab, Saved button in search, Search inside profiles, Hold back analytics uploads, Allow screenshots, Block screenshot detection, Skip location prompts, Hide typing indicator, "
                         + "Hide read receipts, Send chat photos and videos at original quality, Share to Facebook chats, Chat background, Block promotional "
                         + "notifications, Block ad telemetry, Disable Audience Network, AMOLED black theme, Material "
                         + "You theme, Accent color, Badge and logo colors, Restore screens on re-signed builds, Start on x86 devices, "
@@ -458,20 +458,20 @@ public class PatchFamilyTest {
                         + "posts by words, Hide post prompts, Hide profile pictures, Hide seen posts, Hide Meta AI questions under posts, "
                         + "Keep post dates, Show full post text, Fold long text, Translate posts, See who shared, Photo carousel, Turn off auto-translation, Hide the Feeds header, Hide sponsored stories, "
                         + "Hide suggested stories, Stop Story auto-advance, View stories anonymously, Upload Stories in HD, Longer music on photo stories, Round stories tray, Story viewer taps, Clean up the story viewer, Hide story rings, Pinch to zoom, Hide sponsored "
-                        + "search results, Hide sponsored profile posts, Hide profile notes, Local profile counts, Post action buttons, Hide sponsored Marketplace listings, Block "
+                        + "search results, Hide sponsored profile posts, Hide profile notes, Local profile counts, Friends no longer on your list, Post action buttons, Hide sponsored Marketplace listings, Block "
                         + "Instant Games ads, Hide affiliate product links, Clean up Reels, Hide reel interest "
                         + "prompts, Don't send reel watch history, Newest reels first, Turn off double tap to like, Ask before a like, Double tap to skip, Tap shows the controls, Open comments with a gesture, Keep the reel speed, "
                         + "Hold a reel for 2x, Default comment order, Hide Meta AI comment summaries, Comment sheet "
                         + "options, Open comments at full height, Tag suggestions only after @, Tap to play, Resume long videos, Frame step, Default playback "
                         + "quality, Picture-in-picture, Keep playing in the background, Turn off HDR brightness, Skip silent parts, Video buffer, Keep feed videos muted, Keep the progress bar, Use the "
-                        + "system font, Use the phone's emoji, Turn off haptics, Hide carrier data banners, Turn off screen transitions, Home header text, Open "
+                        + "system font, Use the phone's emoji, Turn off haptics, Hide carrier data banners, Turn off screen transitions, Home header text, Pick the app icon, Open "
                         + "links in external browser, Sanitize sharing links, Stop update prompts, Download any "
-                        + "story, Download any reel, Download any video, Download any photo, Open on a chosen tab, "
+                        + "story, Download any reel, Download any video, Download any photo, Save files to Downloads, Open on a chosen tab, "
                         + "Following feed on Home, Marketplace only, Show View profile on Marketplace sellers, Remove the gap above Marketplace listings, Hide "
                         + "the Reels tab, Hide the Reels tab dot, Hide tab badges, Hide tabs, Tab bar at the bottom, "
                         + "Force dark mode, Hide the Get Messenger card, Clean up Facebook's chat list, Open "
                         + "Messenger from the top bar, Hide Menu promotions, Hide Meta upsells, Share sheet items, Post menu items, Hide "
-                        + "Meta AI in search, Don't save search history, Search date range, Search posts tab, Saved button in search, Hold back analytics uploads, Allow screenshots, Block screenshot detection, Skip location prompts, Hide "
+                        + "Meta AI in search, Don't save search history, Search date range, Search posts tab, Saved button in search, Search inside profiles, Hold back analytics uploads, Allow screenshots, Block screenshot detection, Skip location prompts, Hide "
                         + "typing indicator, Hide read receipts, Send chat photos and videos at original quality, Share to Facebook chats, Chat background, "
                         + "Block promotional notifications, Block ad telemetry, Disable Audience Network, Accent "
                         + "color, Badge and logo colors, Restore screens on re-signed builds, Start on x86 devices, Install beside Meta's "
@@ -496,14 +496,15 @@ public class PatchFamilyTest {
                         + "hushfacebook_show_reel_post_date=off, "
                         + "hushfacebook_reel_post_date_style=AGO, hushfacebook_reel_post_date_after_caption=off, hushfacebook_hide_reel_new_for_you=off, "
                         + "hushfacebook_hide_reel_sound_button=off, hushfacebook_reel_speaker_above_menu=off, "
-                        + "hushfacebook_hide_reel_audio_line=off, "
+                        + "hushfacebook_hide_reel_audio_line=off, hushfacebook_hide_reel_ai_label=off, hushfacebook_hide_reel_hashtags=off, "
                         + "hushfacebook_hide_slow_connection_message=off, hushfacebook_hide_up_next=off, "
                         + "hushfacebook_hide_reel_fullscreen_pill=off, hushfacebook_hide_feed_video_buttons=off, hushfacebook_feed_videos_alone=off, "
                         + "hushfacebook_shared_reels_alone=off, hushfacebook_hide_shared_reel_friend_sheet=off, hushfacebook_watch_again_in_place=off, "
                         + "hushfacebook_saved_videos_in_player=off, hushfacebook_saved_videos_in_order=off, "
                         + "hushfacebook_saved_videos_stay_on_end=off, hushfacebook_saved_posts_in_row=off, "
+                        + "hushfacebook_feed_reels_row_in_order=off, "
                         + "hushfacebook_skip_still_watching=off, hushfacebook_fill_reels=off, "
-                        + "hushfacebook_fill_every_reel=off, hushfacebook_play_feed_reels_whole=off)",
+                        + "hushfacebook_fill_every_reel=off, hushfacebook_play_feed_reels_whole=off, hushfacebook_uncropped_feed_reels=off)",
                 PatchFamily.reportLines(EnumSet.of(PatchFamily.REEL_DECLUTTER), false).get(0));
         // Share sheet items is set by its list, and its group switch is saved beside it.
         Settings.HIDE_SHARE_GROUP_BUTTONS.save(true);
@@ -514,6 +515,10 @@ public class PatchFamilyTest {
                         + "hushfacebook_hide_share_group_buttons=on, hushfacebook_hide_share_people_row=off)",
                 PatchFamily.reportLines(EnumSet.of(PatchFamily.SHARE_SHEET_ITEMS), true).get(0));
         Settings.HIDE_SHARE_GROUP_BUTTONS.resetToDefault();
+        // Post menu items is set by its list, and Open the full post menu is saved beside it (#629).
+        assertEquals("Post menu items: set by its list (hushfacebook_hidden_post_menu_items=, "
+                        + "hushfacebook_full_post_menu=off)",
+                PatchFamily.reportLines(EnumSet.of(PatchFamily.POST_MENU_ITEMS), false).get(0));
         // Fold long text is set by its lists, and the comments' and reel captions' lists are saved beside the posts' (#497, #506).
         assertEquals("Fold long text: set by its list (hushfacebook_fold_post_text=FACEBOOK, hushfacebook_fold_comments=FACEBOOK, "
                         + "hushfacebook_fold_reel_captions=FACEBOOK)",

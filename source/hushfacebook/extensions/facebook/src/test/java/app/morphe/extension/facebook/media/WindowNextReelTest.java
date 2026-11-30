@@ -1,0 +1,714 @@
+/*
+ * Copyright 2026 Hushfacebook contributors
+ * https://github.com/SysAdminDoc/Hushfacebook
+ */
+package app.morphe.extension.facebook.media;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import static android.os.Looper.getMainLooper;
+
+import android.app.Activity;
+import android.content.Context;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import app.morphe.extension.facebook.media.BackgroundPlayButtonTest.Screen;
+import app.morphe.extension.facebook.media.NextReelTest.PlayerOrigin;
+import app.morphe.extension.facebook.settings.FamilyNames;
+import app.morphe.extension.facebook.settings.Settings;
+import app.morphe.extension.shared.SettingsContextRule;
+import app.morphe.extension.shared.diagnostics.HookStatus;
+
+/**
+ * Next reel in the window (#578): a reel that ends in the picture-in-picture window used to play
+ * again and again. With the switch on, the Reels viewer hidden behind the window's viewer is moved on
+ * a page, and the next reel Facebook binds on the page now on top is armed for the window, the window's
+ * viewer closed and opened again for it and the reel started. No reel bound within the wait, or one the
+ * window won't take, moves the viewer back. Off, or with no window, nothing moves.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class WindowNextReelTest {
+    @Rule public final SettingsContextRule settingsContext = new SettingsContextRule();
+
+    private static final PlayerOrigin REELS = new PlayerOrigin("fb_shorts_tab::reels_tab");
+    private static final int WIDTH = 720;
+    private static final int HEIGHT = 1600;
+
+    /** Stands in for the Reels viewer's pager: pages its own height stacked down, moved by a scroll. */
+    static final class Pager extends RecyclerView {
+        final List<Integer> scrolls = new ArrayList<>();
+        /** What Facebook binds as the pager scrolls, as its own pager binds the pages it brings in. */
+        Runnable bindsOnScroll;
+        private int offset;
+
+        Pager(Context context) {
+            super(context, true);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int height = bottom - top;
+            for (int i = 0; i < getChildCount(); i++) {
+                int pageTop = i * height - offset;
+                getChildAt(i).layout(0, pageTop, right - left, pageTop + height);
+            }
+        }
+
+        @Override
+        public void scrollBy(int x, int y) {
+            scrolls.add(y);
+            offset += y;
+            onLayout(true, getLeft(), getTop(), getRight(), getBottom());
+            if (bindsOnScroll != null) bindsOnScroll.run();
+        }
+    }
+
+    /** Stands in for Facebook's window: what was asked of it, in order. */
+    static final class Facebook implements WindowNextReel.Window {
+        final List<String> calls = new ArrayList<>();
+        boolean arms = true;
+        boolean hands = true;
+        double shapeRead = 1.25;
+        float opened;
+        /** What the video end's loop check answered: yes, no, or null when it wasn't heard. */
+        Boolean loops = true;
+        final Set<Object> playing = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        @Override
+        public boolean arm(Object player) {
+            calls.add("arm " + name(player));
+            // The arming reads the next reel's shape, as ReelsPipUtil's does through shape().
+            if (arms) PictureInPicture.shape(shapeRead);
+            return arms;
+        }
+
+        /** The player handed to the window's viewer last, whose video it moves in as it opens. */
+        Object handed;
+
+        @Override
+        public boolean close(Activity screen) {
+            calls.add("close");
+            // As Facebook's, the video the viewer held goes back to its page.
+            FrameLayout viewer = running.windowViewer;
+            while (viewer.getChildCount() > 0) {
+                View video = viewer.getChildAt(0);
+                viewer.removeView(video);
+                running.homes.get(video).addView(video);
+            }
+            return true;
+        }
+
+        @Override
+        public boolean open(Activity screen, float aspect) {
+            calls.add("open");
+            opened = aspect;
+            View video = handed == null ? null : running.videos.get(handed);
+            if (video != null && video.getParent() != running.windowViewer) {
+                ((ViewGroup) video.getParent()).removeView(video);
+                running.windowViewer.addView(video);
+            }
+            return true;
+        }
+
+        @Override
+        public void play(Object player) {
+            calls.add("play " + name(player));
+        }
+
+        @Override
+        public boolean hand(Object player) {
+            calls.add("hand " + name(player));
+            if (hands) handed = player;
+            return hands;
+        }
+
+        @Override
+        public boolean playing(Object player) {
+            return playing.contains(player);
+        }
+
+        @Override
+        public void replay(Object player) {
+            calls.add("replay " + name(player));
+        }
+
+        @Override
+        public Boolean loops(long endedAt) {
+            return loops;
+        }
+    }
+
+    private final Map<Object, View> videos = new IdentityHashMap<>();
+    /** The page each video was put on. */
+    private final Map<View, FrameLayout> homes = new IdentityHashMap<>();
+    private final Map<Object, String> names = new IdentityHashMap<>();
+    private FrameLayout windowViewer;
+    private final List<FrameLayout> pages = new ArrayList<>();
+    private static WindowNextReelTest running;
+    private final Facebook facebook = new Facebook();
+    private WindowNextReel.Window window;
+    private PictureInPicture.Views views;
+    private PictureInPicture.Views videoViews;
+    private Screen screen;
+    private Pager pager;
+    private int page;
+    private Object first;
+
+    private static String name(Object player) {
+        String name = running.names.get(player);
+        return name == null ? "?" : name;
+    }
+
+    /** A player named [name], its video on page [page], or nowhere with -1. */
+    private Object player(String name, int page) {
+        Object player = new Object();
+        names.put(player, name);
+        if (page >= 0) {
+            View video = new View(screen);
+            pages.get(page).addView(video, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
+            videos.put(player, video);
+            homes.put(video, pages.get(page));
+        }
+        return player;
+    }
+
+    @Before
+    public void start() {
+        running = this;
+        SystemClock.sleep(60_000);
+        PictureInPicture.forget();
+        HookStatus.clear();
+        Settings.PICTURE_IN_PICTURE.save(true);
+        Settings.NEXT_REEL_IN_WINDOW.save(true);
+        window = WindowNextReel.window;
+        views = PictureInPicture.views;
+        videoViews = PictureInPicture.videoViews;
+        WindowNextReel.window = facebook;
+        PictureInPicture.views = player -> null;
+        PictureInPicture.videoViews = videos::get;
+
+        screen = Robolectric.buildActivity(Screen.class).setup().get();
+        FrameLayout root = new FrameLayout(screen);
+        FrameLayout main = new FrameLayout(screen);
+        pager = new Pager(screen);
+        for (int i = 0; i < 3; i++) {
+            FrameLayout page = new FrameLayout(screen);
+            pager.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            pages.add(page);
+        }
+        main.addView(pager, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(main, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        windowViewer = new FrameLayout(screen);
+        root.addView(windowViewer, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        screen.setContentView(root);
+        first = player("first", 0);
+        View decor = screen.getWindow().getDecorView();
+        decor.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, WIDTH, HEIGHT);
+        // A page is the pager's height, what the decor leaves of the screen.
+        page = pager.getHeight();
+        assertTrue("the pager wasn't laid out", page > 0);
+        // The window's viewer hides the rest of the screen, the Reels viewer with it.
+        main.setVisibility(View.GONE);
+        PictureInPicture.armed(screen, first, null);
+        idle(0);
+    }
+
+    @After
+    public void restore() {
+        WindowNextReel.window = window;
+        PictureInPicture.views = views;
+        PictureInPicture.videoViews = videoViews;
+        Settings.NEXT_REEL_IN_WINDOW.resetToDefault();
+        Settings.PICTURE_IN_PICTURE.resetToDefault();
+        PictureInPicture.forget();
+        HookStatus.clear();
+        running = null;
+    }
+
+    private static void idle(long millis) {
+        shadowOf(getMainLooper()).idleFor(Duration.ofMillis(millis));
+        shadowOf(getMainLooper()).idle();
+    }
+
+    private static String statusLine() {
+        for (String line : HookStatus.report()) {
+            if (line.startsWith(FamilyNames.PICTURE_IN_PICTURE + ":")) return line;
+        }
+        return null;
+    }
+
+    private static boolean counted(String what) {
+        String line = statusLine();
+        return line != null && line.contains(what + " 1");
+    }
+
+    @Test
+    public void theSwitchStartsOff() {
+        assertFalse(Settings.NEXT_REEL_IN_WINDOW.defaultValue);
+    }
+
+    @Test
+    public void theHiddenReelsViewerIsFoundOnlyWhenAskedForHiddenOnes() {
+        assertNull("the viewer behind the window was taken for a visible one", NextReel.pagerIn(screen));
+        assertSame(pager, NextReel.pagerIn(screen, true));
+    }
+
+    @Test
+    public void theReelEndingInTheWindowMovesOnToTheNextOne() {
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertEquals("the Reels viewer behind the window wasn't moved on a page", List.of(page), pager.scrolls);
+        Object next = player("next", 1);
+        NextReel.bound(next, REELS, null);
+        idle(0);
+        assertEquals(List.of("arm next", "hand next", "close", "open", "play next"), facebook.calls);
+        assertEquals("the window's viewer opened in another shape than the next reel's", 1.25f, facebook.opened, 0.001f);
+        assertTrue(statusLine(), counted(WindowNextReel.MOVED_ON));
+        idle(WindowNextReel.WAIT_MS);
+        assertEquals("the viewer went back after the window took the next reel", List.of(page), pager.scrolls);
+    }
+
+    @Test
+    public void theNextReelsVideoTakenBackByItsPageIsMovedInAgain() {
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        Object next = player("next", 1);
+        NextReel.bound(next, REELS, null);
+        idle(0);
+        View video = videos.get(next);
+        assertSame("the window's viewer didn't move the next reel's video in", windowViewer, video.getParent());
+        // The next reel's page binds after the viewer opened and takes its video back (S22, 588):
+        // the window stayed black while the reel played behind it.
+        windowViewer.removeView(video);
+        pages.get(1).addView(video);
+        idle(WindowNextReel.TAKEN_BACK_MS);
+        assertEquals(List.of("arm next", "hand next", "close", "open", "play next", "hand next", "close", "open", "play next"),
+                facebook.calls);
+        assertSame("the next reel's video wasn't moved back into the window", windowViewer, video.getParent());
+        assertTrue(statusLine(), counted(WindowNextReel.TAKEN_BACK));
+        idle(WindowNextReel.TAKEN_BACK_MS * WindowNextReel.TAKEN_BACK_TRIES);
+        assertEquals("the window opened again with the video already in it", 9, facebook.calls.size());
+    }
+
+    /**
+     * #626, S22 2026-11-29: the next reel's video came into the window at its page's size, 1303x2316
+     * in a 333x594 window, so the window showed it cut off on the right, or a 4:5 reel as a thin line.
+     * Facebook's own move in sizes it to the window's frame (412x515 in 412x516). It's fitted to the
+     * frame at the reel's shape, again when its page sizes it after, and its page's size comes back
+     * once the window closes.
+     */
+    @Test
+    public void theNextReelsVideoIsFittedToTheWindowsFrame() {
+        facebook.shapeRead = 0.8;
+        windowViewer.setLayoutParams(new FrameLayout.LayoutParams(400, 600));
+        layOut();
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        Object next = player("next", 1);
+        NextReel.bound(next, REELS, null);
+        idle(0);
+        View video = videos.get(next);
+        assertSame(windowViewer, video.getParent());
+        layOut();
+        idle(0);
+        layOut();
+        assertEquals("the next reel's video kept its page's width in the window", 400, video.getWidth());
+        assertEquals("the next reel's video isn't the reel's shape", 500, video.getHeight());
+        assertEquals("the next reel's video isn't in the middle of the window", 50, video.getTop());
+
+        // Its page binds after and sizes it for the page again.
+        video.setLayoutParams(new FrameLayout.LayoutParams(WIDTH, HEIGHT));
+        layOut();
+        idle(0);
+        layOut();
+        assertEquals("the page's size stuck after the video was fitted", 400, video.getWidth());
+        assertEquals(500, video.getHeight());
+
+        // The window opens back up into the app: the video goes back to its page, the screen shows again.
+        screen.inWindow = false;
+        facebook.close(screen);
+        ((View) pager.getParent()).setVisibility(View.VISIBLE);
+        layOut();
+        idle(0);
+        assertSame(homes.get(video), video.getParent());
+        assertEquals("the page's own width didn't come back", WIDTH, video.getLayoutParams().width);
+        assertEquals("the page's own height didn't come back", HEIGHT, video.getLayoutParams().height);
+    }
+
+    /**
+     * #626, S22 2026-11-29: the page that sized the video for the page again also moved it 111 px left
+     * and could scale it, the way it centres a video wider than the page, and that move stayed on the
+     * video once it was fitted, so the window showed the reel's left side cut off and black down its
+     * right third. The fitted video shows where it's laid out, and the page gets its move back.
+     */
+    @Test
+    public void thePagesMoveIsTakenOffTheFittedVideoAndGivenBack() {
+        facebook.shapeRead = 0.5625;
+        windowViewer.setLayoutParams(new FrameLayout.LayoutParams(334, 593));
+        layOut();
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        Object next = player("next", 1);
+        NextReel.bound(next, REELS, null);
+        idle(0);
+        View video = videos.get(next);
+        layOut();
+        idle(0);
+        layOut();
+
+        // Its page binds after: the page's size, wider than the page, moved left to centre it there.
+        video.setLayoutParams(new FrameLayout.LayoutParams(WIDTH + 222, HEIGHT));
+        video.setTranslationX(-111f);
+        video.setScaleY(1.05f);
+        layOut();
+        idle(0);
+        layOut();
+        assertEquals(334, video.getWidth());
+        assertEquals(593, video.getHeight());
+        assertEquals("the page's move stayed on the fitted video", 0f, video.getTranslationX(), 0f);
+        assertEquals("the page's scale stayed on the fitted video", 1f, video.getScaleY(), 0f);
+
+        // The window opens back up into the app: the page gets its size and its move back.
+        screen.inWindow = false;
+        facebook.close(screen);
+        ((View) pager.getParent()).setVisibility(View.VISIBLE);
+        layOut();
+        idle(0);
+        assertSame(homes.get(video), video.getParent());
+        assertEquals(WIDTH + 222, video.getLayoutParams().width);
+        assertEquals("the page's own move didn't come back", -111f, video.getTranslationX(), 0f);
+        assertEquals("the page's own scale didn't come back", 1.05f, video.getScaleY(), 0f);
+    }
+
+    /** The video of a reel already the window frame's size is left as it is. */
+    @Test
+    public void aVideoAlreadyTheWindowsSizeIsLeftAlone() {
+        facebook.shapeRead = 0.8;
+        windowViewer.setLayoutParams(new FrameLayout.LayoutParams(400, 600));
+        layOut();
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        Object next = player("next", 1);
+        videos.get(next).setLayoutParams(new FrameLayout.LayoutParams(400, 500));
+        NextReel.bound(next, REELS, null);
+        idle(0);
+        View video = videos.get(next);
+        layOut();
+        idle(0);
+        layOut();
+        assertEquals(400, video.getWidth());
+        assertEquals(500, video.getHeight());
+        assertEquals("a video already the window's size was moved", 0, video.getTop());
+        assertEquals(FrameLayout.LayoutParams.UNSPECIFIED_GRAVITY, ((FrameLayout.LayoutParams) video.getLayoutParams()).gravity);
+    }
+
+    /** Measures and lays out the screen at its size, as a frame does. */
+    private void layOut() {
+        View decor = screen.getWindow().getDecorView();
+        decor.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, WIDTH, HEIGHT);
+    }
+
+    @Test
+    public void aStartOfTheNextReelHandsItToTheWindowToo() {
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        Object next = player("next", 1);
+        PictureInPicture.playerPlaying(next);
+        idle(0);
+        assertEquals(List.of("arm next", "hand next", "close", "open", "play next"), facebook.calls);
+    }
+
+    @Test
+    public void aReelWithNoKnownShapeOpensPortrait() {
+        facebook.shapeRead = 0;
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        NextReel.bound(player("next", 1), REELS, null);
+        idle(0);
+        assertEquals(WindowNextReel.PORTRAIT, facebook.opened, 0.001f);
+    }
+
+    @Test
+    public void aReelReadyOnTheNextPageButOneLeavesTheWindowWaiting() {
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        Object ahead = player("ahead", 2);
+        NextReel.bound(ahead, REELS, null);
+        idle(0);
+        assertTrue("the reel two pages on was taken: " + facebook.calls, facebook.calls.isEmpty());
+        NextReel.bound(player("next", 1), REELS, null);
+        idle(0);
+        assertEquals(List.of("arm next", "hand next", "close", "open", "play next"), facebook.calls);
+    }
+
+    @Test
+    public void theReelBoundAPageAheadBeforeTheEndIsTakenOnceItsPageIsOnTop() {
+        // Facebook binds the reel a page ahead while the one in the window still plays, so nothing
+        // binds for that page after the move on (S22, 588: the second reel in the window played again).
+        Object ahead = player("ahead", 1);
+        NextReel.bound(ahead, REELS, null);
+        idle(0);
+        assertTrue("a reel bound before the end was taken: " + facebook.calls, facebook.calls.isEmpty());
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertEquals(List.of("arm ahead", "hand ahead", "close", "open", "play ahead"), facebook.calls);
+        assertTrue(statusLine(), counted(WindowNextReel.MOVED_ON));
+        idle(WindowNextReel.WAIT_MS);
+        assertEquals("the viewer went back after the window took the reel bound ahead", List.of(page), pager.scrolls);
+    }
+
+    @Test
+    public void theReelBoundAheadIsTakenOverTheOneBoundForThePageAfterIt() {
+        Object ahead = player("ahead", 1);
+        NextReel.bound(ahead, REELS, null);
+        Object after = player("after", 2);
+        pager.bindsOnScroll = () -> NextReel.bound(after, REELS, null);
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertEquals(List.of("arm ahead", "hand ahead", "close", "open", "play ahead"), facebook.calls);
+        idle(WindowNextReel.WAIT_MS);
+        assertEquals(List.of(page), pager.scrolls);
+        assertFalse(statusLine(), counted(WindowNextReel.NONE_BOUND));
+    }
+
+    @Test
+    public void aReelBoundAheadOnAPageNotOnTopIsLeftWaiting() {
+        NextReel.bound(player("further", 2), REELS, null);
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertTrue("a reel two pages on was taken: " + facebook.calls, facebook.calls.isEmpty());
+        idle(WindowNextReel.WAIT_MS);
+        assertEquals(List.of(page, -page, page, 1, -1, -page), pager.scrolls);
+    }
+
+    @Test
+    public void theEndedReelPlayingAgainIsNotTaken() {
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        NextReel.bound(first, REELS, null);
+        idle(0);
+        assertTrue(facebook.calls.isEmpty());
+    }
+
+    /**
+     * The second reel's end in the window (S22, 588, #626): the viewer behind hadn't built the page
+     * after it, so the scroll bound nothing. Going back a page and on again puts the page the scroll
+     * built back as one built ahead, and Facebook binds its reel then.
+     */
+    @Test
+    public void aNextReelBoundOnlyOnceTheViewerWentBackAndOnAgainIsTaken() {
+        Object next = player("next", 1);
+        pager.bindsOnScroll = () -> {
+            if (pager.scrolls.equals(List.of(page, -page, page))) NextReel.bound(next, REELS, null);
+        };
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertTrue("a reel was taken before any bind: " + facebook.calls, facebook.calls.isEmpty());
+        idle(WindowNextReel.NUDGE_MS);
+        assertEquals("the viewer didn't go back a page and on again", List.of(page, -page, page), pager.scrolls);
+        assertEquals(List.of("arm next", "hand next", "close", "open", "play next"), facebook.calls);
+        assertTrue(statusLine(), counted(WindowNextReel.MOVED_ON));
+        idle(WindowNextReel.WAIT_MS);
+        assertEquals("the viewer moved after the window took the next reel", List.of(page, -page, page), pager.scrolls);
+        assertFalse(statusLine(), counted(WindowNextReel.NONE_BOUND));
+    }
+
+    @Test
+    public void aNextReelBoundOnlyOnceTheViewerWasLaidOutIsTaken() {
+        Object next = player("next", 1);
+        pager.bindsOnScroll = () -> {
+            if (pager.scrolls.size() == 5 && pager.scrolls.get(3) == 1) NextReel.bound(next, REELS, null);
+        };
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        idle(WindowNextReel.NUDGE_MS);
+        assertTrue("a reel was taken before any bind: " + facebook.calls, facebook.calls.isEmpty());
+        idle(WindowNextReel.NUDGE_MS);
+        assertEquals("the viewer wasn't laid out and scrolled a pixel there and back",
+                List.of(page, -page, page, 1, -1), pager.scrolls);
+        assertEquals(List.of("arm next", "hand next", "close", "open", "play next"), facebook.calls);
+        idle(WindowNextReel.WAIT_MS);
+        assertFalse(statusLine(), counted(WindowNextReel.NONE_BOUND));
+    }
+
+    @Test
+    public void noReelBoundMovesTheViewerBackAndTheReelPlaysAgain() {
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        idle(WindowNextReel.WAIT_MS);
+        assertEquals(List.of(page, -page, page, 1, -1, -page), pager.scrolls);
+        assertTrue(facebook.calls.isEmpty());
+        assertTrue(statusLine(), counted(WindowNextReel.NONE_BOUND));
+        // #626: the reel stood still at its end (S22, 588: "the reel plays again", and nothing played).
+        idle(WindowNextReel.REPLAY_MS);
+        assertEquals("the reel left in the window wasn't started again", List.of("replay first"), facebook.calls);
+        assertTrue(statusLine(), counted(WindowNextReel.REPLAYED));
+        NextReel.bound(player("late", 1), REELS, null);
+        idle(0);
+        assertEquals("a reel bound after the viewer went back was taken", List.of("replay first"), facebook.calls);
+    }
+
+    @Test
+    public void aReelTheWindowWontTakeMovesTheViewerBack() {
+        facebook.arms = false;
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        NextReel.bound(player("next", 1), REELS, null);
+        idle(0);
+        assertEquals(List.of("arm next"), facebook.calls);
+        assertEquals(List.of(page, -page), pager.scrolls);
+        idle(WindowNextReel.REPLAY_MS);
+        assertEquals(List.of("arm next", "replay first"), facebook.calls);
+    }
+
+    @Test
+    public void theNextReelIsHandedToTheWindowsViewerBeforeItOpens() {
+        // #626: Facebook's window viewer moves in the video of the player ReelsPipUtil armed, and its
+        // arming changes nothing while the window is open, so the viewer opened again around the reel
+        // that ended, black, while the next reel played behind it (S22, 588).
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        NextReel.bound(player("next", 1), REELS, null);
+        idle(0);
+        List<String> calls = facebook.calls;
+        assertTrue(calls.toString(), calls.indexOf("hand next") >= 0 && calls.indexOf("hand next") < calls.indexOf("open"));
+        assertTrue(calls.toString(), calls.indexOf("hand next") < calls.indexOf("close"));
+    }
+
+    @Test
+    public void aViewerThatCantTakeTheNextReelKeepsTheOneThatEnded() {
+        facebook.hands = false;
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        NextReel.bound(player("next", 1), REELS, null);
+        idle(0);
+        assertEquals("the window wasn't armed for its own reel again", List.of("arm next", "hand next", "arm first"), facebook.calls);
+        assertEquals(List.of(page, -page), pager.scrolls);
+        assertFalse(statusLine(), counted(WindowNextReel.MOVED_ON));
+        idle(WindowNextReel.REPLAY_MS);
+        assertEquals(List.of("arm next", "hand next", "arm first", "replay first"), facebook.calls);
+    }
+
+    @Test
+    public void offAReelThatStandsStillAtItsEndInTheWindowPlaysAgainFromItsStart() {
+        // #626: Facebook's loop took the reel back to its first frame and it stopped there, with no sound.
+        Settings.NEXT_REEL_IN_WINDOW.save(false);
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertTrue("the switch off moved the viewer", pager.scrolls.isEmpty());
+        assertTrue(facebook.calls.isEmpty());
+        idle(WindowNextReel.REPLAY_MS);
+        assertEquals(List.of("replay first"), facebook.calls);
+        assertTrue(statusLine(), counted(WindowNextReel.REPLAYED));
+        assertTrue("the switch off moved the viewer", pager.scrolls.isEmpty());
+    }
+
+    @Test
+    public void aReelThatLoopsOnItsOwnIsLeftPlaying() {
+        Settings.NEXT_REEL_IN_WINDOW.save(false);
+        facebook.playing.add(first);
+        PictureInPicture.playerEnded(first);
+        idle(WindowNextReel.REPLAY_MS);
+        assertTrue(facebook.calls.toString(), facebook.calls.isEmpty());
+        assertFalse(statusLine(), counted(WindowNextReel.REPLAYED));
+    }
+
+    @Test
+    public void aReelWithNoLoopCheckHeardIsTakenForOneThatLoops() {
+        // Without Clean up Reels the loop check isn't hooked, and a reel loops as Facebook has it.
+        Settings.NEXT_REEL_IN_WINDOW.save(false);
+        facebook.loops = null;
+        PictureInPicture.playerEnded(first);
+        idle(WindowNextReel.REPLAY_MS);
+        assertEquals(List.of("replay first"), facebook.calls);
+    }
+
+    @Test
+    public void aVideoWhoseEndAsksNoLoopStaysAtItsEnd() {
+        // Play reels once tells the end no, as on the Reels tab, and so does Facebook for a video
+        // that isn't a reel. It stays on its last frame, with or without the switch.
+        facebook.loops = false;
+        Settings.NEXT_REEL_IN_WINDOW.save(false);
+        PictureInPicture.playerEnded(first);
+        idle(WindowNextReel.REPLAY_MS);
+        assertTrue(facebook.calls.toString(), facebook.calls.isEmpty());
+
+        Settings.NEXT_REEL_IN_WINDOW.save(true);
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        idle(WindowNextReel.WAIT_MS);
+        idle(WindowNextReel.REPLAY_MS);
+        assertEquals(List.of(page, -page, page, 1, -1, -page), pager.scrolls);
+        assertTrue(facebook.calls.toString(), facebook.calls.isEmpty());
+        assertFalse(statusLine(), counted(WindowNextReel.REPLAYED));
+    }
+
+    @Test
+    public void aReelNoLongerInTheWindowIsNotStartedAgain() {
+        Settings.NEXT_REEL_IN_WINDOW.save(false);
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        screen.inWindow = false;
+        idle(WindowNextReel.REPLAY_MS);
+        assertTrue(facebook.calls.toString(), facebook.calls.isEmpty());
+    }
+
+    @Test
+    public void offOrWithNoWindowNothingMoves() {
+        Settings.NEXT_REEL_IN_WINDOW.save(false);
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertTrue("the switch off moved the viewer", pager.scrolls.isEmpty());
+
+        Settings.NEXT_REEL_IN_WINDOW.save(true);
+        PictureInPicture.playerEnded(player("elsewhere", -1));
+        idle(0);
+        assertTrue("a reel not in the window moved the viewer", pager.scrolls.isEmpty());
+
+        screen.inWindow = false;
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertTrue("a reel ending full screen moved the viewer", pager.scrolls.isEmpty());
+
+        screen.inWindow = true;
+        Settings.PICTURE_IN_PICTURE.save(false);
+        PictureInPicture.playerEnded(first);
+        idle(0);
+        assertTrue("Picture-in-picture off moved the viewer", pager.scrolls.isEmpty());
+        NextReel.bound(player("next", 1), REELS, null);
+        idle(0);
+        assertTrue(facebook.calls.isEmpty());
+    }
+}

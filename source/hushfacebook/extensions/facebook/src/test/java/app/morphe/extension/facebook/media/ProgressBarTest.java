@@ -13,8 +13,10 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.Activity;
 import android.os.Looper;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -24,8 +26,10 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLog;
 import org.robolectric.shadows.ShadowSystemClock;
@@ -38,6 +42,7 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import app.morphe.extension.facebook.comments.OpenSheets;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.PatchFamily;
 import app.morphe.extension.facebook.settings.Settings;
@@ -78,6 +83,8 @@ public class ProgressBarTest {
         ProgressBar.forgetFootersForTests();
         ProgressBar.forgetHandOversForTests();
         ProgressBar.forgetLiveSeeksForTests();
+        ProgressBar.forgetSheetsForTests();
+        OpenSheets.reset();
         HookStatus.clear();
     }
 
@@ -316,6 +323,70 @@ public class ProgressBarTest {
      * the bar is kept or Tap to play is on, the bar starts over and a time label that stays up hides
      * until the reel's own time is written.
      */
+    /**
+     * #535: a comment sheet's window can end above a three-button navigation bar, and the kept bar
+     * showed in the strip between the two, moving as the reel played. While a sheet shows, the bar
+     * and its time step aside, and both come back once it's gone. A reel paused under its comments
+     * has no progress updates, so the sheet's window taking the reel window's focus does it too.
+     */
+    @Test
+    public void theKeptBarStepsAsideWhileACommentSheetShows() {
+        ActivityController<Activity> window = Robolectric.buildActivity(Activity.class).setup();
+        try {
+            Activity activity = window.get();
+            FrameLayout root = new FrameLayout(activity);
+            LinearLayout reel = new LinearLayout(activity);
+            reel.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout label = new LinearLayout(activity);
+            SeekBar bar = new SeekBar(activity);
+            reel.addView(label, new LinearLayout.LayoutParams(1080, 60));
+            reel.addView(bar, new LinearLayout.LayoutParams(1080, 40));
+            root.addView(reel, new FrameLayout.LayoutParams(1080, 2000));
+            FrameLayout sheet = new FrameLayout(activity);
+            sheet.setVisibility(View.GONE);
+            root.addView(sheet, new FrameLayout.LayoutParams(1080, 1200));
+            activity.setContentView(root);
+            window.windowFocusChanged(true);
+            idle(1000);
+            OpenSheets.opened(sheet);
+            sheet.setVisibility(View.VISIBLE);
+            idle(1000);
+
+            // Off: Facebook's bar stays Facebook's.
+            ProgressBar.refreshesTime(label, bar);
+            assertEquals("off, the bar hid under the sheet", View.VISIBLE, bar.getVisibility());
+
+            Settings.KEEP_PROGRESS_BAR.save(true);
+            assertFalse("the time was written under the sheet", ProgressBar.refreshesTime(label, bar));
+            assertEquals("the kept bar showed under the sheet", View.INVISIBLE, bar.getVisibility());
+            assertEquals("the time showed under the sheet", View.INVISIBLE, label.getVisibility());
+            // A look of Facebook's shows the bar again: the next update hides it again.
+            bar.setVisibility(View.VISIBLE);
+            ProgressBar.refreshesTime(label, bar);
+            assertEquals("a look brought the bar back under the sheet", View.INVISIBLE, bar.getVisibility());
+
+            sheet.setVisibility(View.GONE);
+            idle(1000);
+            assertTrue("the time wasn't refreshed with the sheet gone", ProgressBar.refreshesTime(label, bar));
+            assertEquals("the bar stayed hidden with the sheet gone", View.VISIBLE, bar.getVisibility());
+            assertEquals("the time stayed hidden with the sheet gone", View.VISIBLE, label.getVisibility());
+
+            // Paused under its comments: no updates, only the window's focus going to the sheet and back.
+            sheet.setVisibility(View.VISIBLE);
+            window.windowFocusChanged(false);
+            idle(1000);
+            assertEquals("a paused reel's bar showed under the sheet", View.INVISIBLE, bar.getVisibility());
+            sheet.setVisibility(View.GONE);
+            window.windowFocusChanged(true);
+            idle(1000);
+            assertEquals("a paused reel's bar stayed hidden after the sheet closed", View.VISIBLE, bar.getVisibility());
+            assertEquals(View.VISIBLE, label.getVisibility());
+            assertTrue(statusLine().contains(ProgressBar.BAR_UNDER_SHEET));
+        } finally {
+            window.pause().stop().destroy();
+        }
+    }
+
     @Test
     public void theNextReelStartsWithoutTheLastOnesPositionOrTime() {
         LinearLayout reel = new LinearLayout(RuntimeEnvironment.getApplication());
@@ -915,6 +986,126 @@ public class ProgressBarTest {
         ProgressBar.loads(label, new Object(), "b");
         idle(0);
         assertEquals("the newer miss was dropped with the older", 1, registry.handOvers.size());
+    }
+
+    private static void asksHandOver() {
+        ProgressBar.asksHandOver(HAND_OVER[0], HAND_OVER[1], HAND_OVER[2], HAND_OVER[3], HAND_OVER[4], HAND_OVER[5],
+                HAND_OVER[6], (Integer) HAND_OVER[7], (Integer) HAND_OVER[8]);
+    }
+
+    /** Facebook's registry run again, which asks first and stops short for want of the player [short] times. */
+    private static final class PlayerLater implements ProgressBar.HandOverAgain {
+        final List<Object[]> handOvers = new ArrayList<>();
+        final int shortTimes;
+
+        PlayerLater(int shortTimes) {
+            this.shortTimes = shortTimes;
+        }
+
+        @Override
+        public Object swapBarInfo(Object scrubber, Object next) {
+            return null;
+        }
+
+        @Override
+        public void handOver(Object registry, Object context, Object session, Object reel, Object host, Object surface,
+                             Object origin, Integer key, int index) {
+            handOvers.add(new Object[] {registry, context, session, reel, host, surface, origin, key, index});
+            asksHandOver();
+            ProgressBar.registryAsks(false, key);
+            if (handOvers.size() <= shortTimes) ProgressBar.registryNoPlayer();
+            ProgressBar.leftOnLastReel();
+        }
+    }
+
+    /** The registry as Facebook runs it for a reel whose player isn't made yet: ask, stop short, end. */
+    private static void stopsForThePlayer() {
+        asksHandOver();
+        ProgressBar.registryAsks(false, (Integer) HAND_OVER[7]);
+        ProgressBar.registryNoPlayer();
+        ProgressBar.leftOnLastReel();
+    }
+
+    @Test
+    public void aHandOverStoppedForThePlayerRunsAgainUntilThePlayerIsThere() {
+        // #505: the second video's player wasn't made when the registry was asked, nothing asked
+        // again, and the bar stayed on the first video.
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        PlayerLater registry = new PlayerLater(2);
+        ProgressBar.handOverAgainForTests = registry;
+        stopsForThePlayer();
+        idle(ProgressBar.NO_PLAYER_MS - 1);
+        assertTrue("the hand-over ran again before its wait", registry.handOvers.isEmpty());
+        idle(1);
+        assertEquals("the hand-over didn't run again", 1, registry.handOvers.size());
+        assertArrayEquals("the hand-over's arguments changed", HAND_OVER, registry.handOvers.get(0));
+        idle(ProgressBar.NO_PLAYER_MS * 2);
+        assertEquals("the hand-over didn't go on until the player was there", 3, registry.handOvers.size());
+        idle(ProgressBar.NO_PLAYER_MS * ProgressBar.NO_PLAYER_TRIES);
+        assertEquals("a hand-over that went on ran again", 3, registry.handOvers.size());
+        String line = statusLine();
+        assertTrue(line, line.contains(ProgressBar.NO_PLAYER_AGAIN + " 3"));
+        assertTrue(line, line.contains(ProgressBar.REGISTRY_NO_PLAYER + " 3"));
+    }
+
+    @Test
+    public void aHandOverStoppedForThePlayerGivesUpAfterItsTries() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        PlayerLater registry = new PlayerLater(Integer.MAX_VALUE);
+        ProgressBar.handOverAgainForTests = registry;
+        stopsForThePlayer();
+        idle(ProgressBar.NO_PLAYER_MS * (ProgressBar.NO_PLAYER_TRIES + 4));
+        assertEquals("the hand-over ran again more than its tries", ProgressBar.NO_PLAYER_TRIES, registry.handOvers.size());
+    }
+
+    @Test
+    public void aHandOverStoppedForThePlayerIsDroppedForAnythingFacebookAsksNext() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        PlayerLater registry = new PlayerLater(0);
+        ProgressBar.handOverAgainForTests = registry;
+        stopsForThePlayer();
+        // The next video swiped to: Facebook asks the registry itself, and that call goes on.
+        asksHandOver();
+        ProgressBar.registryAsks(false, 8);
+        ProgressBar.leftOnLastReel();
+        idle(ProgressBar.NO_PLAYER_MS * 4);
+        assertTrue("an older hand-over ran over a newer ask", registry.handOvers.isEmpty());
+
+        // A call that hid every bar, found no scrubber, or ended keeps nothing a later stop could run.
+        for (int way = 0; way < 3; way++) {
+            asksHandOver();
+            if (way == 0) ProgressBar.registryAsks(true, 7);
+            else if (way == 1) ProgressBar.noScrubber();
+            else ProgressBar.leftOnLastReel();
+            ProgressBar.registryNoPlayer();
+            idle(ProgressBar.NO_PLAYER_MS * 2);
+            assertTrue("a stop with no ask running ran a hand-over (" + way + ")", registry.handOvers.isEmpty());
+        }
+    }
+
+    @Test
+    public void aHandOverStoppedForThePlayerRunsAgainOnlyWhileTheBarIsKept() {
+        PlayerLater registry = new PlayerLater(0);
+        ProgressBar.handOverAgainForTests = registry;
+        Settings.KEEP_PROGRESS_BAR.save(false);
+        stopsForThePlayer();
+        idle(ProgressBar.NO_PLAYER_MS * 2);
+        assertTrue("the hand-over ran again with the switch off", registry.handOvers.isEmpty());
+
+        // The switch going off while a run waits drops it too.
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        stopsForThePlayer();
+        Settings.KEEP_PROGRESS_BAR.save(false);
+        idle(ProgressBar.NO_PLAYER_MS * 2);
+        assertTrue("a waiting hand-over ran after the switch went off", registry.handOvers.isEmpty());
+    }
+
+    @Test
+    public void aReelWithNoIdIsCountedWhileTheBarIsKept() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        ProgressBar.registryNoId();
+        String line = statusLine();
+        assertTrue(line, line.contains(ProgressBar.REGISTRY_NO_ID + " 1"));
     }
 
     @Test

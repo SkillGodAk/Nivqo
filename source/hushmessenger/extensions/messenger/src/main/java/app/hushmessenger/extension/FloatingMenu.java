@@ -98,15 +98,17 @@ final class FloatingMenu {
      * the menu isn't laid out the way this expects. The card, or null when there's none.
      */
     static View dress(View overlay, View host) {
-        return dress(overlay, host, null);
+        return dress(overlay, host, null, null);
     }
 
     /**
-     * The same, for a menu whose pressed message is drawn again on top of the chat (see InChatMenu). When the card has no
-     * room under that message, the emoji row moves up with it, the way an iPhone lifts the last message in a chat, and
-     * lift is told how far so the message is drawn that much higher too. Null keeps both where Messenger put them.
+     * The same, for a menu in the chat (see InChatMenu), which keeps the emoji row wherever this puts it and is told how
+     * far up that is through raised. A row lying across a photo or video moves up off it. When the pressed
+     * message is drawn again on top of the chat and the card has no room under it, the row moves up with the message
+     * first, the way an iPhone lifts the last message in a chat, and lift is told how far so the message is drawn that
+     * much higher too. A null lift keeps the message where Messenger put it, and a null raised keeps the row there too.
      */
-    static View dress(View overlay, View host, java.util.function.IntConsumer lift) {
+    static View dress(View overlay, View host, java.util.function.IntConsumer lift, java.util.function.IntConsumer raised) {
         ViewGroup actions = actionBar(overlay);
         if (actions == null) return null;
         FrameLayout frameHolder = frame(overlay);
@@ -131,12 +133,18 @@ final class FloatingMenu {
         View message = pressed(host, overlay, anchor, density);
         Rect bubble = message == null ? null : bounds.apply(message);
         int gap = (int) (GAP_DP * density), edge = (int) (EDGE_DP * density);
-        int rise = lift == null ? 0 : rise(anchor, bubble, frame, height, gap, edge);
+        int rise = lift == null || raised == null ? 0 : rise(anchor, bubble, frame, height, gap, edge);
         if (rise > 0) {
             anchor.offset(0, -rise);
             if (bubble != null) bubble.offset(0, -rise);
-            panel.setTranslationY(-rise);
             lift.accept(rise);
+        }
+        int clear = raised == null ? 0 : clear(anchor, bubble, frame, height, gap, edge);
+        anchor.offset(0, -clear);
+        if (rise + clear > 0) {
+            // From the row's resting place, so a row still parked for Messenger's slide doesn't keep that offset.
+            panel.setTranslationY(-(rise + clear));
+            raised.accept(rise + clear);
         }
         Rect placed = place(anchor, bubble, frame, width, height, gap, edge);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height);
@@ -154,7 +162,7 @@ final class FloatingMenu {
      * fully on screen. With no room under the message it goes over the emoji row instead, so it never covers the row.
      */
     static Rect place(Rect panel, Rect bubble, Rect frame, int width, int height, int gap, int edge) {
-        Rect anchor = under(panel, bubble);
+        Rect anchor = under(panel, bubble, frame, height, gap, edge);
         int top = anchor.bottom + gap;
         int left = anchor.centerX() > frame.centerX() ? anchor.right - width : anchor.left;
         left = Math.max(frame.left + edge, Math.min(left, frame.right - edge - width));
@@ -165,13 +173,17 @@ final class FloatingMenu {
     }
 
     /**
-     * What the card goes under: the pressed message, or just the emoji row when there's no message to go by. A message
-     * too tall for the row to sit over it has the row laid across it instead, so there the card goes under the row, on
-     * the message's side, rather than somewhere off the bottom of the screen.
+     * What the card goes under: the pressed message, or just the emoji row when there's no message to go by. Messenger
+     * lays the row across the top of a photo or video rather than over it, and that message still gets the card under it
+     * as long as the row, the message and the card fit on the screen together (#162: under the row, the card covered the
+     * photo). Only a message too tall for that has the card under the row, on the message's side, rather than somewhere
+     * off the bottom of the screen.
      */
-    private static Rect under(Rect panel, Rect bubble) {
+    private static Rect under(Rect panel, Rect bubble, Rect frame, int height, int gap, int edge) {
         if (bubble == null || bubble.isEmpty()) return panel;
         if (bubble.top >= panel.centerY()) return bubble;
+        int stack = bubble.bottom - Math.min(panel.top, bubble.top) + gap + height;
+        if (stack <= frame.height() - 2 * edge) return bubble;
         return new Rect(bubble.left, panel.top, bubble.right, panel.bottom);
     }
 
@@ -180,11 +192,28 @@ final class FloatingMenu {
      * far that the row leaves the top of the screen. 0 when it already fits.
      */
     static int rise(Rect panel, Rect bubble, Rect frame, int height, int gap, int edge) {
-        Rect anchor = under(panel, bubble);
+        Rect anchor = under(panel, bubble, frame, height, gap, edge);
         int missing = anchor.bottom + gap + height - (frame.bottom - edge);
         if (missing <= 0) return 0;
         int room = Math.min(panel.top, anchor.top) - (frame.top + edge);
         return Math.max(0, Math.min(missing, room));
+    }
+
+    /**
+     * How far the emoji row moves up to sit over a photo or video Messenger lays it across rather than on it (#162: on
+     * the S22 it went 38 px down the photo and hid the top third), never so far that it leaves the top of the screen. A
+     * row over a short message moves up too when it reaches more than half a gap into it: its own clear edge may touch
+     * the bubble, but near the top of the chat Messenger left it 29 px in and the row covered the bubble's top (#250).
+     * 0 when the row already ends over the message, for a message whose top is off the screen, and for one too tall to
+     * share the screen with the row and the card, which keeps the row where the press was.
+     */
+    static int clear(Rect panel, Rect bubble, Rect frame, int height, int gap, int edge) {
+        if (bubble == null || bubble.isEmpty() || bubble.top < frame.top + edge) return 0;
+        if (panel.height() + bubble.height() + gap + height > frame.height() - 2 * edge) return 0;
+        int over = panel.bottom - bubble.top;
+        if (bubble.top >= panel.centerY() && over <= gap / 2) return 0;
+        int room = panel.top - (frame.top + edge);
+        return Math.max(0, Math.min(over, room));
     }
 
     /** How tall the card is for that many rows, counting the hairlines between them and its own padding. */
@@ -221,6 +250,7 @@ final class FloatingMenu {
         TextView row = new TextView(context);
         row.setText(label);
         row.setTag(label);
+        InvisibleButtons.own(row, label);
         row.setTextSize(LABEL_SP);
         row.setTextColor(onSurface(light));
         row.setGravity(Gravity.CENTER_VERTICAL);

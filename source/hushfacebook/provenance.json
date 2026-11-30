@@ -182,6 +182,15 @@
     },
     {
       "paths": [
+        "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nLanguages.java"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for #582: the Settings language picker's languages, each named in itself, and the pick L10n reads in place of Facebook's languages once settings are ready."
+    },
+    {
+      "paths": [
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/misc/AnalyticsEvents.java",
         "patches/src/main/kotlin/app/morphe/patches/facebook/misc/analytics/**"
       ],
@@ -389,7 +398,7 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook from Facebook 577, 580 and 581: Hide Meta upsells, six switches that start off. With Edits on, every read of the Reels composer landing's two Edits header flags and every fetch_edits_app_deep_dive_pill request flag answers off. With Threads on, the cross-posting onboarding's should-show check answers no. With Meta Verified on, the after-post sheet's eligibility check and the dispatcher's one request for its label answer no. With avatar stickers on, the three avatar sticker upsell components draw nothing. With Imagine on, the post call-to-action selector's check answers no for ImagineMePlugin, every question the post composer asks about its AI_GEN_IMAGINE capability answers no, and Create story's tile builder gets its list of tools without IMAGINE. With the share sheet's Threads switch on, every list of share sheet item types the item picker returns loses SHARE_TO_THREADS, through the share sheet hook it shares with Share sheet items."
+      "changes": "Written for Hushfacebook from Facebook 577, 580 and 581: Hide Meta upsells, six switches that start off. With Edits on, every read of the Reels composer landing's two Edits header flags and every fetch_edits_app_deep_dive_pill request flag answers off. With Threads on, the cross-posting onboarding's should-show check answers no. With Meta Verified on, the after-post sheet's eligibility check and the dispatcher's one request for its label answer no. With avatar stickers on, the three avatar sticker upsell components draw nothing. With Imagine on, the post call-to-action selector's check answers no for ImagineMePlugin, every question the post composer asks about its AI_GEN_IMAGINE capability answers no, and Create story's tile builder gets its list of tools without IMAGINE. With the share sheet's Threads switch on, every list of share sheet item types the item picker returns loses SHARE_TO_THREADS, through the share sheet hook it shares with Share sheet items. On 588 the pill under a Page's timeline video still showed (#314), so the Edits switch or the reels promos switch now also has three more places answer. The getter of a feed video's Edits attribution, found by the constant Facebook counts its reads with (FEED_UNIT_VIDEO_ATTACHMENT_GET_EDITS_ATTRIBUTION), answers null. The pill request gate the 588 feed and video queries ask through a static helper answers off. And the builder of the pill under a feed video, the one naming DeepDivePillSocket, answers null for a pill whose type is \"edits_app\"."
     },
     {
       "paths": [
@@ -399,7 +408,7 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook from Facebook 587 for issues #473 and #475. The post menu sheet hook finds the one static method that sorts a post's three-dot menu into the sheet's parts by the enum of row kinds that names SEE_MORE, SEE_LESS, TUNE_YOUR_ALGORITHM, SAVE and REPORT, adds a helper to its class and hands the holder it returns to the extension in front of each return, with the row metadata class, its kind field and the first page list read from the method. Post menu items takes rows of the picked kinds out of every part of the holder and writes down the kinds this phone has shown. Keep the reel speed's Playback speed row, which has no kind and lands under More options, moves to the end of the first page while its switch is on."
+      "changes": "Written for Hushfacebook from Facebook 587 for issues #473 and #475. The post menu sheet hook finds the one static method that sorts a post's three-dot menu into the sheet's parts by the enum of row kinds that names SEE_MORE, SEE_LESS, TUNE_YOUR_ALGORITHM, SAVE and REPORT, adds a helper to its class and hands the holder it returns to the extension in front of each return, with the row metadata class, its kind field and the first page list read from the method. Post menu items takes rows of the picked kinds out of every part of the holder and writes down the kinds this phone has shown. Keep the reel speed's Playback speed row, which has no kind and lands under More options, moves to the end of the first page while its switch is on. Open the full post menu (#629, read from 588) has the helper also hand over the holder's flag for a sheet in two steps, the one boolean of the holder the sorting method writes, and answers no to it while its switch is on, so Facebook draws the More options rows under the first page on the one sheet."
     },
     {
       "paths": [
@@ -525,6 +534,7 @@
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableBg.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableDe.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableEs.java",
+        "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableFr.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableIn.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableIt.java",
         "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTableKo.java",
@@ -550,12 +560,13 @@
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/download/AacReencode.java",
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/download/TransferRate.java",
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/download/VideoTranscode.java",
-        "extensions/facebook/src/main/java/app/morphe/extension/facebook/download/OutputAllowance.java"
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/download/OutputAllowance.java",
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/download/IndexFirst.java"
       ],
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook: a running save's notification with its progress and a Cancel button, the removal of the work files and pending gallery rows a save left when Android ended the process, and the MP4 writer that joins a DASH picture and its sound for the formats MediaMuxer won't write, VP9 always and AV1 before Android 14, by copying the fragments' boxes and samples into one plain MP4, and the conversions that turn a save's xHE-AAC sound into AAC-LC and its VP9, AV1 or H.265 picture into H.264 for the apps that take only those, with the count that holds a conversion's output to the room reserved for it."
+      "changes": "Written for Hushfacebook: a running save's notification with its progress and a Cancel button, the removal of the work files and pending gallery rows a save left when Android ended the process, and the MP4 writer that joins a DASH picture and its sound for the formats MediaMuxer won't write, VP9 always and AV1 before Android 14, by copying the fragments' boxes and samples into one plain MP4, and the conversions that turn a save's xHE-AAC sound into AAC-LC and its VP9, AV1 or H.265 picture into H.264 for the apps that take only those, with the count that holds a conversion's output to the room reserved for it, and the copy into the gallery that puts a video's index in front of its samples when MediaMuxer wrote it last, moving each chunk offset by the index's size."
     },
     {
       "paths": [
@@ -818,7 +829,7 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook: Meta AI in Facebook's search. On Facebook 577 and 580 the patch finds three of Facebook's own decisions from kept names and literals. The results page's question of whether to add a Meta AI answer is the one boolean over FbUserSession and SearchResultsMutableContext that both callers of the meta_ai_answer_entities page builder ask first, and the patch answers no there. A page of results is built by one constructor from a list of result modules, whose role is a constant of the enum Facebook loads where it logs a failed GraphQLGraphSearchResultRole parse, and the extension leaves out Meta AI's answer and prompt roles (SEARCH_META_AI_ANSWER with its body, full body and loading state, HCM_SEARCH_META_AI_ANSWER, HCM_RELATED_META_AI_PROMPTS with its loading state, and HCM_SEARCH_AI_MODE) and keeps every other role. The page's name comes along, so the Meta AI tab's own page, the one its builder names search_meta_ai_answer_module, keeps its answer. A suggestion's flag to open Meta AI is the boolean the results router asks GraphSearchQuerySpec before it sends a search to META_AI_TAB, and the patch hands it to the extension where the suggestion parser stores it from the server's reply. The Meta AI button and the results page's Meta AI tab go around all three. The same folder holds the search screen before anything is typed: on 583 the section naming itself SearchTypeaheadPaginableSection draws each entry of null_state_results_paginating from a module tree it reads off the entry's node, and an empty row when that is null. The patch hands the node and the module to the extension right after the read and keeps its answer, which is null for the entry whose node type is SearchNullStateNativeTemplatesResult and whose rendered_modules string lists TRENDING_QUERY_SUGGESTION, the For you section, while that switch is on. With Debug logging on, the extension also logs each entry's type and module names. Search with a picture lives here too: the top bar hook hands the search button to the extension as the bar makes it, and with the switch on a long press starts the Google app's googleapp://lens link, then https://lens.google.com/ in a browser, then shows a toast when nothing answers. The Saved button lives here too: on 586 the search bar is the one LinearLayout with an instance method taking two GraphSearchQuery objects and a String, and each of its constructors hands the bar to the extension right after it gives the search field its TextWatcher. With the switch on, the extension adds a bookmark at the end of the bar that opens Saved through Facebook's fb://saved route inside the task, and shows a toast when nothing answers."
+      "changes": "Written for Hushfacebook: Meta AI in Facebook's search. On Facebook 577 and 580 the patch finds three of Facebook's own decisions from kept names and literals. The results page's question of whether to add a Meta AI answer is the one boolean over FbUserSession and SearchResultsMutableContext that both callers of the meta_ai_answer_entities page builder ask first, and the patch answers no there. A page of results is built by one constructor from a list of result modules, whose role is a constant of the enum Facebook loads where it logs a failed GraphQLGraphSearchResultRole parse, and the extension leaves out Meta AI's answer and prompt roles (SEARCH_META_AI_ANSWER with its body, full body and loading state, HCM_SEARCH_META_AI_ANSWER, HCM_RELATED_META_AI_PROMPTS with its loading state, and HCM_SEARCH_AI_MODE) and keeps every other role. The page's name comes along, so the Meta AI tab's own page, the one its builder names search_meta_ai_answer_module, keeps its answer. A suggestion's flag to open Meta AI is the boolean the results router asks GraphSearchQuerySpec before it sends a search to META_AI_TAB, and the patch hands it to the extension where the suggestion parser stores it from the server's reply. The Meta AI button and the results page's Meta AI tab go around all three. The same folder holds the search screen before anything is typed: on 583 the section naming itself SearchTypeaheadPaginableSection draws each entry of null_state_results_paginating from a module tree it reads off the entry's node, and an empty row when that is null. The patch hands the node and the module to the extension right after the read and keeps its answer, which is null for the entry whose node type is SearchNullStateNativeTemplatesResult and whose rendered_modules string lists TRENDING_QUERY_SUGGESTION, the For you section, while that switch is on. With Debug logging on, the extension also logs each entry's type and module names. Search with a picture lives here too: the top bar hook hands the search button to the extension as the bar makes it, and with the switch on a long press starts the Google app's googleapp://lens link, then https://lens.google.com/ in a browser, then shows a toast when nothing answers. The Saved button lives here too: on 586 the search bar is the one LinearLayout with an instance method taking two GraphSearchQuery objects and a String, and each of its constructors hands the bar to the extension right after it gives the search field its TextWatcher. With the switch on, the extension adds a bookmark at the end of the bar that opens Saved through Facebook's fb://saved route inside the task, and shows a toast when nothing answers. Search inside profiles lives here too: the profile screen, which a Page opens as well, is a GraphSearchQueryProvider whose getGraphSearchQuery() answers GraphSearchQuery's static empty query, so its title bar search button opens search across everything. The patch has that method ask the extension first, and fills two extension readers with the screen's profile details field (the one it reads the kept profileId from) and its name field (the one it stores the model_bundle_user_name argument in). With the switch on, the extension answers the query Facebook's own profile Search button builds: USER scope with the profile's id and name, a GraphSearchQueryProfileModifier under PROFILE and a GraphSearchQueryTabModifier under SCOPED_TAB, made by reflection on those kept names and ImmutableMap.of, and null leaves Facebook's answer."
     },
     {
       "paths": [
@@ -843,6 +854,17 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook: the ads in search results and on profiles. In Facebook 577 and 580 every page of search results is built by one constructor from the two builders that take a GraphQLResult and the search's SearchResultsMutableContext, and its module list is the parameter they fill with the module class's own list converter. The module class is the one holding the search result role enum it reads from result_role, and its static initializer keeps the enum's SEARCH_ADS, DEPENDENT_SEARCH_ADS, LATE_DEPENDENT_SEARCH_ADS and TOP_POSITION_SEARCH_ADS as its ads. The extension leaves a module out of the page when its role is one of those or one of the five other roles the enum names after ads. On a profile, the one method holding sponsored_timeline_stories_test_key is the timeline story component's render, which asks GraphQLStory for its sponsored_data; the extension has it draw nothing for a story that carries it."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/profile/FriendList.java",
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/settings/FriendsGoneScreen.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/profile/FriendListPatch.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook: who's no longer on your friends list. In Facebook 588 Profile > Friends > All friends is one section naming itself AllFriendListContentSection, for your own list and anyone else's. Its build method, the one holding AllFriendListContentSectionSpec, reads one boolean of the section, whether the list is your own. Its event method handles the list's load in the case holding all_friends_list: it casts the section and asks the load for the PaginableList of everyone loaded so far. The patch hands the section to the extension right after that cast and the list right after it's read, and fills in the names of the own-list flag and of the event method's other flag, true while the list's search is empty. The extension keeps your own unsearched list once it has no next page, by each row's id and name read with getString and the field names' hashCodes, and lists anyone on the kept copy who isn't on the next one."
     },
     {
       "paths": [
@@ -885,7 +907,7 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook: switches that take the song and effect credits off a story's subtitle line and the suggested replies off its bottom. Facebook 585 draws each as a Litho component that names itself in its class initializer, so the patch finds the one-credit line, the turning credit line and the reply suggestions by those names and asks the extension at the top of each render. On a yes the one-credit line and the suggestions draw nothing, as Facebook's own render already does for a story without them, and the turning line answers the plain subtitle its constructor kept, unless the flag render tests before its Trending or Suggested label is set. A third switch draws a progress bar along the bottom of a story: each listener that writes \"StoryViewerProgressBar.onProgressUpdated\" hands the extension its segments and its own progress argument right after it moves them, and the extension draws the bar in the overlay of the story's card. Another switch sends every answer of the check a story's header line asks before it puts in how long ago the story was posted through the extension, which turns a yes into a no so a Page's story shows its time too, and the header's title row, where it gives up on that line before reading it, asks the extension and reads the line when the switch is on."
+      "changes": "Written for Hushfacebook: switches that take the song and effect credits off a story's subtitle line and the suggested replies off its bottom. Facebook 585 draws each as a Litho component that names itself in its class initializer, so the patch finds the one-credit line, the turning credit line and the reply suggestions by those names and asks the extension at the top of each render. On a yes the one-credit line and the suggestions draw nothing, as Facebook's own render already does for a story without them, and the turning line answers the plain subtitle its constructor kept, unless the flag render tests before its Trending or Suggested label is set. A third switch draws a progress bar along the bottom of a story: each listener that writes \"StoryViewerProgressBar.onProgressUpdated\" hands the extension its segments and its own progress argument right after it moves them, and the extension draws the bar in the overlay of the story's card. Another switch sends every answer of the check a story's header line asks before it puts in how long ago the story was posted through the extension, which turns a yes into a no so a Page's story shows its time too, and the header's title row, where it gives up on that line before reading it, asks the extension and reads the line when the switch is on. On 588 (#563) the line builder's arm for a story with an attachment builds its label line with no time, so with the switch on that label gets \" • \" and the time from the builder's own time source. A story that shares a post or a reel shows Facebook's subtitle component in place of the line (who posted it, \"View full reel\"), and that component's constructor now adds the time to its last text and its description, formatted by the line builder's own formatter."
     },
     {
       "paths": [
@@ -975,6 +997,15 @@
     },
     {
       "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/suggested/FriendsTabSuggestions.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook: People you may know in the Friends tab. In Facebook 588 the tab is one section naming itself FriendingJewelContentSection, whose rows come from one paginated GraphQL list through a connection section that hands each page to the section's event method as a load result: a status, the ImmutableList of rows so far and a Throwable. The patch finds the one read of that list in a method of the section holding SectionHeaderFriendingTabRow, and right after it hands the list to the extension and copies the answer back with ImmutableList.copyOf into the same register. The extension reads each row's getTypeName() and a header's type field (TreeJNI.getString with the key \"type\".hashCode()) and, while its switch is on, leaves out the header whose type is PEOPLE_YOU_MAY_KNOW, every row under it up to the next header, and any PeopleYouMayKnowFriendingTabRow."
+    },
+    {
+      "paths": [
         "patches/src/main/kotlin/app/morphe/patches/facebook/feed/postprompts/PostCounts.kt"
       ],
       "origin": "original",
@@ -1022,12 +1053,13 @@
     {
       "paths": [
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/feed/ProfilePictures.java",
-        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/profilepictures/HideProfilePicturesPatch.kt"
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/profilepictures/HideProfilePicturesPatch.kt",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/profilepictures/ProfilePictureSizes.kt"
       ],
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook for issue #400: the profile pictures at the top of posts and next to comments. In Facebook 585 the one static holding the FeedStoryBaseHeader.shell.fds trace name switches on the header's actor type, every case jumps to one merge with the picture model in one register, and its default sets that register to null, Facebook's own header with no picture; the patch hands the model to the extension on the merge's own label, so every case passes through it. The comment render holding the comment_profile_picture test tag builds the picture's wrapper once and adds it to the row, which already skips null and has a null path of its own; the patch hands the built picture to the extension right after the build. The extension answers null while each switch is on."
+      "changes": "Written for Hushfacebook for issue #400: the profile pictures at the top of posts and next to comments. In Facebook 585 the one static holding the FeedStoryBaseHeader.shell.fds trace name switches on the header's actor type, every case jumps to one merge with the picture model in one register, and its default sets that register to null, Facebook's own header with no picture; the patch hands the model to the extension on the merge's own label, so every case passes through it. The comment render holding the comment_profile_picture test tag builds the picture's wrapper once and adds it to the row, which already skips null and has a null path of its own; the patch hands the built picture to the extension right after the build. The extension answers null while each switch is on. Issue #633 added the sizes and the square shape, from Facebook 588: the post header's photo builder hands its size, shape and size override to the extension on the label of its one cast before the return, the comment styling resolver hands its comment and reply sizes over before each return of its constructor, and the comment's picture hands its size and shape enums over right before it's made, the size looked up by name since the comment code maps only Facebook's own sizes."
     },
     {
       "paths": [
@@ -1047,6 +1079,35 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook for issue #502: a question before a tap on a story reaction goes through. In Facebook 587 every reaction from the story viewer's reply bar, its long press, the suggested footer, a swipe up and the single reaction button goes through one instance method of the shape taking the view, the view group, the StoryBucket, the StoryCard, the reaction, a source name and an int, the one of that shape holding the story_reaction name. The single reaction button's own click is the arm of a merged Kotlin lambda holding the single_entry_reaction_component name. The patch hooks both the way Ask before a like hooks its handlers. Facebook pauses a story for its own dialogs through small toggles that get the pauser from the story viewer's environment and pause or resume it under the ALERT_DIALOG_OPEN reason, and the patch reads that route off those toggles to fill three extension stubs, so the question pauses the story the same way."
+    },
+    {
+      "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/confirm/ProfileActions.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #564: a question before a tap on Add friend, Follow or a Page's Like at the top of a profile or Page goes through. In Facebook 588 every button there ends in one static handler taking the tapped view first, the one holding the ProfileDynamicActionBarHandler:NullActionType log line, which switches on the hash of its first string, the action's type. The patch hooks it the way Ask before a like hooks its handlers. Its FRIEND arm reads the friendship status through a chain of getters from the action to an enum naming CAN_REQUEST before it switches on the ordinal, and the patch reads that chain off the arm to fill an extension stub, so Add friend asks only while a request can go out."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/profile/ProfileMenu.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/profile/ProfileMenuRows.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #564: two switches leave the Meta Verified offer (Show your profile is verified) and Turn on professional mode out of the menu behind the three dots on your own profile. In Facebook 588 that menu is native, built by the method holding the profile_actions name in the class holding the ProfileDynamicActionBarOverflowSectionSpec name, which hands each list of rows, the flat one and one per category, to the section's data builder through one setter. The patch moves each of those calls into a helper on the same class that hands the list to the extension first, and fills an extension stub with the static that same method reads a row's type with, so the extension leaves out the rows typed META_ONE, META_VERIFIED or PROFESSIONAL_MODE_ONBOARDING. Only rows are left out, and Turn off professional mode stays."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/profile/ProfileButtons.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/profile/ProfileButtonAttributes.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #564: three switches leave the Message, Add friend and Follow buttons out of the top of profiles and Pages. In Facebook 588 that header is server Bloks, and each button's script runs the profile action handler on a GraphQL attribute the Bloks parser hands the layout by name. The patch hooks the one static method holding the Unsupported GQL attribute with type and FbBloksGraphQLParser strings, which builds that name to attribute map, so the extension reads each attribute's profile_action type and, for FRIEND, the entity's friendship_status the way the handler does. The Bloks child lists Hide profile notes already filters then leave out a node whose own scripts name only actions a switch hides: MESSAGE and MESSAGE_PAGE, FOLLOWING_STATUS, and FRIEND only while CAN_REQUEST. LIKE and every other type stay."
     },
     {
       "paths": [
@@ -1522,7 +1583,7 @@
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook: the Icon style option of Hushfacebook settings for issue #278, after the idea of Hushfeed's two plain app icons. The resource patch reads the application icon from the manifest, finds its one adaptive-icon configuration and the themed-icon vector its monochrome layer names, and writes a solid background color and a one-color copy of that vector inline into the adaptive icon. The monochrome layer stays. For issue #467 the Hushfacebook style instead writes Hushfacebook's own logo, from HushfacebookLogo.kt, inline as the foreground on Hushfacebook blue, with a one-color H as the themed layer."
+      "changes": "Written for Hushfacebook: the Icon style option of Hushfacebook settings for issue #278, after the idea of Hushfeed's two plain app icons. The resource patch reads the application icon from the manifest, finds its one adaptive-icon configuration and the themed-icon vector its monochrome layer names, and writes a solid background color and a one-color copy of that vector inline into the adaptive icon. The monochrome layer stays. For issue #467 the Hushfacebook style instead writes Hushfacebook's own logo, from HushfacebookLogo.kt, inline as the foreground on Hushfacebook blue, with a one-color H as the themed layer. Two more styles draw that H in one color on black or white, Icon picture puts a PNG of the user's own in the foreground and drops the themed layer, and Icon background sets the color behind any style or picture."
     },
     {
       "paths": [
@@ -1532,6 +1593,16 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Hushfacebook's own logo (assets/icons/icon-1024.png) traced into vector paths for issue #467: the white H with its two blue slots, its light blue and navy copies behind it, and a one-color outline for themed icons, scaled into an adaptive icon's 66 dp safe circle."
+    },
+    {
+      "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/misc/appicons/LauncherPicture.kt"
+      ],
+      "origin": "ported",
+      "upstream": "https://github.com/SysAdminDoc/hushfeed",
+      "commit": "92679641a7a20fb1b62794f83653f948ccc15252",
+      "license": "GPL-3.0-only",
+      "changes": "The custom launcher picture and background color checks of Hushfeed's CustomLauncherIconPatch.kt, taken out into their own file for issue #467: the color parse, the PNG reader with its size, header, palette and scanline checks, and the picture folder lookup, with Hushfacebook's option names in every refusal. The icon itself is written by LauncherIconStyle.kt."
     },
     {
       "paths": [
@@ -1886,6 +1957,16 @@
     },
     {
       "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/comments/PlainEmoji.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/comments/options/CommentEmoji.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook from Facebook 588, for issue #624. The comment box's sticker and GIF buttons open a drawer through the one static method that opens the trace section SproutsDrawerFragmentManager.showCommentSproutsLayout, and that method hands the extension the comment box its manager keeps. The drawer adds its stickers' page in the trace section SproutsDrawerLayout.maybeInitStickerPage only when a flag says so, and the extension picks that flag. The stickers' page is the fragment the page provider makes that keeps StickerKeyboardPrefs, and right before its onCreateView answers its frame the extension lays its own grid of the phone's emoji over it. The emoji come from Unicode's emoji presentation property and the phone's font, and a tap types one into the comment box's text field without sending anything. No Facebook code was copied."
+    },
+    {
+      "paths": [
         "extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/MarketplaceSellerProfile.java",
         "patches/src/main/kotlin/app/morphe/patches/facebook/navigation/sellerprofile/ShowSellerViewProfilePatch.kt"
       ],
@@ -2012,12 +2093,13 @@
     },
     {
       "paths": [
-        "extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/RoundedTabBar.java"
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/RoundedTabBar.java",
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/navigation/GlassLook.java"
       ],
       "origin": "original",
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
-      "changes": "Written for Hushfacebook for issue #344: Rounded tab bar. No patch of its own: the tab bar patch's lifecycle watcher gives each main screen a pre-draw listener that finds the bar the way See-through bars does, clips it to a round-ended outline around its row of tabs and scales it to 90% about a point that keeps the pill a few dp above the row's bottom. Off, paused or with the bar at the top it puts back the bar's own outline, clip, scale and pivot. See-through bars keeps its frost inside the pill with the same corners."
+      "changes": "Written for Hushfacebook for issue #344: Rounded tab bar. No patch of its own: the tab bar patch's lifecycle watcher gives each main screen a pre-draw listener that finds the bar the way See-through bars does, clips it to a round-ended outline around its row of tabs and scales it to 90% about a point that keeps the pill a few dp above the row's bottom. Off, paused or with the bar at the top it puts back the bar's own outline, clip, scale and pivot. See-through bars keeps its frost inside the pill with the same corners. Glass tab bar (#596) adds a light rim drawn in the bar's overlay, a soft shadow drawn in its parent's overlay outside the pill, and a highlight drawn in the tab row's overlay over the tabs that slides from the tab left to the one picked, in place of the tab's own spot."
     },
     {
       "paths": [
@@ -2096,6 +2178,65 @@
       "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
       "license": "GPL-3.0-only",
       "changes": "Written for Hushfacebook for issue #497: Fold long text. The patch finds the feed post text builder by its cut's shape, the line limit it calls (a static int method taking the user session and the story that reads the line limit's config key), the config factory it builds the cut with (a static (II) call whose answer the cut takes), the one maker in the line limit's class that calls both, and the comment sheet's cut config by its CommentBodyTruncationUtil trace string. Each line limit goes through the extension right after it lands, and each config call hands its characters and lines through it first, at the call's label so every jump to the call lands on the hook. The extension answers Facebook's own numbers unless Fold long posts or Fold long comments names a line count, and for posts while Show full post text is on."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/download/FileDownloads.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/downloads/file/SaveFilesToDownloadsPatch.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #590 from Facebook 588: the one method logging that a file's address isn't http or https makes a DownloadManager request from the address and enqueues it with no destination, so the file stayed in DownloadManager's private cache. Right after the request's constructor, the request and the address go to the extension, which while the switch is on points the request at the public Downloads folder under the address's last segment, cleaned by the save folder's rules and cut to 200 bytes of UTF-8 with its ending kept."
+    },
+    {
+      "paths": [
+        "patches/src/main/kotlin/app/morphe/patches/facebook/feed/actionrow/SendMessageCta.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #609 from Facebook 588: the Messenger Send message bar some posts get after a short stop on them is a plugin of the post call-to-action selector, named in its table like Meta AI's question chips. The patch finds the table by the plugin's name and the selector's check through the methods naming its socket, and first thing in that check the plugin's name goes to the extension, which answers no for the Send message plugin while Hide Send message under posts is on, so the post goes on to its next button."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/misc/AppIcon.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/misc/appicons/PickAppIconPatch.kt"
+      ],
+      "origin": "ported",
+      "upstream": "https://github.com/SysAdminDoc/HushGram",
+      "commit": "6f2f0a7c585e6aae586c1eb9850dd2b42ac1a3bb",
+      "via": [],
+      "license": "GPL-3.0-only",
+      "changes": "Ported from HushGram's Pick the app icon (PickAppIconPatch.kt, AppIcons.kt and AppIcon.java) for issue #467: one disabled launcher alias per icon, and the choice swapped in when the app goes to the background. Here the icons are the one Icon style drew, Facebook's own, Hushfacebook's logo in color, white on black or black on white, and Facebook's \"f\" in white on black or black on white, drawn after Icon style so its picture stays the patched one. Facebook's own component manager calls go through AppIcon so it can't turn its launcher entry back on, except Audience Network's setup, which Disable Audience Network routes itself."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/misc/AppIconChoice.java"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #467: the App icon row's choices and the alias each one turns on, with the patched icon as the default until one is picked."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/feed/PostAge.java"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook for issue #627: the ages Hide posts older than offers, the file value each one is saved as, and whether a post's creation time is older than the age by the phone's clock."
+    },
+    {
+      "paths": [
+        "extensions/facebook/src/main/java/app/morphe/extension/facebook/settings/SettingsFileActivity.java",
+        "patches/src/main/kotlin/app/morphe/patches/facebook/misc/settings/SettingsFile.kt"
+      ],
+      "origin": "original",
+      "upstream": "https://github.com/SysAdminDoc/Hushfacebook",
+      "license": "GPL-3.0-only",
+      "changes": "Written for Hushfacebook from Facebook 588 (#623): a screen with no window, declared in the manifest and closed to other apps, that opens the file picker for Export settings and Import settings and takes its answer, so an export is still written when Android ends Facebook while the picker is up."
     }
   ]
 }

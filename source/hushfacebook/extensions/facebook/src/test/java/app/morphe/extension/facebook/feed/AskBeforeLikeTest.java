@@ -184,6 +184,119 @@ public class AskBeforeLikeTest {
         }
     }
 
+    private static final String GLIMPSE = "Lapp/morphe/extension/facebook/feed/AskBeforeLikeTest$Glimpse;"
+            + "->invoke(Ljava/lang/Object;)Ljava/lang/Object;";
+
+    /**
+     * A stand-in for the merged lambda a reaction picked on a held comment's sheet runs (#443): it
+     * takes the picked key and keeps the screen in a field typed Object, as merged lambdas do.
+     */
+    static final class Glimpse {
+        public final Object screen;
+        int reactions;
+        Object lastKey;
+
+        Glimpse(Object screen) {
+            this.screen = screen;
+        }
+
+        Object invoke(Object key) {
+            if (AskBeforeLike.hold(AskBeforeLike.COMMENT_REACTION, GLIMPSE, new Object[] {this, key})) return "unit";
+            reactions++;
+            lastKey = key;
+            return "unit";
+        }
+    }
+
+    private static final String SHEET = "Lapp/morphe/extension/facebook/feed/AskBeforeLikeTest$SheetBar;"
+            + "->invoke(Ljava/lang/Object;)Ljava/lang/Object;";
+
+    /** What a group post's comment sheet hands its reaction lambda: the picked reaction and the bar's view. */
+    static final class SheetPick {
+        public final int reaction;
+        public final View bar;
+
+        SheetPick(int reaction, View bar) {
+            this.reaction = reaction;
+            this.bar = bar;
+        }
+    }
+
+    /**
+     * A stand-in for the merged lambda a reaction picked on a group post's comment sheet runs (#443):
+     * its own fields keep no screen, only the sheet's state, and the pick it takes holds the bar's view.
+     */
+    static final class SheetBar {
+        public final Object state = "sheet state";
+        int reactions;
+        Object lastPick;
+
+        Object invoke(Object pick) {
+            if (AskBeforeLike.hold(AskBeforeLike.COMMENT_REACTION, SHEET, new Object[] {this, pick})) return "unit";
+            reactions++;
+            lastPick = pick;
+            return "unit";
+        }
+    }
+
+    private static final String REEL_SHEET = "Lapp/morphe/extension/facebook/feed/AskBeforeLikeTest$ReelSheetSender;"
+            + "->send(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V";
+
+    /** A stand-in for Litho's component context, which keeps the screen in a field typed Context. */
+    static final class ComponentContext {
+        public final Context context;
+
+        ComponentContext(Context context) {
+            this.context = context;
+        }
+    }
+
+    /**
+     * A stand-in for the sender a reaction picked on a reel's comment sheet reaches (#443, 588's
+     * LX/05J0;->Jsu): void, taking the tray, a logger and the reaction, with the screen kept only in
+     * the component context it holds.
+     */
+    static final class ReelSheetSender {
+        public final ComponentContext components;
+        int reactions;
+        Object lastReaction;
+
+        ReelSheetSender(ComponentContext components) {
+            this.components = components;
+        }
+
+        void send(Object tray, Object logger, Object reaction) {
+            if (AskBeforeLike.hold(AskBeforeLike.COMMENT_REACTION, REEL_SHEET, new Object[] {this, tray, logger, reaction})) return;
+            reactions++;
+            lastReaction = reaction;
+        }
+    }
+
+    private static final String PROFILE = "Lapp/morphe/extension/facebook/feed/AskBeforeLikeTest$ProfileBar;"
+            + "->handle(Landroid/view/View;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Z)V";
+
+    /**
+     * A stand-in for the one static handler every button at the top of a profile or Page runs
+     * (#564), with the hook first as the patch puts it: the tapped view, the profile action the
+     * friendship status is read off, the action's type as its first string, another string and a
+     * boolean, boxed into the call.
+     */
+    static final class ProfileBar {
+        static int taps;
+        static String lastType;
+        static String lastOther;
+        static boolean lastFlag;
+
+        static void handle(View view, Object session, Object action, String type, String other, boolean flag) {
+            if (AskBeforeLike.hold(AskBeforeLike.PROFILE_ACTION, PROFILE,
+                    new Object[] {null, view, session, action, type, other, flag})) return;
+            taps++;
+            lastType = type;
+            lastOther = other;
+            lastFlag = flag;
+        }
+    }
+
     private Activity screen;
     private View button;
     private Footer footer;
@@ -198,6 +311,10 @@ public class AskBeforeLikeTest {
         footer = new Footer();
         environment = new Object();
         bar = new StoryBar(environment);
+        ProfileBar.taps = 0;
+        ProfileBar.lastType = null;
+        ProfileBar.lastOther = null;
+        ProfileBar.lastFlag = false;
     }
 
     @After
@@ -212,8 +329,11 @@ public class AskBeforeLikeTest {
         Settings.ASK_BEFORE_FOLLOWING_POSTS.resetToDefault();
         Settings.ASK_BEFORE_FOLLOWING_REELS.resetToDefault();
         Settings.ASK_BEFORE_REACTING_TO_STORIES.resetToDefault();
+        Settings.ASK_BEFORE_FOLLOWING_PROFILES.resetToDefault();
         AskBeforeLike.pauserForTests = null;
         AskBeforeLike.pausedForTests = 0;
+        AskBeforeLike.friendForTests = null;
+        AskBeforeLike.friendshipForTests = null;
         HookStatus.clear();
     }
 
@@ -247,6 +367,7 @@ public class AskBeforeLikeTest {
         assertFalse(Settings.ASK_BEFORE_FOLLOWING_POSTS.defaultValue);
         assertFalse(Settings.ASK_BEFORE_FOLLOWING_REELS.defaultValue);
         assertFalse(Settings.ASK_BEFORE_REACTING_TO_STORIES.defaultValue);
+        assertFalse(Settings.ASK_BEFORE_FOLLOWING_PROFILES.defaultValue);
         footer.like(button, "post", true);
         Footer.reel(button, footer, false);
         assertEquals("liked", footer.comment(button, "post"));
@@ -406,6 +527,85 @@ public class AskBeforeLikeTest {
     }
 
     @Test
+    public void aReactionPickedOnAHeldCommentAsksWithTheCommentSwitchAndOnlyContinueSendsIt() {
+        Glimpse glimpse = new Glimpse(screen);
+        Settings.ASK_BEFORE_LIKING_POSTS.save(true);
+        Settings.ASK_BEFORE_REACTING_TO_STORIES.save(true);
+        glimpse.invoke("love");
+        assertEquals("another switch held a comment reaction", 1, glimpse.reactions);
+        assertNull(showing());
+
+        Settings.ASK_BEFORE_LIKING_COMMENTS.save(true);
+        glimpse.invoke("haha");
+        AlertDialog question = showing();
+        assertTrue("no question went up over the screen the lambda keeps in an Object field", question != null);
+        assertEquals("React to this comment?", shadowOf(question).getMessage().toString());
+        assertEquals("the reaction went out before an answer", 1, glimpse.reactions);
+        press(question, AlertDialog.BUTTON_NEGATIVE);
+        assertEquals("Cancel sent the reaction", 1, glimpse.reactions);
+
+        glimpse.invoke("wow");
+        press(showing(), AlertDialog.BUTTON_POSITIVE);
+        assertEquals("Continue didn't send it once", 2, glimpse.reactions);
+        assertEquals("Continue sent another reaction than the one picked", "wow", glimpse.lastKey);
+        assertNull(showing());
+    }
+
+    @Test
+    public void aReactionPickedOnAGroupCommentSheetAsksOverTheBarsScreenAndOnlyContinueSendsIt() {
+        SheetBar sheet = new SheetBar();
+        sheet.invoke(new SheetPick(1, button));
+        assertEquals("a reaction was held with the switch off", 1, sheet.reactions);
+        assertNull(showing());
+
+        Settings.ASK_BEFORE_LIKING_COMMENTS.save(true);
+        sheet.invoke(new SheetPick(2, button));
+        AlertDialog question = showing();
+        assertTrue("no question went up over the screen of the bar the pick holds", question != null);
+        assertEquals("React to this comment?", shadowOf(question).getMessage().toString());
+        press(question, AlertDialog.BUTTON_NEGATIVE);
+        assertEquals("Cancel sent the reaction", 1, sheet.reactions);
+
+        SheetPick wow = new SheetPick(3, button);
+        sheet.invoke(wow);
+        press(showing(), AlertDialog.BUTTON_POSITIVE);
+        assertEquals("Continue didn't send it once", 2, sheet.reactions);
+        assertSame("Continue sent another pick than the one made", wow, sheet.lastPick);
+        assertNull(showing());
+    }
+
+    @Test
+    public void aReactionPickedOnAReelsCommentSheetAsksOverTheScreenItsComponentContextKeeps() {
+        ReelSheetSender sender = new ReelSheetSender(new ComponentContext(screen));
+        sender.send("tray", "logger", "love");
+        assertEquals("a reaction was held with the switch off", 1, sender.reactions);
+        assertNull(showing());
+
+        Settings.ASK_BEFORE_LIKING_COMMENTS.save(true);
+        sender.send("tray", "logger", "care");
+        AlertDialog question = showing();
+        assertTrue("no question went up over the screen the component context keeps", question != null);
+        assertEquals("React to this comment?", shadowOf(question).getMessage().toString());
+        press(question, AlertDialog.BUTTON_NEGATIVE);
+        assertEquals("Cancel sent the reaction", 1, sender.reactions);
+
+        sender.send("tray", "logger", "wow");
+        press(showing(), AlertDialog.BUTTON_POSITIVE);
+        assertEquals("Continue didn't send it once", 2, sender.reactions);
+        assertEquals("Continue sent another reaction than the one picked", "wow", sender.lastReaction);
+        assertNull(showing());
+    }
+
+    @Test
+    public void aCommentReactionWithNoScreenInItsFieldsGoesOut() {
+        Settings.ASK_BEFORE_LIKING_COMMENTS.save(true);
+        Glimpse glimpse = new Glimpse("not a screen");
+        glimpse.invoke("like");
+        assertEquals("a reaction with nowhere to ask was held", 1, glimpse.reactions);
+        assertNull(showing());
+    }
+
+    @Test
     public void aFollowTapAsksWithItsOwnSwitchAndOnlyContinueFollows() {
         Settings.ASK_BEFORE_LIKING_POSTS.save(true);
         Settings.ASK_BEFORE_LIKING_REELS.save(true);
@@ -440,6 +640,82 @@ public class AskBeforeLikeTest {
         assertEquals(0, footer.likes);
         assertTrue(statusLine(), statusLine().contains(AskBeforeLike.ASKED_FOLLOW + " 3"));
         assertFalse("a follow counted as a like", statusLine().contains(AskBeforeLike.ASKED + " "));
+    }
+
+    @Test
+    public void aProfileTapAsksBeforeFollowAndPageLikeWithItsOwnSwitch() {
+        Settings.ASK_BEFORE_FOLLOWING_POSTS.save(true);
+        Settings.ASK_BEFORE_FOLLOWING_REELS.save(true);
+        Settings.ASK_BEFORE_LIKING_POSTS.save(true);
+        ProfileBar.handle(button, "session", "action", "FOLLOWING_STATUS", "surface", true);
+        assertEquals("another switch held a profile tap", 1, ProfileBar.taps);
+        assertNull(showing());
+
+        Settings.ASK_BEFORE_FOLLOWING_PROFILES.save(true);
+        ProfileBar.handle(button, "session", "action", "FOLLOWING_STATUS", "surface", true);
+        assertEquals("the tap followed before the answer", 1, ProfileBar.taps);
+        AlertDialog follow = showing();
+        assertTrue("no question went up over the screen the tapped view is on", follow != null);
+        assertEquals("Follow or unfollow this account?", shadowOf(follow).getMessage().toString());
+        press(follow, AlertDialog.BUTTON_NEGATIVE);
+        assertEquals("Cancel followed", 1, ProfileBar.taps);
+        ProfileBar.lastType = null;
+        ProfileBar.handle(button, "session", "action", "FOLLOWING_STATUS", "surface", true);
+        press(showing(), AlertDialog.BUTTON_POSITIVE);
+        assertEquals("Continue didn't follow once", 2, ProfileBar.taps);
+        assertEquals("the follow went out with other arguments", "FOLLOWING_STATUS", ProfileBar.lastType);
+        assertEquals("surface", ProfileBar.lastOther);
+        assertTrue("the boolean didn't make it back", ProfileBar.lastFlag);
+        assertNull(showing());
+
+        ProfileBar.handle(button, "session", "action", "LIKE", "surface", false);
+        AlertDialog like = showing();
+        assertTrue("no question before a Page's Like", like != null);
+        assertEquals("Like or unlike this Page?", shadowOf(like).getMessage().toString());
+        press(like, AlertDialog.BUTTON_POSITIVE);
+        assertEquals(3, ProfileBar.taps);
+        assertEquals("LIKE", ProfileBar.lastType);
+        assertTrue(statusLine(), statusLine().contains(AskBeforeLike.ASKED_FOLLOW + " 3"));
+        assertFalse("a profile tap counted as a like", statusLine().contains(AskBeforeLike.ASKED + " "));
+    }
+
+    @Test
+    public void aProfileTapAsksBeforeAddFriendOnlyWhileARequestCanGoOut() {
+        Settings.ASK_BEFORE_FOLLOWING_PROFILES.save(true);
+        Object action = new Object();
+        AskBeforeLike.friendForTests = action;
+        AskBeforeLike.friendshipForTests = "CAN_REQUEST";
+        ProfileBar.handle(button, "session", action, "FRIEND", "surface", false);
+        assertEquals("the tap sent a request before the answer", 0, ProfileBar.taps);
+        AlertDialog question = showing();
+        assertTrue("no question before Add friend", question != null);
+        assertEquals("Send a friend request?", shadowOf(question).getMessage().toString());
+        press(question, AlertDialog.BUTTON_NEGATIVE);
+        assertEquals("Cancel sent the request", 0, ProfileBar.taps);
+        ProfileBar.handle(button, "session", action, "FRIEND", "surface", false);
+        press(showing(), AlertDialog.BUTTON_POSITIVE);
+        assertEquals("Continue didn't send the request once", 1, ProfileBar.taps);
+        assertEquals("FRIEND", ProfileBar.lastType);
+
+        // Friends, Requested and Respond open Facebook's own sheet, which asks its own question.
+        for (String status : new String[] {"ARE_FRIENDS", "OUTGOING_REQUEST", "INCOMING_REQUEST", "CANNOT_REQUEST"}) {
+            AskBeforeLike.friendshipForTests = status;
+            ProfileBar.handle(button, "session", action, "FRIEND", "surface", false);
+            assertNull(status + " asked", showing());
+        }
+        assertEquals(5, ProfileBar.taps);
+        AskBeforeLike.friendshipForTests = "CAN_REQUEST";
+        ProfileBar.handle(button, "session", new Object(), "FRIEND", "surface", false);
+        assertNull("a status that couldn't be read asked", showing());
+        assertEquals(6, ProfileBar.taps);
+
+        for (String type : new String[] {"MESSAGE", "VIEW_MENU", "PROFILE_SHARE", "BLOCK"}) {
+            ProfileBar.handle(button, "session", action, type, "surface", false);
+            assertNull(type + " asked", showing());
+        }
+        ProfileBar.handle(button, "session", action, null, "FRIEND", false);
+        assertNull("a missing type was read off the next string", showing());
+        assertEquals(11, ProfileBar.taps);
     }
 
     @Test

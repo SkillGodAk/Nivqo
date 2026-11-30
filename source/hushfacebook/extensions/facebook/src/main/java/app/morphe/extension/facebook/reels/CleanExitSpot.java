@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import app.morphe.extension.facebook.navigation.ViewLift;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
 import app.morphe.extension.shared.Logger;
@@ -74,8 +75,11 @@ final class CleanExitSpot {
     };
     /** The lists watched. */
     static final Map<View, Watch> watched = new WeakHashMap<>();
-    /** Each host moved here: Facebook's own translation, then the one set here, x and y. */
-    static final Map<View, float[]> moved = new WeakHashMap<>();
+    /**
+     * Each host moved here and the move, x and y, held in {@link ViewLift} beside any lift above the
+     * tab bar the same host has (#606).
+     */
+    static final Map<View, int[]> moved = new WeakHashMap<>();
     /** Each way out made faint here: Facebook's own alpha, then the one set here (#519). */
     static final Map<View, float[]> fainted = new WeakHashMap<>();
 
@@ -218,7 +222,7 @@ final class CleanExitSpot {
             if (faint) exits.add(exit);
             if (spot == null) continue;
             int[] center = centerIn(exit, page);
-            shifts.put(exit, new int[] {spot[0] - center[0], spot[1] - center[1]});
+            shifts.put(exit, fit(exit, page, spot[0] - center[0], spot[1] - center[1]));
         }
         Iterator<Map.Entry<View, float[]>> faded = fainted.entrySet().iterator();
         while (faded.hasNext()) {
@@ -230,17 +234,17 @@ final class CleanExitSpot {
             faded.remove();
         }
         for (View exit : exits) fade(exit);
-        Iterator<Map.Entry<View, float[]>> each = moved.entrySet().iterator();
+        Iterator<View> each = moved.keySet().iterator();
         while (each.hasNext()) {
-            Map.Entry<View, float[]> entry = each.next();
-            View host = entry.getKey();
+            View host = each.next();
             if (host == null || shifts.containsKey(host)) continue;
             if (host.isAttachedToWindow() && !inAny(host, pages)) continue;
-            giveBack(host, entry.getValue());
+            ViewLift.shift(host, CleanExitSpot.class, 0f, 0f);
             each.remove();
         }
         for (Map.Entry<View, int[]> shift : shifts.entrySet()) {
-            move(shift.getKey(), shift.getValue()[0], shift.getValue()[1]);
+            int[] by = shift.getValue();
+            move(shift.getKey(), by[0], by[1], by[2], by[3]);
         }
         return shifts.size();
     }
@@ -272,6 +276,36 @@ final class CleanExitSpot {
         }
     }
 
+    /**
+     * The move by [dx], [dy] cut down so [host] stays whole inside each view up to [page] that clips
+     * what it holds, then the move asked for: four values. A view draws nothing of a child moved out of
+     * it, and on the Reels tab's full-height pages (S22, 2026-11-27, #606) the moved way out was nowhere
+     * on screen: Clean mode had no way out. A move that already starts outside a view isn't made worse
+     * there.
+     */
+    static int[] fit(View host, View page, int dx, int dy) {
+        int fitX = dx;
+        int fitY = dy;
+        int left = host.getLeft();
+        int top = host.getTop();
+        for (ViewParent up = host.getParent(); up instanceof ViewGroup; up = up.getParent()) {
+            ViewGroup holder = (ViewGroup) up;
+            if (holder.getClipChildren()) {
+                fitX = clamp(fitX, -left, holder.getWidth() - host.getWidth() - left);
+                fitY = clamp(fitY, -top, holder.getHeight() - host.getHeight() - top);
+            }
+            if (holder == page) break;
+            left += holder.getLeft();
+            top += holder.getTop();
+        }
+        return new int[] {fitX, fitY, dx, dy};
+    }
+
+    /** [value] kept between [low] and [high], each widened to take in zero, where the host is now. */
+    private static int clamp(int value, int low, int high) {
+        return Math.max(Math.min(low, 0), Math.min(Math.max(high, 0), value));
+    }
+
     /** Whether [center] is in [page]'s right three tenths and lower half. */
     private static boolean inTheCorner(int[] center, View page) {
         return center[0] * 10 >= page.getWidth() * 7 && center[0] <= page.getWidth()
@@ -300,23 +334,23 @@ final class CleanExitSpot {
         return ((long) page.getWidth() << 32) | (page.getHeight() & 0xFFFFFFFFL);
     }
 
-    /** Moves [host] by [dx], [dy] from where Facebook has it, keeping any move Facebook made since. */
-    private static void move(View host, int dx, int dy) {
-        float[] held = moved.get(host);
-        if (held == null) {
-            held = new float[] {host.getTranslationX(), host.getTranslationY(), Float.NaN, Float.NaN};
-            moved.put(host, held);
+    /**
+     * Moves [host] by [dx], [dy] from where Facebook has it, keeping any move Facebook made since and
+     * any lift above the tab bar. [wantedX], [wantedY] is the move before {@link #fit} cut it down,
+     * for the log.
+     */
+    private static void move(View host, int dx, int dy, int wantedX, int wantedY) {
+        if (!moved.containsKey(host)) {
             HookStatus.bound(FAMILY, HOOK);
             HookStatus.counted(FAMILY, MOVED);
-            Logger.printDebug(() -> "Reel Clean mode: moved the way out by " + dx + "," + dy);
-        } else {
-            if (host.getTranslationX() != held[2]) held[0] = host.getTranslationX();
-            if (host.getTranslationY() != held[3]) held[1] = host.getTranslationY();
+            ViewParent holder = host.getParent();
+            String in = holder instanceof View
+                    ? " in a " + ((View) holder).getWidth() + "x" + ((View) holder).getHeight() + " parent" : "";
+            Logger.printDebug(() -> "Reel Clean mode: moved the way out by " + dx + "," + dy + in
+                    + (dx == wantedX && dy == wantedY ? "" : ", kept inside from " + wantedX + "," + wantedY));
         }
-        held[2] = held[0] + dx;
-        held[3] = held[1] + dy;
-        if (host.getTranslationX() != held[2]) host.setTranslationX(held[2]);
-        if (host.getTranslationY() != held[3]) host.setTranslationY(held[3]);
+        moved.put(host, new int[] {dx, dy});
+        ViewLift.shift(host, CleanExitSpot.class, dx, dy);
     }
 
     /** Draws [host] at {@link #FAINT} of Facebook's alpha, taking an alpha Facebook set since as its own. */
@@ -333,12 +367,6 @@ final class CleanExitSpot {
         held[0] = now;
         held[1] = now * FAINT;
         host.setAlpha(held[1]);
-    }
-
-    /** [host] back where Facebook has it, unless Facebook moved it since. */
-    private static void giveBack(View host, float[] held) {
-        if (host.getTranslationX() == held[2]) host.setTranslationX(held[0]);
-        if (host.getTranslationY() == held[3]) host.setTranslationY(held[1]);
     }
 
     /** Forgets every spot, list and move, for tests. */

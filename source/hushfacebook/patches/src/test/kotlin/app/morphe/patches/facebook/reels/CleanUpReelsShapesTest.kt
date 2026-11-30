@@ -11,20 +11,25 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableField
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import com.android.tools.smali.dexlib2.immutable.value.ImmutableStringEncodedValue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -360,6 +365,104 @@ class CleanUpReelsShapesTest {
         assertEquals("the goto skipped the filter", returns.last() - 6, builder.target(goto))
     }
 
+    /**
+     * A reel's attribution list (#574) is told from the "AI info" label's readers, which name the
+     * GenAI type alone, and from the chip builder, which takes a list in, and its returns go through
+     * the AI label filter, not the chip filter.
+     */
+    @Test
+    fun `the attribution list is matched and its returns go through the AI label filter`() {
+        val adds = (listOf(AI_LABEL_ATTRIBUTION) + ADDED_ATTRIBUTIONS).joinToString("\n") { "const-string v1, \"$it\"" }
+        val list = method(
+            "attributions", listOf("Lfixture/Story;"), IMMUTABLE_LIST, 4, static = false,
+            """
+                $adds
+                invoke-static { }, $IMMUTABLE_LIST->of()$IMMUTABLE_LIST
+                move-result-object v0
+                return-object v0
+            """,
+        )
+        assertTrue(isAttributionList(list))
+        val reader = method(
+            "label", listOf("Lfixture/Story;"), IMMUTABLE_LIST, 3, static = false,
+            """
+                const-string v1, "$AI_LABEL_ATTRIBUTION"
+                invoke-static { }, $IMMUTABLE_LIST->of()$IMMUTABLE_LIST
+                move-result-object v0
+                return-object v0
+            """,
+        )
+        assertFalse("a reader naming the GenAI type alone matched", isAttributionList(reader))
+        val chips = method(
+            "chips", listOf(IMMUTABLE_LIST), IMMUTABLE_LIST, 3, static = true,
+            """
+                $adds
+                return-object p0
+            """,
+        )
+        assertFalse("the chip builder matched", isAttributionList(chips))
+
+        list.filterChipsBeforeEveryReturn(FILTER_AI_LABEL)
+        val body = list.body()
+        val hook = body.indexOfFirst { it.opcode == Opcode.RETURN_OBJECT } - 6
+        assertEquals(FILTER_AI_LABEL, body[hook].call)
+        assertTrue("the chip filter went in too", body.none { it is ReferenceInstruction && it.call == FILTER_CHIPS })
+        assertEquals(COPY_OF, body[hook + 3].call)
+    }
+
+    /**
+     * The footer's chip row reads the story's own attributions itself, so a reel whose story carries
+     * the GenAI attribution kept its "AI content" button with only the list built on top filtered
+     * (#574). That list is the attribution list's first static call taking the reel first and
+     * answering an ImmutableList: not a void check on the reel ahead of it, nor the copyOf after it.
+     */
+    @Test
+    fun `the story's own attributions are the static list the attribution list starts from`() {
+        val own = "Lfixture/Attributions;->own(Lfixture/Story;Lfixture/Viewer;)$IMMUTABLE_LIST"
+        val list = method(
+            "attributions", listOf("Lfixture/Story;"), IMMUTABLE_LIST, 4, static = false,
+            """
+                const/4 v0, 0x0
+                invoke-static { p1, v0 }, Lfixture/Checks;->notNull(Ljava/lang/Object;I)V
+                invoke-static { p1, v0 }, $own
+                move-result-object v0
+                invoke-static { v0 }, $IMMUTABLE_LIST->copyOf(Ljava/util/Collection;)$IMMUTABLE_LIST
+                move-result-object v0
+                return-object v0
+            """,
+        )
+        assertEquals(own, storyAttributions(list)!!.let { "${it.definingClass}->${it.name}(${it.parameterTypes.joinToString("")})${it.returnType}" })
+        val none = method(
+            "attributions", listOf("Lfixture/Story;"), IMMUTABLE_LIST, 3, static = false,
+            """
+                invoke-static { }, $IMMUTABLE_LIST->of()$IMMUTABLE_LIST
+                move-result-object v0
+                return-object v0
+            """,
+        )
+        assertNull("a list built from nothing of the story's found one", storyAttributions(none))
+    }
+
+    /**
+     * 588's reel footer words the line under the author from a sibling of the story's list built
+     * from the same attributions, which kept "AI content" there with only that one list filtered
+     * (#574). Every static method of its class taking and answering what it does counts.
+     */
+    @Test
+    fun `every list of the story's own in its class is filtered, not just the one the attribution list starts from`() {
+        val body = """
+            invoke-static { }, $IMMUTABLE_LIST->of()$IMMUTABLE_LIST
+            move-result-object v0
+            return-object v0
+        """
+        val first = method("first", listOf("Lfixture/Story;", "Lfixture/Viewer;"), IMMUTABLE_LIST, 3, static = true, body)
+        val footer = method("footer", listOf("Lfixture/Story;", "Lfixture/Viewer;"), IMMUTABLE_LIST, 3, static = true, body)
+        val other = method("other", listOf("Lfixture/Story;"), IMMUTABLE_LIST, 2, static = true, body)
+        val instance = method("instance", listOf("Lfixture/Story;", "Lfixture/Viewer;"), IMMUTABLE_LIST, 4, static = false, body)
+        val story = ImmutableMethodReference("Lfixture/Attributions;", "first", listOf("Lfixture/Story;", "Lfixture/Viewer;"), IMMUTABLE_LIST)
+        assertEquals(listOf("first", "footer"), storyLists(listOf(first, other, footer, instance), story).map { it.name })
+    }
+
     @Test
     fun `a chip list with no spare local stops the patch`() {
         val builder = method("build", listOf("Ljava/util/List;"), IMMUTABLE_LIST, 2, static = true,
@@ -483,21 +586,51 @@ class CleanUpReelsShapesTest {
         """, name = "A1C")
         assertTrue("a method that isn't a render was taken", !isAudioLineRender(notRender))
 
-        row.returnNullWhen(HIDE_AUDIO_LINE)
+        // #490: the hide gets the reel's story, read from the render's own field into v0 by way of p0 (v4).
+        val story = com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference(
+            "Lfixture/Host;", "A01", "Lfixture/Story;",
+        )
+        row.returnNullWhenStory(HIDE_AUDIO_LINE, story)
         val body = row.body()
-        assertEquals(HIDE_AUDIO_LINE, body[0].call)
-        assertEquals(Opcode.MOVE_RESULT, body[1].opcode)
-        assertEquals(0, (body[1] as OneRegisterInstruction).registerA)
-        assertEquals(Opcode.IF_EQZ, body[2].opcode)
-        assertEquals("off draws Facebook's row", 5, row.target(2))
-        assertEquals(Opcode.CONST_4, body[3].opcode)
-        assertEquals("the hook answers null", 0, (body[3] as NarrowLiteralInstruction).narrowLiteral)
-        assertEquals(Opcode.RETURN_OBJECT, body[4].opcode)
-        assertEquals(0, (body[4] as OneRegisterInstruction).registerA)
-        assertEquals(15, body.size)
+        assertEquals("the render's own object comes down to v0", Opcode.MOVE_OBJECT_FROM16, body[0].opcode)
+        assertEquals(0, (body[0] as TwoRegisterInstruction).registerA)
+        assertEquals("from p0", 4, (body[0] as TwoRegisterInstruction).registerB)
+        assertEquals("its story is read from the field", Opcode.IGET_OBJECT, body[1].opcode)
+        assertEquals(story.toString(), ((body[1] as ReferenceInstruction).reference as FieldReference).toString())
+        assertEquals(0, (body[1] as TwoRegisterInstruction).registerA)
+        assertEquals(0, (body[1] as TwoRegisterInstruction).registerB)
+        assertEquals(HIDE_AUDIO_LINE, body[2].call)
+        assertEquals("the hook gets the story", 1, (body[2] as FiveRegisterInstruction).registerCount)
+        assertEquals(0, (body[2] as FiveRegisterInstruction).registerC)
+        assertEquals(Opcode.MOVE_RESULT, body[3].opcode)
+        assertEquals(0, (body[3] as OneRegisterInstruction).registerA)
+        assertEquals(Opcode.IF_EQZ, body[4].opcode)
+        assertEquals("off draws Facebook's row", 7, row.target(4))
+        assertEquals(Opcode.CONST_4, body[5].opcode)
+        assertEquals("the hook answers null", 0, (body[5] as NarrowLiteralInstruction).narrowLiteral)
+        assertEquals(Opcode.RETURN_OBJECT, body[6].opcode)
+        assertEquals(0, (body[6] as OneRegisterInstruction).registerA)
+        assertEquals(17, body.size)
+
+        // A render with no story field hands null, and the hide follows the switches alone.
+        val unread = render("""
+            const/16 v3, 0x0
+            return-object v3
+        """)
+        unread.returnNullWhenStory(HIDE_AUDIO_LINE, null)
+        val plain = unread.body()
+        assertEquals(Opcode.CONST_4, plain[0].opcode)
+        assertEquals(0, (plain[0] as NarrowLiteralInstruction).narrowLiteral)
+        assertEquals(HIDE_AUDIO_LINE, plain[1].call)
+        assertEquals(0, (plain[1] as FiveRegisterInstruction).registerC)
+        assertEquals("off draws Facebook's row", 6, unread.target(3))
 
         val noLocal = method(RENDER, listOf("Lfixture/Context;"), "Lfixture/Component;", 2, static = false, "return-object p1")
-        assertThrows(PatchException::class.java) { noLocal.returnNullWhen(HIDE_AUDIO_LINE) }
+        assertThrows(PatchException::class.java) { noLocal.returnNullWhenStory(HIDE_AUDIO_LINE, story) }
+        val static = method(RENDER, listOf("Lfixture/Context;"), "Lfixture/Component;", 6, static = true, "return-object p0")
+        assertThrows("a static method has no object to read", PatchException::class.java) {
+            static.returnNullWhenStory(HIDE_AUDIO_LINE, story)
+        }
     }
 
     /** A tree read of [key] into v0, on to `:none` when it's false. */

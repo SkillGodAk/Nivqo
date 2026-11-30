@@ -985,6 +985,7 @@ public final class ChatJump {
             button.setBackground(ui.interactive(ui.surface, ui.line, size / 2));
             button.setElevation(ui.dp(3));
             button.setContentDescription(new SettingsText(context).get("chat_jump_first"));
+            InvisibleButtons.ownView(button);
             button.setOnClickListener(tapped -> {
                 try {
                     start(chat, 0);
@@ -1027,6 +1028,7 @@ public final class ChatJump {
             view.setBackground(ui.interactive(ui.surface, ui.line, size / 2));
             view.setElevation(ui.dp(3));
             view.setContentDescription(new SettingsText(context).get(name));
+            InvisibleButtons.ownView(view);
             view.setOnClickListener(tapped -> {
                 try {
                     page(chat, direction);
@@ -1140,6 +1142,7 @@ public final class ChatJump {
             status = ui.text("", 15, ui.text, false);
             bar.addView(status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             cancel = ui.button(new SettingsText(context).get("chat_jump_cancel"));
+            InvisibleButtons.own(cancel, cancel.getText());
             cancel.setOnClickListener(tapped -> jump.stop(Outcome.CANCELLED));
             bar.addView(cancel);
             update();

@@ -59,6 +59,15 @@ public final class MessengerIcon {
     /** Counted when Facebook's built-in Chats activity refused to start. */
     static final String CHATS_REFUSED = "Facebook Chats refused to start";
 
+    /**
+     * Counted when, with the switch off, a copy of Facebook opened a copy of Messenger where Facebook
+     * would have opened Meta's Messenger installed beside it (#595).
+     */
+    static final String OPENED_COPY = "opened the Messenger copy over Meta's";
+
+    /** Facebook's own package name. Running under any other, this is a copy of Facebook (#595). */
+    static final String FACEBOOK = "com.facebook.katana";
+
     /** Counted when the switch was on but no enabled Messenger had a launcher entry to start. */
     static final String NO_MESSENGER = "no Messenger to open";
 
@@ -243,16 +252,41 @@ public final class MessengerIcon {
      * task of its own too: HushMessenger installed beside Meta's apps takes another package name
      * ({@code com.facebook.orca.hush} unless the user picks one) and keeps Messenger's class names.
      * Facebook sees launcher entries through its manifest's plain launcher query.
+     *
+     * <p>A copy of Facebook, running under another package name than {@link #FACEBOOK} as Clone
+     * install makes it, goes with a copy of Messenger: there the copy comes first and Meta's
+     * Messenger only when there's no copy (#595). Someone who cloned both apps wants the two copies
+     * talking to each other, and the original Messenger opened from the cloned Facebook instead.
      */
     @Nullable
     static Intent messengerLaunch(PackageManager packages, @Nullable String self) {
+        if (isFacebookCopy(self)) {
+            Intent copy = copyLaunch(packages, self);
+            if (copy != null) return copy;
+        }
         Intent launch = packages.getLaunchIntentForPackage(MessengerCard.MESSENGER);
         return launch != null ? launch : copyLaunch(packages, self);
     }
 
     /**
+     * Whether Facebook, running as [self], would pass over a copy of Messenger with the switch off:
+     * [self] is a copy of Facebook, and Meta's Messenger, which Facebook hands the tap to, is
+     * installed beside a copy. Without Meta's Messenger, Facebook opens its own Chats, and that stays.
+     */
+    static boolean passesOverCopy(PackageManager packages, @Nullable String self) {
+        return isFacebookCopy(self) && packages.getLaunchIntentForPackage(MessengerCard.MESSENGER) != null
+                && copyLaunch(packages, self) != null;
+    }
+
+    /** Whether [self], the running app's package, is a copy of Facebook under another name. */
+    static boolean isFacebookCopy(@Nullable String self) {
+        return self != null && !self.isEmpty() && !FACEBOOK.equals(self);
+    }
+
+    /**
      * The launcher entry of a Messenger installed under another package name, or null: the first
-     * one, not [self]'s, whose activity is one of Messenger's classes, in a task of its own.
+     * one, not [self]'s and not Meta's Messenger itself, whose activity is one of Messenger's
+     * classes, in a task of its own.
      */
     @Nullable
     static Intent copyLaunch(PackageManager packages, @Nullable String self) {
@@ -262,7 +296,8 @@ public final class MessengerIcon {
         for (ResolveInfo entry : entries) {
             ActivityInfo activity = entry == null ? null : entry.activityInfo;
             if (activity == null || activity.packageName == null || activity.name == null) continue;
-            if (activity.packageName.equals(self) || !activity.name.startsWith(MessengerCard.MESSENGER + ".")) continue;
+            if (activity.packageName.equals(self) || activity.packageName.equals(MessengerCard.MESSENGER)
+                    || !activity.name.startsWith(MessengerCard.MESSENGER + ".")) continue;
             return new Intent(home).setClassName(activity.packageName, activity.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
         return null;

@@ -16,6 +16,7 @@ import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragm
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.foldPostsRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.holdReactionRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.homeFeedRow;
+import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.postAgeRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.info;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.pauseLengthRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.reactionCeilingRow;
@@ -175,6 +176,7 @@ final class FeedPages {
                 || build.contains(PatchFamily.SPONSORED_PROFILE_POSTS)
                 || build.contains(PatchFamily.PROFILE_NOTES)
                 || build.contains(PatchFamily.LOCAL_PROFILE_COUNTS)
+                || build.contains(PatchFamily.FRIEND_LIST)
                 || build.contains(PatchFamily.POST_ACTION_BUTTONS)
                 || build.contains(PatchFamily.AFFILIATE_LINKS)
                 || build.contains(PatchFamily.POST_WORDS)
@@ -234,6 +236,9 @@ final class FeedPages {
                                 ? L10n.t("Hides friend suggestions between posts, on your own profile, and as cards with an Add button in the "
                                         + "Stories tray.")
                                 : L10n.t("Hides friend suggestions between posts and on your own profile.")));
+                // Off until picked: the Friends tab is where people go to find friends (#600).
+                feed.addPreference(toggle(context, Settings.HIDE_FRIENDS_TAB_PEOPLE_YOU_MAY_KNOW,
+                        L10n.t("Hides the People you may know list in the Friends tab. Your friend requests stay.")));
                 // The groups card between reels goes through the Reels mid-card hook, which only
                 // Clean up Reels and Hide reel interest prompts put in.
                 feed.addPreference(toggle(context, Settings.HIDE_SUGGESTED_GROUPS,
@@ -241,6 +246,8 @@ final class FeedPages {
                                 ? L10n.t("Hides the row of groups to join between posts and the groups card between reels. "
                                         + "Posts from groups you're in stay.")
                                 : L10n.t("Hides the row of groups to join between posts. Posts from groups you're in stay.")));
+                feed.addPreference(toggle(context, Settings.HIDE_GROUPS_DISCOVER,
+                        L10n.t("Leaves the Groups tab's Discover page empty, so there's no suggested group to tap by mistake.")));
                 feed.addPreference(toggle(context, Settings.HIDE_GROUP_POSTS_NOT_JOINED,
                         L10n.t("Hides posts from groups you haven't joined, like a friend's post in a public group, and a "
                                 + "group post a friend commented on or shared. Posts from your groups stay.")));
@@ -333,6 +340,10 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.HIDE_FEED_PROFILE_PICTURES,
                         L10n.t("Takes the profile picture off the top of posts, so the name starts where the picture "
                                 + "was. A change shows on the posts drawn after it.")));
+                feed.addPreference(HushfacebookPreferenceFragment.postPictureSizeRow(context));
+                feed.addPreference(toggle(context, Settings.SQUARE_PROFILE_PICTURES,
+                        L10n.t("Draws the profile pictures on posts and comments as rounded squares, the shape Facebook "
+                                + "gives a Page's picture. A change shows on the posts and comments drawn after it.")));
             }
             if (build.contains(PatchFamily.META_AI_QUESTIONS)) {
                 feed.addPreference(toggle(context, Settings.HIDE_META_AI_QUESTIONS,
@@ -357,6 +368,10 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.HIDE_POST_SEND_BUTTON, hides));
                 feed.addPreference(toggle(context, Settings.HIDE_POST_STARS_BUTTON, hides));
                 feed.addPreference(toggle(context, Settings.HIDE_POST_SAVE_BUTTON, hides));
+                // Read as each post's buttons are picked, so a change shows on the posts drawn after it (#609).
+                feed.addPreference(toggle(context, Settings.HIDE_POST_SEND_MESSAGE,
+                        L10n.t("The Messenger Send message bar some posts get after a moment, under the post and over "
+                                + "its reactions, goes away. Like, Comment, Share and Send stay.")));
                 feed.addPreference(toggle(context, Settings.IGNORE_POST_ROW_TAPS,
                         L10n.t("A tap on the empty part of the row under a post, between the buttons and the reaction "
                                 + "icons, does nothing instead of opening the comments or who reacted. The buttons work as before.")));
@@ -368,6 +383,9 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.ASK_BEFORE_FOLLOWING_POSTS,
                         L10n.t("A tap on Follow in a post, beside the poster's name or on its Follow button, asks first, "
                                 + "and only Continue follows or unfollows.")));
+                feed.addPreference(toggle(context, Settings.ASK_BEFORE_FOLLOWING_PROFILES,
+                        L10n.t("A tap on Add friend, Follow or Like at the top of a profile or Page asks first, "
+                                + "and only Continue goes ahead.")));
             }
             if (build.contains(PatchFamily.POST_DATES)) {
                 feed.addPreference(toggle(context, Settings.KEEP_POST_DATES,
@@ -449,6 +467,24 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.HIDE_PROFILE_NOTES,
                         L10n.t("Hides the note bubble that sits on profile pictures. Applies the next time you open a "
                                 + "profile.")));
+                feed.addPreference(toggle(context, Settings.HIDE_PROFILE_GIFTS,
+                        L10n.t("Takes the Send a gift button off other people's profiles. Applies the next time you "
+                                + "open a profile.")));
+                feed.addPreference(toggle(context, Settings.HIDE_PROFILE_MESSAGE,
+                        L10n.t("Takes the Message button off the top of profiles and Pages, Send a message included. "
+                                + "Applies the next time you open a profile.")));
+                feed.addPreference(toggle(context, Settings.HIDE_PROFILE_ADD_FRIEND,
+                        L10n.t("Takes Add friend off the top of profiles of people you can send a request to. Friends, "
+                                + "Requested and Respond stay. Applies the next time you open a profile.")));
+                feed.addPreference(toggle(context, Settings.HIDE_PROFILE_FOLLOW,
+                        L10n.t("Takes the Follow button off the top of profiles and Pages, Following included. A Page's "
+                                + "Like stays. Applies the next time you open a profile.")));
+                feed.addPreference(toggle(context, Settings.HIDE_PROFILE_MENU_VERIFIED,
+                        L10n.t("Takes Show your profile is verified, Meta Verified's offer, out of the menu behind the "
+                                + "three dots on your own profile.")));
+                feed.addPreference(toggle(context, Settings.HIDE_PROFILE_MENU_PROFESSIONAL,
+                        L10n.t("Takes Turn on professional mode out of the menu behind the three dots on your own "
+                                + "profile. Turn off professional mode stays.")));
             }
             // Read each time Facebook lays a profile out, so a change shows on the next profile opened.
             if (build.contains(PatchFamily.LOCAL_PROFILE_COUNTS)) {
@@ -459,6 +495,15 @@ final class FeedPages {
                 feed.addPreference(HushfacebookPreferenceFragment.countRow(context, LocalProfileCounts.Count.FRIENDS));
                 feed.addPreference(HushfacebookPreferenceFragment.countRow(context, LocalProfileCounts.Count.FOLLOWERS));
                 feed.addPreference(HushfacebookPreferenceFragment.countRow(context, LocalProfileCounts.Count.FOLLOWING));
+            }
+            // Read each time your All friends list is scrolled to its end (#597). The list stays usable
+            // with the switch off, since what's on it was found before.
+            if (build.contains(PatchFamily.FRIEND_LIST)) {
+                feed.addPreference(toggle(context, Settings.FRIEND_LIST_WATCH,
+                        L10n.t("Each time you scroll your own Profile > Friends > All friends list to its end, keeps a copy on "
+                                + "this phone and tells you who's no longer on it since the time before. Someone who unfriended "
+                                + "you, someone you unfriended and a closed account all show the same way. Nothing leaves your phone.")));
+                feed.addPreference(FriendsGoneScreen.row(page, context));
             }
             if (build.contains(PatchFamily.RETURN_REFRESH)) {
                 feed.addPreference(toggle(context, Settings.BLOCK_RETURN_REFRESH,
@@ -536,13 +581,19 @@ final class FeedPages {
                                 + "leaves the phone.")));
                 feed.addPreference(keptLanguagesRow(page, context));
                 feed.addPreference(reactionCeilingRow(context));
+                feed.addPreference(postAgeRow(context));
                 // For people who read Debug reports, where the type names come from, so it shows
                 // with Debug logging on, and from then on while anything's picked.
                 if (BaseSettings.DEBUG.savedValue() || !FeedTypeNames.hidden().isEmpty()) {
                     feed.addPreference(feedTypesRow(page, context));
                 }
             }
-            if (build.contains(PatchFamily.POST_MENU_ITEMS)) feed.addPreference(postMenuItemsRow(page, context));
+            if (build.contains(PatchFamily.POST_MENU_ITEMS)) {
+                feed.addPreference(postMenuItemsRow(page, context));
+                feed.addPreference(toggle(context, Settings.FULL_POST_MENU,
+                        L10n.t("A post's 3-dot menu shows all its rows on the first tap, with no extra step to "
+                                + "reach the rest.")));
+            }
         }
     }
 
@@ -879,6 +930,10 @@ final class FeedPages {
                 stories.addPreference(toggle(context, Settings.HIDE_PAGE_STORIES,
                         L10n.t("Shows only people's stories in the Stories tray, without the Pages you follow. Applies when "
                                 + "Facebook next loads the tray.")));
+                // The other way round, for a tray of the Pages you follow (#616).
+                stories.addPreference(toggle(context, Settings.HIDE_PEOPLE_STORIES,
+                        L10n.t("Shows only the stories of Pages you follow in the Stories tray, without people's stories. "
+                                + "Your own story stays. Applies when Facebook next loads the tray.")));
                 stories.addPreference(toggle(context, Settings.HIDE_SEEN_STORIES,
                         L10n.t("Stories you've already watched leave the Stories tray until there's a new one. Applies when "
                                 + "Facebook next loads the tray.")));
@@ -979,7 +1034,8 @@ final class FeedPages {
                                 + "Applies from the next story you open.")));
                 stories.addPreference(toggle(context, Settings.HIDE_STORY_REPLY_BAR,
                         L10n.t("Takes the bar off the bottom of other people's stories, with the repost button, the "
-                                + "Send message box and the quick reactions. Applies from the next story you open.")));
+                                + "Send message box and the quick reactions. Swiping up doesn't open the reply sheet "
+                                + "either. Applies from the next story you open.")));
                 stories.addPreference(toggle(context, Settings.HIDE_STORY_UP_NEXT,
                         L10n.t("Starts the next stories right away, without the Up next card that counts down over "
                                 + "the first one. Applies the next time you open stories.")));
@@ -1016,6 +1072,10 @@ final class FeedPages {
                 stories.addPreference(toggle(context, Settings.STORY_SEEK_BAR_FADE,
                         L10n.t("With Seek bar on stories on, the bar fades a few seconds after the story starts or you "
                                 + "last touched it. A touch or a pause brings it back."))
+                        .needs(Settings.STORY_SEEK_BAR));
+                stories.addPreference(toggle(context, Settings.STORY_SEEK_BAR_TIMES,
+                        L10n.t("With Seek bar on stories on, the time so far and the story's length show at the "
+                                + "right end of the bar, like 0:03 / 0:15."))
                         .needs(Settings.STORY_SEEK_BAR));
             }
             if (build.contains(PatchFamily.PINCH_TO_ZOOM)) {
@@ -1086,6 +1146,7 @@ final class FeedPages {
             comments.addPreference(toggle(context, Settings.HIDE_COMMENT_PROFILE_PICTURES,
                     L10n.t("Takes the profile picture off comments, so the name and text start where the picture "
                             + "was. A change shows on the comments drawn after it.")));
+            comments.addPreference(HushfacebookPreferenceFragment.commentPictureSizeRow(context));
         }
         if (translate) {
             // Read as each comment's See translation link is built, so a change shows on the comments drawn after it.
@@ -1100,15 +1161,39 @@ final class FeedPages {
         if (ask) {
             // Read on each tap, so a change shows on the next one.
             comments.addPreference(toggle(context, Settings.ASK_BEFORE_LIKING_COMMENTS,
-                    L10n.t("A tap on Like under a comment asks first, and only Continue likes or unlikes it.")));
+                    L10n.t("A tap on Like under a comment, or a reaction picked on a held comment, asks first, and only "
+                            + "Continue goes ahead.")));
         }
         if (options) {
             comments.addPreference(toggle(context, Settings.LIKE_ONLY,
                     L10n.t("A long press on Like doesn't open the reactions. A tap still likes.")));
             comments.addPreference(toggle(context, Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS,
                     L10n.t("The comment box loses its GIF and sticker buttons. Typing, photos and posting work as before.")));
+            // Read as the comment box's drawer makes its stickers' page, so a change shows on the next one opened (#624).
+            comments.addPreference(toggle(context, Settings.PLAIN_COMMENT_EMOJI,
+                    L10n.t("The sticker button in the comment box opens plain emoji in place of Facebook's stickers. A tap "
+                            + "types the emoji into your comment, and nothing is sent until you tap Send.")));
+            comments.addPreference(toggle(context, Settings.HIDE_COMMENT_STICKERS,
+                    L10n.t("The comment box loses its sticker and avatar buttons, and the panel its GIF button opens has "
+                            + "no stickers in it, so a stray tap can't post one. With Plain emoji in comments on, the "
+                            + "sticker button stays and opens the emoji.")));
             comments.addPreference(toggle(context, Settings.HIDE_COMMENT_EMOJI_ROW,
                     L10n.t("The row of emoji over the comment box goes away. You can still type emoji from your keyboard.")));
+            // Read as each held comment is built, so a change shows on the next one held (#607).
+            comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_REACTIONS,
+                    L10n.t("Holding a comment no longer shows the row of reactions above it. Like under the comment still works.")));
+            comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_REPLY,
+                    L10n.t("Holding a comment no longer offers Reply. The Reply under the comment stays.")));
+            comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_COPY,
+                    L10n.t("Holding a comment no longer offers Copy.")));
+            comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_REPORT,
+                    L10n.t("Holding a comment no longer offers Report comment or Report to group admins.")));
+            comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_HIDE,
+                    L10n.t("Holding a comment no longer offers Hide comment. A held comment left with nothing to offer does nothing at all.")));
+            comments.addPreference(toggle(context, Settings.KEEP_COMMENT_KEYBOARD_CLOSED,
+                    L10n.t("Comments open without the keyboard popping up, even on a post with no comments yet. Tap the comment box when you want to write.")));
+            comments.addPreference(toggle(context, Settings.KEEP_COMMENTS_CLOSED_ON_TEXT_TAP,
+                    L10n.t("A tap on a post's text no longer opens its comments. The Comment button still does.")));
             comments.addPreference(toggle(context, Settings.HIDE_COMMENT_BOX_LINE,
                     L10n.t("The thin line along the top of the comment box goes away.")));
             comments.addPreference(toggle(context, Settings.HIDE_COMMENT_BOX,

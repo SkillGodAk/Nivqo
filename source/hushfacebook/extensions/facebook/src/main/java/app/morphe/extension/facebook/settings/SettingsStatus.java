@@ -110,6 +110,10 @@ public final class SettingsStatus {
         return false;
     }
 
+    public static boolean friendList() {
+        return false;
+    }
+
     public static boolean postActionButtons() {
         return false;
     }
@@ -262,6 +266,10 @@ public final class SettingsStatus {
         return false;
     }
 
+    public static boolean appIcon() {
+        return false;
+    }
+
     public static boolean turnOffScreenTransitions() {
         return false;
     }
@@ -367,6 +375,10 @@ public final class SettingsStatus {
     }
 
     public static boolean photoDownload() {
+        return false;
+    }
+
+    public static boolean fileDownloads() {
         return false;
     }
 
@@ -511,6 +523,10 @@ public final class SettingsStatus {
     }
 
     public static boolean searchSavedButton() {
+        return false;
+    }
+
+    public static boolean searchInsideProfiles() {
         return false;
     }
 

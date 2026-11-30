@@ -11,7 +11,6 @@ package app.morphe.extension.facebook.settings;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -77,6 +76,7 @@ import app.morphe.extension.facebook.misc.PostMenuItems;
 import app.morphe.extension.facebook.misc.RefreshRate;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
 import app.morphe.extension.facebook.misc.TextSize;
+import app.morphe.extension.facebook.feed.PostAge;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
 import app.morphe.extension.facebook.theme.AccentColor;
 import app.morphe.extension.facebook.theme.MarkColors.Mark;
@@ -88,18 +88,20 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.Setting;
+import app.morphe.extension.shared.settings.StringSetting;
 import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
 import app.morphe.extension.shared.settings.preference.LogBufferManager;
 
 /**
  * Export settings and Import settings.
  *
- * <p>Both open Android's file picker from the settings page. The picker is an activity of its
- * own, so Android may rebuild Facebook's activity behind it, and the settings dialog and its page
- * with it. The result still reaches the page: Android hands it to the fragment the request came
- * from by the name the framework gave it, and a rebuilt page is given the same one. So nothing
- * about a request is kept on the page. Its code says which it was, and the file's address comes
- * with the result.
+ * <p>Both open Android's file picker through {@link SettingsFileActivity}, a screen of their own
+ * with no window. The picker used to answer the settings page, which only works while Facebook
+ * stays alive behind it: when Android ended Facebook with the picker up, no page was there for the
+ * answer, the picker had already made the new file, and an export stayed at 0 bytes (#623).
+ * Android brings that screen back with the answer instead, in a new process if it has to. So
+ * nothing about a request is kept anywhere: its code says which it was, and the file's address
+ * comes with the answer.
  *
  * <p>An import reads the file first and shows how many switches it changes. Nothing is written
  * until the person says so, and then everything is written in one commit. The preview is kept in
@@ -234,7 +236,22 @@ public class SettingsBackupPreference extends Preference {
         return "hushfacebook-settings-" + LogBufferManager.fileTimestamp() + ".json";
     }
 
+    /** Opens the screen that holds the picker for [action]. */
     private static void pickFile(HushfacebookPreferenceFragment page, int action) {
+        Activity activity = page.getActivity();
+        if (activity == null) return;
+        try {
+            activity.startActivity(SettingsFileActivity.open(activity, action));
+        } catch (RuntimeException error) {
+            Logger.printInfo(() -> "Could not open the settings file screen: " + error.getClass().getSimpleName());
+            pickerFailed();
+        }
+    }
+
+    /** The picker intent for [action], or null for a row that has none. */
+    @Nullable
+    static Intent picker(int action) {
+        if (action != EXPORT && action != IMPORT) return null;
         Intent intent = new Intent(action == EXPORT ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE);
         if (action == EXPORT) {
@@ -242,33 +259,45 @@ public class SettingsBackupPreference extends Preference {
         } else {
             intent.setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, OPENABLE_TYPES);
         }
-        try {
-            page.startActivityForResult(intent, action);
-        } catch (ActivityNotFoundException missing) {
-            Logger.printInfo(() -> "No file picker for the settings file");
-            Utils.showToastLong(L10n.t("This phone has no file picker, so there's no way to choose a file here."));
-        } catch (RuntimeException error) {
-            Logger.printInfo(() -> "Could not open the file picker: " + error.getClass().getSimpleName());
-            Utils.showToastLong(L10n.t("Couldn't open the file picker. Try again."));
-        }
+        return intent;
+    }
+
+    static void noPicker() {
+        Utils.showToastLong(L10n.t("This phone has no file picker, so there's no way to choose a file here."));
+    }
+
+    static void pickerFailed() {
+        Utils.showToastLong(L10n.t("Couldn't open the file picker. Try again."));
     }
 
     /**
-     * A picker's answer, from the page's onActivityResult.
-     *
-     * @return whether the request was one of these rows'.
+     * A picker's answer, handed on by {@link SettingsFileActivity}, maybe in a new process. An
+     * export needs nothing but the file. An import is previewed on the settings page, so with no
+     * page left it says to pick the file again rather than dropping it without a word.
      */
-    static boolean onResult(HushfacebookPreferenceFragment page, int request, int result, @Nullable Intent data) {
-        if (request != EXPORT && request != IMPORT) return false;
+    static void picked(Context context, int request, int result, @Nullable Intent data) {
+        if (request != EXPORT && request != IMPORT) return;
         Uri uri = result == Activity.RESULT_OK && data != null ? data.getData() : null;
-        if (uri == null) return true; // Cancelled: nothing to do and nothing to say.
-        if (request == EXPORT) export(page, uri);
-        else readForPreview(page, uri);
-        return true;
+        if (uri == null) return; // Cancelled: nothing to do and nothing to say.
+        if (request == EXPORT) {
+            export(context, uri);
+            return;
+        }
+        HushfacebookPreferenceFragment page = latestPage.get();
+        if (page == null || !page.isAdded()) {
+            Logger.printInfo(() -> "Settings file picked with no settings page left to preview it on");
+            Utils.showToastLong(L10n.t("Facebook was closed. Import the file again."));
+            return;
+        }
+        readForPreview(page, uri);
     }
 
-    private static void export(HushfacebookPreferenceFragment page, Uri uri) {
-        Context context = appContext(page);
+    /** Forgets the newest page, as a new process starts with none. For tests. */
+    static void forgetPageForTests() {
+        latestPage = new WeakReference<>(null);
+    }
+
+    private static void export(Context context, Uri uri) {
         Run run = start(EXPORT, L10n.t("Saving the settings file"));
         if (run == null) return;
         // Read here, on the main thread, where a Quick setup or a word list save is never halfway.
@@ -449,6 +478,7 @@ public class SettingsBackupPreference extends Preference {
                     snapshot.storiesQualityChange(), snapshot.quietFromChange(), snapshot.quietUntilChange(),
                     snapshot.lockAfterChange(), snapshot.textSizeChange(), snapshot.accentChange()));
             if (snapshot.ceilingChange() != null) parts.add(ceilingSentence(snapshot.ceilingChange()));
+            if (snapshot.postAgeChange() != null) parts.add(postAgeSentence(snapshot.postAgeChange()));
             if (snapshot.shareItemsChange() != null) parts.add(shareItemsSentence(snapshot.shareItemsChange()));
             if (snapshot.postMenuItemsChange() != null) parts.add(postMenuItemsSentence(snapshot.postMenuItemsChange()));
             if (snapshot.menuTilesChange() != null) parts.add(menuTilesSentence(snapshot.menuTilesChange()));
@@ -476,10 +506,14 @@ public class SettingsBackupPreference extends Preference {
             if (snapshot.badgeChange() != null) parts.add(markColorSentence(Mark.BADGE, snapshot.badgeChange()));
             if (snapshot.logoChange() != null) parts.add(markColorSentence(Mark.LOGO, snapshot.logoChange()));
             if (snapshot.tabChange() != null) parts.add(markColorSentence(Mark.TAB, snapshot.tabChange()));
+            if (snapshot.chatBackgroundChange() != null) parts.add(chatBackgroundSentence(snapshot.chatBackgroundChange()));
             if (snapshot.headerTextChange() != null) parts.add(headerTextSentence(snapshot.headerTextChange()));
             if (snapshot.headerFontChange() != null) parts.add(headerFontSentence(snapshot.headerFontChange()));
             if (snapshot.logoEmojiChange() != null) parts.add(logoEmojiSentence(snapshot.logoEmojiChange()));
             if (snapshot.accentCustomChange() != null) parts.add(accentCustomSentence(snapshot.accentCustomChange()));
+            for (Map.Entry<StringSetting, String> number : snapshot.numberChanges().entrySet()) {
+                parts.add(numberSentence(number.getKey(), number.getValue()));
+            }
             if (snapshot.seenKeep != null && snapshot.changes().containsKey(SettingsBackup.SEEN_KEEP)) {
                 parts.add(L10n.f("Posts you've seen will stay hidden for %1$s.",
                         HushfacebookPreferenceFragment.seenKeepLabel(snapshot.seenKeep)));
@@ -797,6 +831,12 @@ public class SettingsBackupPreference extends Preference {
                 HushfacebookPreferenceFragment.ceilingNumber(ceiling));
     }
 
+    /** The sentence that says what the feed will do about a post's age after an import (#627). */
+    static String postAgeSentence(PostAge age) {
+        if (age == PostAge.OFF) return L10n.t("The feed won't hide posts for how old they are.");
+        return L10n.f("The feed will hide posts older than %1$s.", HushfacebookPreferenceFragment.postAgeLabel(age));
+    }
+
     /** The sentence that says which accent color Facebook will have after an import. */
     static String accentSentence(AccentColor.Preset accent) {
         if (accent == AccentColor.Preset.FACEBOOK) return L10n.t("Facebook will keep its own blue.");
@@ -834,6 +874,23 @@ public class SettingsBackupPreference extends Preference {
         }
     }
 
+    /**
+     * The sentence that says what chats will show behind the messages after an import (#573),
+     * [code] blank, one code, or two for a fade.
+     */
+    static String chatBackgroundSentence(String code) {
+        String[] codes = code.isEmpty() ? new String[0] : code.split(" ");
+        if (codes.length == 0) {
+            return L10n.t("If your patched Facebook includes Chat background, chats will keep Facebook's own background.");
+        }
+        if (codes.length == 1) {
+            return L10n.f("If your patched Facebook includes Chat background, chats will show %1$s behind the messages.",
+                    L10n.isolate(codes[0]));
+        }
+        return L10n.f("If your patched Facebook includes Chat background, chats will fade from %1$s at the top to %2$s "
+                + "at the bottom.", L10n.isolate(codes[0]), L10n.isolate(codes[1]));
+    }
+
     /** The sentence that says which color light mode's backgrounds will take after an import, [background] blank or a code. */
     static String lightBackgroundSentence(String background) {
         if (background.isEmpty()) {
@@ -861,6 +918,30 @@ public class SettingsBackupPreference extends Preference {
         if (emoji.isEmpty()) return L10n.t("The top of Home will show no emoji after the logo.");
         return L10n.f("If your patched Facebook includes Emoji after the logo, the top of Home will show %1$s after the logo.",
                 L10n.isolate(emoji));
+    }
+
+    /**
+     * The sentence that says what a row taking a typed number ({@link SettingsBackup#NUMBERS}) will hold
+     * after an import, [value] blank or digits (#589).
+     */
+    static String numberSentence(StringSetting row, String value) {
+        String title = numberTitle(row);
+        if (value.isEmpty()) return L10n.f("The %1$s row will go back to its default.", title);
+        return L10n.f("The %1$s row will be set to %2$s.", title, value);
+    }
+
+    /** The title of [row], one of {@link SettingsBackup#NUMBERS}, as its settings screen shows it. */
+    static String numberTitle(StringSetting row) {
+        if (row == SettingsBackup.TRAY_SIZE) return L10n.t("Round picture size");
+        if (row == SettingsBackup.DIM_TO) return L10n.t("Dim to");
+        if (row == SettingsBackup.OPACITY) return L10n.t("Bar opacity");
+        if (row == SettingsBackup.BLUR) return L10n.t("Blur strength");
+        if (row == SettingsBackup.TAB_BAR_WIDTH) return L10n.t("Tab bar width");
+        if (row == SettingsBackup.TAB_BAR_HEIGHT) return L10n.t("Tab bar height");
+        if (row == SettingsBackup.POST_PICTURE_SIZE) return L10n.t("Picture size on posts");
+        if (row == SettingsBackup.COMMENT_PICTURE_SIZE) return L10n.t("Picture size on comments");
+        if (row == SettingsBackup.BOX_DARKNESS) return L10n.t("Box darkness");
+        throw new IllegalArgumentException("Not a number row: " + row.key);
     }
 
     /** The sentence that says which color the Accent color row's Custom choice will use after an import, [code] blank or a code. */
@@ -1199,6 +1280,7 @@ public class SettingsBackupPreference extends Preference {
                     snapshot.storiesQualityChange(), snapshot.quietFromChange(), snapshot.quietUntilChange(),
                     snapshot.lockAfterChange(), snapshot.textSizeChange(), snapshot.accentChange())
                     + (snapshot.ceilingChange() == null ? "" : " " + ceilingSentence(snapshot.ceilingChange()))
+                    + (snapshot.postAgeChange() == null ? "" : " " + postAgeSentence(snapshot.postAgeChange()))
                     + (snapshot.shareItemsChange() == null ? "" : " " + shareItemsSentence(snapshot.shareItemsChange()))
                     + (snapshot.postMenuItemsChange() == null ? "" : " " + postMenuItemsSentence(snapshot.postMenuItemsChange()))
                     + (snapshot.menuTilesChange() == null ? "" : " " + menuTilesSentence(snapshot.menuTilesChange()))
@@ -1225,6 +1307,7 @@ public class SettingsBackupPreference extends Preference {
                     + (snapshot.badgeChange() == null ? "" : " " + markColorSentence(Mark.BADGE, snapshot.badgeChange()))
                     + (snapshot.logoChange() == null ? "" : " " + markColorSentence(Mark.LOGO, snapshot.logoChange()))
                     + (snapshot.tabChange() == null ? "" : " " + markColorSentence(Mark.TAB, snapshot.tabChange()))
+                    + (snapshot.chatBackgroundChange() == null ? "" : " " + chatBackgroundSentence(snapshot.chatBackgroundChange()))
                     + (snapshot.headerTextChange() == null ? "" : " " + headerTextSentence(snapshot.headerTextChange()))
                     + (snapshot.headerFontChange() == null ? "" : " " + headerFontSentence(snapshot.headerFontChange()))
                     + (snapshot.logoEmojiChange() == null ? "" : " " + logoEmojiSentence(snapshot.logoEmojiChange()))

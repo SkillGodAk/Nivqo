@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.graphics.Insets;
 import android.os.Looper;
 import android.view.Gravity;
@@ -760,6 +761,101 @@ public class TabBarScrollAwayTest {
     }
 
     @Test
+    public void aReelsRowMadeAheadOnHomeTakesTheReelsTabsHeightOverAListLaidOutForHome() {
+        // #554 on the S22 (2026-11-26): the tab bar at the bottom kept on screen under See-through
+        // bars and Rounded tab bar. On Home the Reels list kept its whole 2316 below the status
+        // bar's strip and read 2391 with the strip's room, so the rows made ahead came out 2391 in
+        // the Reels tab's 2316 list, and the first reel's caption, time and seek bar sat behind the bar.
+        Settings.BOTTOM_TAB_BAR.save(true);
+        Settings.KEEP_TAB_BAR.save(true);
+        Settings.TRANSLUCENT_BARS.save(true);
+        Settings.ROUNDED_TAB_BAR.save(true);
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("nothing seen yet: the list as Home has it", 2391, TabBarScrollAway.rowFor(2041, -1, 2391));
+
+        onTabOf(new WatchTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("on the Reels tab", 2316, TabBarScrollAway.rowFor(2041, -1, 2316));
+
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("made ahead on Home, the Reels tab's height", 2316, TabBarScrollAway.rowFor(2041, -1, 2391));
+        assertEquals("and before Home's list is laid out", 2316, TabBarScrollAway.rowFor(2041, -1, 0));
+        assertEquals("a row Facebook worked out another way takes the list", 2391,
+                TabBarScrollAway.rowFor(2100, -1, 2391));
+    }
+
+    @Test
+    public void aReelsTabListShorterThanTheHeightKeptForItIsThePage() {
+        // #620 (realme GT Neo 2, 0.25.0, every bar switch off): the Reels tab's list was laid out
+        // 2133, the row Facebook worked out, while 2290 was kept for that row, a list laid out with
+        // the tab bar's 157 px out of the way. Every Reels tab row came out 2290, so the bottom of
+        // each reel, its caption, sound line and comment box, sat below the screen. A reel opened
+        // from a post was fine, since its rows stay Facebook's.
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("nothing kept yet: the list as Home has it", 2290, TabBarScrollAway.rowFor(2133, -1, 2290));
+
+        onTabOf(new WatchTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("the Reels tab's list is the page", 2133, TabBarScrollAway.rowFor(2133, -1, 2133));
+        String line = statusLine();
+        assertTrue(line, line != null && line.contains(TabBarScrollAway.REEL_ROW_REFIT + " 1"));
+
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("made ahead on Home, the Reels tab's list over Home's", 2133, TabBarScrollAway.rowFor(2133, -1, 2290));
+        assertEquals("and before Home's list is laid out", 2133, TabBarScrollAway.rowFor(2133, -1, 0));
+        assertEquals("a row Facebook worked out another way takes the list", 2290,
+                TabBarScrollAway.rowFor(2100, -1, 2290));
+
+        onTabOf(new WatchTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("a Reels tab list taller than the row still fills it", 2290, TabBarScrollAway.rowFor(2133, -1, 2290));
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("and is the one kept", 2290, TabBarScrollAway.rowFor(2133, -1, 0));
+    }
+
+    @Test
+    @Config(sdk = 35)
+    public void theFirstStartAfterABarSwitchChangesFillsTheWindowBeforeTheListIsLaidOut() {
+        // #503 on the S22 (Android 16, 2026-11-26): the first start after See-through bars went on,
+        // with no list height kept for that setup yet. Facebook made the rows ahead 2041, the
+        // Reels list ran 2316 once laid out (the whole window, the status bar's strip counted),
+        // so the first reel stopped short and the next one showed under the bar until a swipe.
+        Settings.BOTTOM_TAB_BAR.save(true);
+        Settings.KEEP_TAB_BAR.save(true);
+        Settings.TRANSLUCENT_BARS.save(true);
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("made ahead on Home, nothing kept for this setup", 2316,
+                TabBarScrollAway.rowFor(2041, -1, 0, 2316));
+        assertEquals("with the window unknown", 2041, TabBarScrollAway.rowFor(2041, -1, 0, 0));
+        Settings.KEEP_TOP_BAR.save(true);
+        assertEquals("a kept top bar may sit over the list, so the row waits for it", 2041,
+                TabBarScrollAway.rowFor(2041, -1, 0, 2316));
+        Settings.KEEP_TOP_BAR.save(false);
+        Settings.HIDE_REELS_TAB_BAR.save(true);
+        assertEquals("the hidden Reels tab bar leaves the page its navigation bar, its own case (#566)", 2041,
+                TabBarScrollAway.rowFor(2041, -1, 0, 2316));
+        Settings.HIDE_REELS_TAB_BAR.save(false);
+        Settings.TRANSLUCENT_BARS.save(false);
+        assertEquals("solid bars keep the list above the tab bar", 2041, TabBarScrollAway.rowFor(2041, -1, 0, 2316));
+        Settings.TRANSLUCENT_BARS.save(true);
+
+        onTabOf(new WatchTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("on the Reels tab before its list is laid out", 2316, TabBarScrollAway.rowFor(2041, -1, 0, 2316));
+        assertEquals("a list laid out shorter than the window says so", 2287,
+                TabBarScrollAway.rowFor(2041, -1, 2287, 2316));
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("the next start, the list kept wins over the window", 2287,
+                TabBarScrollAway.rowFor(2041, -1, 0, 2316));
+    }
+
+    @Test
+    public void beforeAndroid15TheRowsMadeAheadWaitForTheList() {
+        // Below Android 15 Facebook 588 isn't drawn edge to edge, so its window can run on under
+        // the navigation bar while the Reels page stops above it.
+        Settings.BOTTOM_TAB_BAR.save(true);
+        Settings.TRANSLUCENT_BARS.save(true);
+        onTabOf(new FeedTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals(2041, TabBarScrollAway.rowFor(2041, -1, 0, 2316));
+    }
+
+    @Test
     public void aReelsRowFillsTheWholeListUnderATabBarAlongTheBottom() throws Exception {
         // #466 on 588 (S22, 2026-11-19): tabs at the bottom with See-through bars, Rounded tab bar
         // and the status bar hidden run the Reels list the whole screen down under the bar. Rows
@@ -790,6 +886,61 @@ public class TabBarScrollAwayTest {
         assertEquals("and rows made ahead on Home take the same", 2400, TabBarScrollAway.rowFor(2062, -1, 0));
         list.setPadding(0, 30, 0, 50);
         assertEquals("inside the list's padding", 2320, TabBarScrollAway.reelsListHeight());
+    }
+
+    @Test
+    public void reelsOpenedFromAPostOverHomeKeepFacebooksRows() throws Exception {
+        // #505 (OnePlus 13, 0.25.0): tabs at the bottom, See-through bars and Rounded tab bar run the
+        // Reels tab's list the whole 3168 window down under the bar, so its rows of 2958 grew to
+        // 3168. A reel tapped in a post opened Facebook's scroller inside the main screen over Home,
+        // a list of 2958, and the height kept from the Reels tab made each of its rows 3168 too: the
+        // reel slid down over the seek bar, and the bar stayed on the reel before.
+        Settings.BOTTOM_TAB_BAR.save(true);
+        Settings.TRANSLUCENT_BARS.save(true);
+        Settings.ROUNDED_TAB_BAR.save(true);
+        screen = Robolectric.buildActivity(FbMainTabActivity.class).setup().get();
+        FrameLayout window = new FrameLayout(screen);
+        FrameLayout reelsPage = new FrameLayout(screen);
+        place(window, reelsPage, 0, 3168);
+        View reelsTab = new View(screen);
+        reelsTab.setId(0x7f0a2358);
+        place(reelsPage, reelsTab, 0, 3168);
+        View scroller = new View(screen);
+        scroller.setId(0x7f0a2358);
+        scroller.setVisibility(View.GONE);
+        place(window, scroller, 0, 2958);
+        screen.setContentView(window);
+        screen.currentTab = new WatchTab();
+        TabBarScrollAway.mainScreenCreated(screen);
+        StartTabRouteForTests.tabBar(screen, StartTabRouteForTests.tabs(new FeedTab(), new FeedTab(), new WatchTab()), null);
+        layOut(screen);
+        ShimmerTitleTest.appVisible(reelsTab, true);
+        TabBarScrollAway.reelsList = new WeakReference<>(reelsTab);
+        assertEquals("the Reels tab's list", 3168, TabBarScrollAway.reelsListHeight());
+        assertEquals("its rows fill it", 3168, TabBarScrollAway.rowFor(2958, -1, TabBarScrollAway.reelsListHeight(), 3168));
+
+        screen.currentTab = new FeedTab();
+        reelsPage.setVisibility(View.GONE);
+        layOut(screen);
+        assertEquals("rows made ahead on Home for the Reels tab", 3168, TabBarScrollAway.rowFor(2958, -1, 0, 3168));
+
+        scroller.setVisibility(View.VISIBLE);
+        layOut(screen);
+        TabBarScrollAway.reelsList = new WeakReference<>(scroller);
+        assertEquals("the scroller's list", 2958, TabBarScrollAway.reelsListHeight());
+        assertEquals("the scroller's rows fit its list", 2958,
+                TabBarScrollAway.rowFor(2958, -1, TabBarScrollAway.reelsListHeight(), 3168));
+        assertEquals("made before its list is read too", 2958, TabBarScrollAway.rowFor(2958, -1, 0, 3168));
+
+        TabBarScrollAway.reelsList = new WeakReference<>(reelsTab);
+        TabBarScrollAway.listIdForTests = 0x7f0a2358;
+        assertEquals("found by its id while the Reels tab's list is the one held", 2958,
+                TabBarScrollAway.rowFor(2958, -1, 0, 3168));
+
+        scroller.setVisibility(View.GONE);
+        layOut(screen);
+        assertEquals("the scroller closed, rows made ahead for the Reels tab fill it again", 3168,
+                TabBarScrollAway.rowFor(2958, -1, 0, 3168));
     }
 
     @Test
@@ -977,6 +1128,45 @@ public class TabBarScrollAwayTest {
         assertFalse(TabBarScrollAway.wide());
         assertEquals("made ahead upright, the upright heights still there", 2400,
                 TabBarScrollAway.rowFor(2198, -1, 0));
+    }
+
+    @Test
+    public void reelsRowsKeepTheirUprightHeightThroughAFullScreenVideo() {
+        // #621 on the S22 (588, 1080x2316, 2026-11-28): a reel's video opened full screen holds
+        // the main screen on its side. Facebook made the Reels rows again for the 1080 list, and a
+        // row worked out upright, taller than that window, was fitted to it as on a turned tablet
+        // (#531). Back upright Facebook kept the 1080 rows, so the reel sat at the top with the
+        // next one in the lower half until a swipe.
+        Settings.BOTTOM_TAB_BAR.save(true);
+        Settings.TRANSLUCENT_BARS.save(true);
+        TabBarScrollAway.topBarsLetGo();
+        onTabOf(new WatchTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        assertEquals("upright, the list's height", 2316, TabBarScrollAway.rowFor(2041, -1, 2316, 2316));
+        RuntimeEnvironment.setQualifiers("+land");
+        screen.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        assertTrue("held on its side", TabBarScrollAway.wide());
+        assertEquals("Facebook's upright row while the video is full screen", 2316,
+                TabBarScrollAway.rowFor(2316, -1, 1080, 1080));
+        assertEquals("its own upright row too", 2316, TabBarScrollAway.rowFor(2041, -1, 1080, 1080));
+        String line = statusLine();
+        assertTrue(line, line != null && line.contains(TabBarScrollAway.REEL_ROW_KEPT + " 2"));
+        RuntimeEnvironment.setQualifiers("+port");
+        screen.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+        assertFalse(TabBarScrollAway.wide());
+        assertEquals("upright again, the page's height", 2316, TabBarScrollAway.rowFor(2041, -1, 2316, 2316));
+    }
+
+    @Test
+    public void aTurnWithNoUprightRowSeenStillFitsTheTurnedList() {
+        // #621: with no upright row made yet in this process there's nothing to keep, so a row made
+        // while a full-screen video holds the screen on its side fits the list as before (#531).
+        Settings.BOTTOM_TAB_BAR.save(true);
+        TabBarScrollAway.topBarsLetGo();
+        onTabOf(new WatchTab(), new FeedTab(), new WatchTab(), new NotificationsTab());
+        RuntimeEnvironment.setQualifiers("+land");
+        screen.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        assertEquals(1080, TabBarScrollAway.rowFor(2316, -1, 1080, 1080));
+        RuntimeEnvironment.setQualifiers("+port");
     }
 
     /** A main screen that says whether it shows in a picture in picture window. */

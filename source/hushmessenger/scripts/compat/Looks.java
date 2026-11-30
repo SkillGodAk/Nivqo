@@ -432,6 +432,94 @@ final class Looks {
         return found == null ? List.of() : List.of(found);
     }
 
+    static final String FLOATING_PILL_LOG = "Selected tab %d is outside the %d tabs";
+    /** The pill's paints with the argument that holds each color, as SeeThroughTabBar.kt's PILL_PAINTS. */
+    static final String[] PILL_PAINTS = {
+        "Landroid/graphics/drawable/GradientDrawable;->setColor(I)V",
+        "Landroid/graphics/drawable/GradientDrawable;->setStroke(II)V",
+        "->setOutlineAmbientShadowColor(I)V",
+        "->setOutlineSpotShadowColor(I)V",
+    };
+    static final int[] PILL_ARGUMENTS = {1, 2, 1, 1};
+
+    static boolean paints(Instruction i, String paint) {
+        if (i.getOpcode() != Opcode.INVOKE_VIRTUAL && i.getOpcode() != Opcode.INVOKE_VIRTUAL_RANGE) return false;
+        if (!(((ReferenceInstruction) i).getReference() instanceof MethodReference called)) return false;
+        String id = called.getDefiningClass() + "->" + called.getName() + "(" + String.join("", called.getParameterTypes()) + ")" + called.getReturnType();
+        return paint.startsWith("->") ? id.endsWith(paint) : id.equals(paint);
+    }
+
+    static int argumentRegister(Instruction i, int argument) {
+        if (i instanceof RegisterRangeInstruction range) return range.getStartRegister() + argument;
+        if (i instanceof FiveRegisterInstruction five) {
+            return switch (argument) {
+                case 0 -> five.getRegisterC(); case 1 -> five.getRegisterD(); case 2 -> five.getRegisterE();
+                case 3 -> five.getRegisterF(); default -> five.getRegisterG();
+            };
+        }
+        return -1;
+    }
+
+    /** Where the pill's colors are read back, ascending, or null. Mirrors pillReads in SeeThroughTabBar.kt. */
+    static List<Integer> pillReads(Method method) {
+        var code = instructions(method);
+        if (code.isEmpty()) return null;
+        var targets = mediaTargets(method);
+        var reads = new TreeSet<Integer>();
+        for (int p = 0; p < PILL_PAINTS.length; p++) {
+            int call = -1;
+            for (int k = 0; k < code.size(); k++) if (paints(code.get(k), PILL_PAINTS[p])) { call = k; break; }
+            if (call < 0) return null;
+            int register = argumentRegister(code.get(call), PILL_ARGUMENTS[p]);
+            if (register < 0 || register > 255) return null;
+            int read = -1;
+            for (int k = call - 1; k >= 0; k--) if (writesRegister(code.get(k), register)) { read = k; break; }
+            if (read < 0) return null;
+            var load = code.get(read);
+            if (load.getOpcode() != Opcode.IGET || !"I".equals(((FieldReference) ((ReferenceInstruction) load).getReference()).getType())) return null;
+            for (int k = read + 1; k <= call; k++) if (targets.contains(k)) return null;
+            reads.add(read);
+        }
+        return new ArrayList<>(reads);
+    }
+
+    static boolean logsPillRange(Method method) {
+        for (var i : instructions(method)) {
+            if (i instanceof ReferenceInstruction ri && ri.getReference() instanceof StringReference s
+                    && FLOATING_PILL_LOG.equals(s.getString())) return true;
+        }
+        return false;
+    }
+
+    static String pillKey(MethodReference m) {
+        return m.getDefiningClass() + "->" + m.getName() + "(" + String.join("", m.getParameterTypes()) + ")" + m.getReturnType();
+    }
+
+    /**
+     * floating_pill: of the methods that log the out of range tab and the methods they call, the one with the paint's
+     * shape. Mirrors findFloatingPill in SeeThroughTabBar.kt.
+     */
+    static List<Method> floatingPill(List<ClassDef> classes) {
+        var logs = new ArrayList<Method>();
+        for (var cls : classes) for (var method : cls.getMethods()) if (logsPillRange(method)) logs.add(method);
+        var called = new HashSet<String>();
+        var owners = new HashSet<String>();
+        for (var log : logs) for (var i : instructions(log)) {
+            if (i instanceof ReferenceInstruction ri && ri.getReference() instanceof MethodReference m) {
+                called.add(pillKey(m));
+                owners.add(m.getDefiningClass());
+            }
+        }
+        var candidates = new LinkedHashSet<Method>(logs);
+        for (var cls : classes) {
+            if (!owners.contains(cls.getType())) continue;
+            for (var method : cls.getMethods()) if (called.contains(pillKey(method))) candidates.add(method);
+        }
+        var found = new ArrayList<Method>();
+        for (var method : candidates) if (pillReads(method) != null) found.add(method);
+        return found.size() == 1 ? found : List.of();
+    }
+
     /** The register holding parameter n, counting this as 0 on an instance method. */
     static int parameterSlot(Method method, int n) {
         int words = AccessFlags.STATIC.isSet(method.getAccessFlags()) ? 0 : 1;
@@ -548,20 +636,20 @@ final class Looks {
     static final String TILE_PATH_SHAPE = "Landroid/graphics/drawable/shapes/PathShape;-><init>(Landroid/graphics/Path;FF)V";
     static final String TILE_DRAW_OVAL = "Landroid/graphics/Canvas;->drawOval(Landroid/graphics/RectF;Landroid/graphics/Paint;)V";
 
-    /** Mirrors AvatarShape.kt's tileShapeFlag: a (Z)V that makes an OvalShape and a RectShape, sets one, and branches first on the flag. */
+    /** Mirrors AvatarShape.kt's tileShapeFlag: a (Z)V that makes an OvalShape and a RectShape, sets one with one setShape, and branches first on the flag. */
     static boolean tileShapeFlag(Method method) {
         if (AccessFlags.STATIC.isSet(method.getAccessFlags()) || !"V".equals(method.getReturnType()) || method.getParameterTypes().size() != 1 ||
             !"Z".contentEquals(method.getParameterTypes().get(0)) || method.getImplementation() == null) return false;
         var code = instructions(method);
         var created = new HashSet<String>();
-        boolean sets = false;
+        int sets = 0;
         Instruction branch = null;
         for (var i : code) {
             if (i.getOpcode() == Opcode.NEW_INSTANCE && ((ReferenceInstruction) i).getReference() instanceof TypeReference type) created.add(type.getType());
-            if (TILE_SET_SHAPE.equals(ref(i))) sets = true;
+            if (TILE_SET_SHAPE.equals(ref(i))) sets++;
             if (branch == null && i instanceof OffsetInstruction) branch = i;
         }
-        if (!created.contains("Landroid/graphics/drawable/shapes/OvalShape;") || !created.contains("Landroid/graphics/drawable/shapes/RectShape;") || !sets) return false;
+        if (!created.contains("Landroid/graphics/drawable/shapes/OvalShape;") || !created.contains("Landroid/graphics/drawable/shapes/RectShape;") || sets != 1) return false;
         int flag = parameterSlot(method, 1);
         if (branch == null || (branch.getOpcode() != Opcode.IF_EQZ && branch.getOpcode() != Opcode.IF_NEZ) || register(branch) != flag) return false;
         return flag <= 15 && !mediaTargets(method).contains(0);

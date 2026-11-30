@@ -1,6 +1,7 @@
 package app.hushmessenger.extension;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -8,6 +9,11 @@ import android.graphics.Path;
 import android.graphics.PathMeasure;
 import android.graphics.RectF;
 import android.graphics.Region;
+import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.shapes.OvalShape;
+import android.graphics.drawable.shapes.RectShape;
+import android.graphics.drawable.shapes.RoundRectShape;
+import android.graphics.drawable.shapes.Shape;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -73,6 +79,8 @@ public final class Settings {
             if (installed.contains(MessageLog.KEY)) MessageLog.scheduleExpiry();
             // Only when the installed list was read for sure, so a failed read can't cost a log the control still has.
             else if (listed && !preview) MessageLog.dropLeftovers(appContext);
+            // The alarm for a scheduled message, again after Messenger was force stopped, which takes it away.
+            if (installed.contains(ScheduledMessages.KEY)) ScheduledMessages.armLater(appContext);
         }
     }
 
@@ -327,8 +335,10 @@ public final class Settings {
     static final String SHOW_SETTINGS_TAB = "tab_settings_show";
     /** Puts Messenger's creation tab, the one Instants lives in, in the bar on accounts whose layout leaves it out. */
     static final String SHOW_INSTANTS_TAB = "tab_instants_show";
+    /** Gives an account that gets the side menu Messenger's own Menu tab, the way it lays out accounts it gives the tab (#207). */
+    static final String SHOW_MENU_TAB = "tab_menu_show";
     /** Bottom tabs with a switch of their own, held for the run like the Meta AI tab. */
-    static final List<String> BOTTOM_TABS = Collections.unmodifiableList(Arrays.asList("tab_people", "tab_notifications", "tab_stories", SHOW_PEOPLE_TAB, SHOW_SETTINGS_TAB, SHOW_INSTANTS_TAB));
+    static final List<String> BOTTOM_TABS = Collections.unmodifiableList(Arrays.asList("tab_people", "tab_notifications", "tab_stories", SHOW_PEOPLE_TAB, SHOW_SETTINGS_TAB, SHOW_INSTANTS_TAB, SHOW_MENU_TAB));
     /** First answer this process gave for each of {@link #BOTTOM_TABS}, by key, once the bottom bar asked. */
     static final ConcurrentHashMap<String, Boolean> bottomTabs = new ConcurrentHashMap<>();
 
@@ -339,6 +349,26 @@ public final class Settings {
         boolean hidden = heldBottomTab(key);
         if (hidden) activeAt.put(key, System.currentTimeMillis());
         return hidden;
+    }
+
+    /**
+     * Messenger's answer to whether this account gets the Menu tab instead of the side menu, as its check is about to hand
+     * it back. Show Menu tab turns a no into a yes, held for the run like the other tabs, so the tab bar, the side menu and
+     * the Menu screen all see the same layout until a restart. A yes from Messenger stays a yes. Asked before settings are
+     * up, the answer stays Messenger's and nothing is held yet.
+     */
+    public static boolean menuTab(int stock) {
+        if (stock != 0) return true;
+        try {
+            if (!HostScreens.started) HostScreens.initializeLate();
+            if (preferences == null) return false;
+            boolean shown = heldBottomTab(SHOW_MENU_TAB);
+            if (shown) activeAt.put(SHOW_MENU_TAB, System.currentTimeMillis());
+            return shown;
+        } catch (Throwable error) {
+            hookFailed(SHOW_MENU_TAB, "Can't show the Menu tab", error);
+            return false;
+        }
     }
 
     private static boolean heldBottomTab(String key) {
@@ -358,18 +388,20 @@ public final class Settings {
      * marks the open tab by its place in this full list, so a hidden tab ahead of it lit up its neighbor (with People
      * hidden, opening Notifications showed Menu as open). Dropping the hidden tabs here keeps the two in step; every other
      * tab and its order stay as Messenger built them. Show People tab puts People back right after Chats when the server
-     * left it out, unless Hide People tab is on too, Show settings tab puts Messenger's settings tab at the end, and Show
-     * Instants tab puts Instants in the middle once the others have had their say.
+     * left it out, unless Hide People tab is on too, Show settings tab puts Messenger's settings tab at the end, Show Menu
+     * tab puts Menu ahead of it when Messenger's builder still left Menu out, and Show Instants tab puts Instants in the
+     * middle once the others have had their say.
      */
     public static <T> List<T> visibleTabs(List<T> tabs) {
         try {
-            List<T> kept = new ArrayList<>(tabs.size() + 3);
-            boolean hasPeople = false, hasSettings = false, hasInstants = false;
+            List<T> kept = new ArrayList<>(tabs.size() + 4);
+            boolean hasPeople = false, hasSettings = false, hasInstants = false, hasMenu = false;
             for (T tab : tabs) {
                 String name = tab instanceof Enum ? ((Enum<?>) tab).name() : null;
                 if ("PEOPLE".equals(name)) hasPeople = true;
                 else if (SETTINGS_TAB.equals(name)) hasSettings = true;
                 else if (INSTANTS_TAB.equals(name)) hasInstants = true;
+                else if (MENU_TAB.equals(name)) hasMenu = true;
                 String key = name == null ? null : barTabKey(name);
                 if (key == null || !("meta_ai".equals(key) ? hideMetaAiTab() : hideBottomTab(key))) kept.add(tab);
             }
@@ -377,6 +409,11 @@ public final class Settings {
             if (added) activeAt.put(SHOW_PEOPLE_TAB, System.currentTimeMillis());
             if (!hasSettings && heldBottomTab(SHOW_SETTINGS_TAB) && addSettingsTab(kept)) {
                 activeAt.put(SHOW_SETTINGS_TAB, System.currentTimeMillis());
+                added = true;
+            }
+            // Messenger's own builder adds Menu once the check says yes, except on accounts whose settings tab takes its place.
+            if (!hasMenu && heldBottomTab(SHOW_MENU_TAB) && addMenuTab(kept)) {
+                activeAt.put(SHOW_MENU_TAB, System.currentTimeMillis());
                 added = true;
             }
             if (!hasInstants && heldBottomTab(SHOW_INSTANTS_TAB) && addInstantsTab(kept)) {
@@ -438,6 +475,34 @@ public final class Settings {
         return false;
     }
 
+    /** Messenger's own name for the Menu tab in its bottom-bar tab enum. */
+    static final String MENU_TAB = "MORE";
+
+    /**
+     * Puts the Menu constant of the list's own tab enum at the end, or right ahead of the settings tab when the bar has
+     * one, so the tab with the account picture stays last. False, with the list untouched, when the list holds no tab of
+     * that enum or the enum has no Menu constant.
+     */
+    private static <T> boolean addMenuTab(List<T> tabs) {
+        for (T tab : tabs) {
+            if (!(tab instanceof Enum)) continue;
+            for (Object constant : ((Enum<?>) tab).getDeclaringClass().getEnumConstants()) {
+                if (!MENU_TAB.equals(((Enum<?>) constant).name())) continue;
+                @SuppressWarnings("unchecked") T menu = (T) constant;
+                int at = tabs.size();
+                for (int i = 0; i < tabs.size(); i++) {
+                    T held = tabs.get(i);
+                    if (held instanceof Enum && SETTINGS_TAB.equals(((Enum<?>) held).name())) { at = i; break; }
+                }
+                tabs.add(at, menu);
+                return true;
+            }
+            break;
+        }
+        hookFailed(SHOW_MENU_TAB, "Can't find the Menu tab", new IllegalStateException("no " + MENU_TAB + " tab"));
+        return false;
+    }
+
     /** Messenger's own name for the tab Instants lives in, in its bottom-bar tab enum. */
     static final String INSTANTS_TAB = "CREATION";
 
@@ -463,7 +528,7 @@ public final class Settings {
     }
 
     /** Every switch that changes the bottom bar's tabs, so each one's list goes through {@link #visibleTabs}. */
-    static final List<String> TAB_CONTROLS = Collections.unmodifiableList(Arrays.asList("tab_people", "tab_notifications", "tab_stories", "meta_ai", SHOW_PEOPLE_TAB, SHOW_SETTINGS_TAB, SHOW_INSTANTS_TAB));
+    static final List<String> TAB_CONTROLS = Collections.unmodifiableList(Arrays.asList("tab_people", "tab_notifications", "tab_stories", "meta_ai", SHOW_PEOPLE_TAB, SHOW_SETTINGS_TAB, SHOW_INSTANTS_TAB, SHOW_MENU_TAB));
 
     /**
      * The switch that hides a bottom tab, by the tab's constant in Messenger's tab enum, or null for a tab with none. MUSE
@@ -515,6 +580,7 @@ public final class Settings {
         owners.put(MessageLogButton.KEY, MessageLog.KEY);
         owners.put(MessageLogButton.MENU_KEY, MessageLog.KEY);
         owners.put(MessageLogButton.CHAT_KEY, MessageLog.KEY);
+        owners.put(HomeHeader.CENTER, HomeHeader.KEY);
         owners.put(StoryEye.KEY, StoryEye.OWNER);
         owners.put(CallCaptions.SPEAK, CallCaptions.KEY);
         owners.put(CallCaptions.DUCK, CallCaptions.KEY);
@@ -522,6 +588,9 @@ public final class Settings {
         owners.put(FloatingMenu.KEY, MenuBlur.KEY);
         owners.put(Settings.HIDE_DELIVERED, "hide_read_receipts");
         owners.put(ChatJump.PAGES, ChatJump.KEY);
+        owners.put(InvisibleButtonsPick.KEY, InvisibleButtons.KEY);
+        owners.put(TabSlide.KEY, TabSwipe.KEY);
+        owners.put(TabFollow.KEY, TabSwipe.KEY);
         SUB_SWITCHES = Collections.unmodifiableMap(owners);
     }
 
@@ -877,6 +946,13 @@ public final class Settings {
      * keep Meta's answer.
      */
     public static boolean chatPreview(boolean stock) { return enabled("chat_preview") || stock; }
+
+    /**
+     * Asked with Meta's answer, non-zero for yes, wherever the chat list asks one of the two flags that hold the
+     * preview back until a chat has opened since Messenger started. False lets the first long press after a restart
+     * open the preview too. Off, Pause and safe mode keep Meta's answer.
+     */
+    public static boolean chatPreviewCold(int stock) { return !enabled("chat_preview") && stock != 0; }
 
     /**
      * Asked with Meta's answer wherever one of the chat list's four typing plugins reads its flag: the inbox loader,
@@ -1254,6 +1330,30 @@ public final class Settings {
     }
 
     /**
+     * A user tile's photo mask as Messenger sets it. A tile with no badge to cut around, like your picture on the Menu
+     * tab, gets no clip path, just an oval, so here the oval becomes a square or rounded square too (#207). Any other
+     * shape was Messenger's own pick and stays.
+     */
+    public static void avatarTileShape(ShapeDrawable tile, Shape shape) {
+        tile.setShape(avatarTileMask(shape));
+    }
+
+    static Shape avatarTileMask(Shape shape) {
+        if (!(shape instanceof OvalShape)) return shape;
+        try {
+            int held = avatarShape();
+            if (held == AVATAR_CIRCLE) return shape;
+            if (held == AVATAR_SQUARE) return new RectShape();
+            float[] corners = new float[8];
+            Arrays.fill(corners, avatarCornerPx());
+            return new RoundRectShape(corners, null, null);
+        } catch (RuntimeException error) {
+            hookFailed(AVATAR_SHAPE, "Can't change the profile picture shape", error);
+            return shape;
+        }
+    }
+
+    /**
      * The area a clip path covers. computeBounds measures curve control points, which for a plain oval is the oval's box,
      * but the arcs around a badge cutout (online people in the story tray) push it about a fifth past the tile on each side.
      */
@@ -1313,7 +1413,7 @@ public final class Settings {
         // ring's own, so its width goes back once the ring is drawn.
         float width = paint.getStrokeWidth();
         boolean thin = ring && width > 0 && paint.getStyle() == Paint.Style.STROKE && enabled(THIN_STORY_RINGS);
-        if (thin) paint.setStrokeWidth(width * THIN_RING);
+        if (thin) paint.setStrokeWidth(width * thinRing());
         try {
             if (shape == AVATAR_CIRCLE) {
                 canvas.drawArc(oval, start, sweep, center, paint);
@@ -1326,9 +1426,23 @@ public final class Settings {
         }
     }
 
-    /** Thin story rings (#215): the colored ring around a picture with a story, drawn at this share of Messenger's width. */
+    /** Thin story rings (#215): the colored ring around a picture with a story, drawn at a share of Messenger's width. */
     static final String THIN_STORY_RINGS = "thin_story_rings";
-    static final float THIN_RING = 0.5f;
+    /** The share picked under the switch, in percent, one of [THIN_RING_LEVELS], the widest first. */
+    static final String THIN_RING_LEVEL = "thin_story_rings_level";
+    static final String[] THIN_RING_LEVELS = {"75", "60", "50"};
+    /** Half, what the switch drew before there was a choice, so nothing saved keeps the ring it had. */
+    static final String THIN_RING_STANDARD = "50";
+
+    static String thinRingPicked() {
+        String saved = preferences == null ? null : preferences.getString(THIN_RING_LEVEL, null);
+        for (String level : THIN_RING_LEVELS) if (level.equals(saved)) return level;
+        return THIN_RING_STANDARD;
+    }
+
+    static float thinRing() {
+        return Integer.parseInt(thinRingPicked()) / 100f;
+    }
 
     /**
      * The square (or rounded square) outline of an arc's box, clockwise from its top middle the way angles run from 270,
@@ -1396,25 +1510,108 @@ public final class Settings {
 
     /**
      * The message object itself, handed over right after its id and before its text, for the photo or voice clip its
-     * attachment points at. Only the address is read here, on Messenger's own thread; the fetch happens off it.
+     * attachment points at and the address it shared. Only addresses are read here, on Messenger's own thread; the
+     * fetch happens off it.
      */
     private static final ThreadLocal<MessageLogAttachment.Found> INCOMING_MEDIA = new ThreadLocal<>();
+    private static final ThreadLocal<String> INCOMING_LINK = new ThreadLocal<>();
+    /** What the incoming message's attachments carry, in words, when none of it can be kept. */
+    private static final ThreadLocal<String> INCOMING_SHAPE = new ThreadLocal<>();
+    /** The times on an incoming message with nothing to keep, which pair it with Messenger's later lookup (#239). */
+    private static final ThreadLocal<long[]> INCOMING_TIMES = new ThreadLocal<>();
 
     public static void incomingMessageMedia(Object message) {
-        // Only the log keeps attachments. With the hook on for hidden words alone, nothing here is read.
+        // Only the log keeps attachments and links. With the hook on for hidden words alone, nothing here is read.
         if (!wouldUse(MessageLog.KEY)) {
             INCOMING_MEDIA.remove();
+            INCOMING_LINK.remove();
+            INCOMING_SHAPE.remove();
+            INCOMING_TIMES.remove();
             return;
         }
         MessageLogAttachment.Found found = MessageLogAttachment.found(message);
         if (found == null) INCOMING_MEDIA.remove();
         else INCOMING_MEDIA.set(found);
+        // Said only if the message turns out to have no words, the way a photo or video comes (#239).
+        if (found == null && (MessageLogAttachment.kept(MessageLogAttachment.PHOTO)
+                || MessageLogAttachment.kept(MessageLogAttachment.VIDEO))) {
+            INCOMING_SHAPE.set(MessageLogAttachment.shapeOf(message));
+            INCOMING_TIMES.set(MessageLogAttachment.timesOf(message));
+        } else {
+            INCOMING_SHAPE.remove();
+            INCOMING_TIMES.remove();
+        }
+        String link = MessageLogLink.shared(message);
+        if (link == null) INCOMING_LINK.remove();
+        else INCOMING_LINK.set(link);
+    }
+
+    /**
+     * The encrypted chat translator's attachment, right before Messenger asks whether it's a picture, then that answer,
+     * then the picture it built. Together they give a video or voice clip the log keeps the in-app address Messenger
+     * builds only for a picture (#239). Off, Pause and safe mode answer as Messenger did and hand the picture back.
+     */
+    public static void encryptedMediaAttachment(Object attachment) {
+        try {
+            MessageLogAttachment.noteEncrypted(attachment);
+        } catch (Throwable unreadable) {
+            hookFailedPrivately(MessageLog.KEY, "Can't read an encrypted chat's attachment", unreadable);
+        }
+    }
+
+    public static int encryptedMediaAddress(int answer) {
+        try {
+            return MessageLogAttachment.answerEncrypted(answer);
+        } catch (Throwable unreadable) {
+            hookFailedPrivately(MessageLog.KEY, "Can't answer for an encrypted chat's attachment", unreadable);
+            return answer;
+        }
+    }
+
+    public static Object encryptedMediaImage(Object image) {
+        try {
+            return MessageLogAttachment.pictureEncrypted(image);
+        } catch (Throwable unreadable) {
+            hookFailedPrivately(MessageLog.KEY, "Can't read an encrypted chat's picture", unreadable);
+            return image;
+        }
+    }
+
+    /**
+     * The row Messenger's unread attachment fetcher just looked up for an encrypted chat's notification, and the in-app
+     * address it built from it (#239). Most accounts get those notifications through the open sync, whose message has no
+     * attachment on it, so this is where the log learns where that message's photo or video is.
+     */
+    public static void encryptedMediaLookedUp(Object row, Object address) {
+        try {
+            if (wouldUse(MessageLog.KEY)) MessageLogAttachment.lookedUp(row, address);
+        } catch (Throwable unreadable) {
+            hookFailedPrivately(MessageLog.KEY, "Can't read an encrypted chat's looked-up media", unreadable);
+        }
+    }
+
+    /**
+     * The lookup task Messenger's media prefetcher just queued for an encrypted chat's new attachment (#70). Its queue
+     * holds the task until Messenger is next in use, so the log runs it now too, while the attachment is still there.
+     */
+    public static void encryptedMediaPrefetchQueued(Object task) {
+        try {
+            if (wouldUse(MessageLog.KEY)) MessageLogAttachment.prefetchQueued(task);
+        } catch (Throwable unreadable) {
+            hookFailedPrivately(MessageLog.KEY, "Can't look an encrypted chat's new media up", unreadable);
+        }
     }
 
     static MessageLogAttachment.Found takeIncomingMessageMedia() {
         MessageLogAttachment.Found found = INCOMING_MEDIA.get();
         INCOMING_MEDIA.remove();
         return found;
+    }
+
+    static String takeIncomingMessageLink() {
+        String link = INCOMING_LINK.get();
+        INCOMING_LINK.remove();
+        return link;
     }
 
     /**
@@ -1424,8 +1621,20 @@ public final class Settings {
     public static void recordReceivedMessage(String text, String thread) {
         String id = takeIncomingMessageId();
         MessageLogAttachment.Found media = takeIncomingMessageMedia();
+        String link = takeIncomingMessageLink();
+        String shape = INCOMING_SHAPE.get();
+        INCOMING_SHAPE.remove();
+        long[] times = INCOMING_TIMES.get();
+        INCOMING_TIMES.remove();
+        // Noted before the record, whose wait for a lookup reads them.
+        if (media == null) MessageLogAttachment.noteTimes(id, times);
+        if (media == null && shape != null && (text == null || !MessageLogAttachment.NO_ATTACHMENT.equals(shape))) {
+            android.util.Log.i("HushMessenger", "message_log: a message " + (text == null ? "with no words" : "with words")
+                + " came with nothing the log can keep (" + shape + "; its id is "
+                + MessageLogAttachment.wordShape(id) + ")");
+        }
         HiddenWords.received(text, id);
-        if (wouldUse(MessageLog.KEY)) MessageLog.record(text, thread, id, media);
+        if (wouldUse(MessageLog.KEY)) MessageLog.record(text, thread, id, media, link);
     }
 
     /** The same notification hook asks this for an auto reply: on, not paused, and with at least one reply written. */
@@ -1687,6 +1896,8 @@ public final class Settings {
             return context == null || LocalSearchActivity.present(context);
         }
         if ("hide_menu_row".equals(key)) return menuRowCanHide();
+        // A Messenger whose notification reply the patch couldn't find has nothing to send with.
+        if (ScheduledMessages.KEY.equals(key)) return ScheduledMessages.ready();
         if (HIDE_ICON_SHORTCUTS.equals(key) || HIDE_LOGO_PRESS.equals(key)) return anotherWayIn(key);
         // Android 9 lets no app add to the shared Recordings or Music folders without the storage permission.
         if (VoiceMessages.KEY.equals(key) || SaveVoiceMenu.KEY.equals(key) || CallRecording.KEY.equals(key)) return Build.VERSION.SDK_INT >= 29;
@@ -1720,6 +1931,15 @@ public final class Settings {
     public static void setScreenshotFlags(Window window, int flags, int mask) {
         window.setFlags(allowScreenshot() ? flags & ~WindowManager.LayoutParams.FLAG_SECURE : flags, mask);
         ViewOnceSave.offer(window);
+    }
+    /**
+     * Messenger's own helper that locks a protected viewer's window, the encrypted view-once viewer's included (#254).
+     * True skips the lock. The viewer never reaches the flag setters above, so the Save button is offered here.
+     */
+    public static boolean protectedViewerWindow(Window window) {
+        if (!allowScreenshot()) return false;
+        ViewOnceSave.offer(window);
+        return true;
     }
     /** How long after you send something the open chat may mark itself read, which shows Seen as stock Messenger does. */
     static final long REPLY_READ_MS = 5_000;
@@ -1813,6 +2033,24 @@ public final class Settings {
     }
 
     /**
+     * The status Messenger's presence stream writes for you, one of its own PresenceStatus values (#243). Some accounts
+     * report through that stream instead of the hooks above. With the switch on, ACTIVE goes out as IDLE, which is what
+     * the stream writes itself once Messenger is in the background. Any other status, or the switch off, goes out as it
+     * was.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Object presenceToOthers(Object status) {
+        if (!(status instanceof Enum) || !"ACTIVE".equals(((Enum<?>) status).name())) return status;
+        if (availableToOthers(true)) return status;
+        try {
+            return Enum.valueOf((Class) ((Enum<?>) status).getDeclaringClass(), "IDLE");
+        } catch (IllegalArgumentException error) {
+            hookFailed(APPEAR_OFFLINE, "Can't hold back your active status", error);
+            return status;
+        }
+    }
+
+    /**
      * Mark chats read on this phone: chats opened while a Seen was held back, as "chat key:time read". Messenger
      * never hears about them, so the time is kept here and the chat list reads it back for a month.
      */
@@ -1854,35 +2092,88 @@ public final class Settings {
         if (chat == null) return;
         try {
             if (!enabled(LOCAL_READ_KEY)) return;
-            String key = String.valueOf(chat);
-            if (key.isEmpty()) return;
-            long now = System.currentTimeMillis();
-            ConcurrentHashMap<String, Long> marks = localReadMarks();
-            Long already = marks.get(key);
-            if (already != null && already >= now) return;
-            marks.put(key, now);
-            synchronized (LOCAL_READ_LOCK) {
-                List<Map.Entry<String, Long>> entries = new ArrayList<>(marks.entrySet());
-                // Newest first, and the chat just read ahead of the ones marked in the same millisecond.
-                Collections.sort(entries, (first, second) -> {
-                    if (first.getKey().equals(second.getKey())) return 0;
-                    if (key.equals(first.getKey())) return -1;
-                    if (key.equals(second.getKey())) return 1;
-                    return Long.compare(second.getValue(), first.getValue());
-                });
-                Set<String> kept = new HashSet<>();
-                for (Map.Entry<String, Long> entry : entries) {
-                    if (kept.size() >= LOCAL_READ_CHATS_MAX || now - entry.getValue() > LOCAL_READ_TTL) {
-                        marks.remove(entry.getKey(), entry.getValue());
-                        continue;
-                    }
-                    kept.add(entry.getKey() + ":" + entry.getValue());
-                }
-                SharedPreferences prefs = preferences;
-                if (prefs != null) prefs.edit().putStringSet(LOCAL_READ_CHATS, kept).apply();
-            }
+            rememberChatRead(chat);
         } catch (RuntimeException error) {
             hookFailed(LOCAL_READ_KEY, "Can't keep a chat read on this phone", error);
+        }
+    }
+
+    /** Keeps the chat as read here from this moment on. False for a chat with no key to keep it under. */
+    private static boolean rememberChatRead(Object chat) {
+        String key = String.valueOf(chat);
+        if (key.isEmpty()) return false;
+        long now = System.currentTimeMillis();
+        ConcurrentHashMap<String, Long> marks = localReadMarks();
+        Long already = marks.get(key);
+        if (already != null && already >= now) return true;
+        marks.put(key, now);
+        storeLocalReads(marks, key, now);
+        return true;
+    }
+
+    /** Saves the marks, newest first with the chat just read ahead of its ties, and drops the ones past the cap or too old. */
+    private static void storeLocalReads(ConcurrentHashMap<String, Long> marks, String latest, long now) {
+        synchronized (LOCAL_READ_LOCK) {
+            List<Map.Entry<String, Long>> entries = new ArrayList<>(marks.entrySet());
+            Collections.sort(entries, (first, second) -> {
+                if (first.getKey().equals(second.getKey())) return 0;
+                if (first.getKey().equals(latest)) return -1;
+                if (second.getKey().equals(latest)) return 1;
+                return Long.compare(second.getValue(), first.getValue());
+            });
+            Set<String> kept = new HashSet<>();
+            for (Map.Entry<String, Long> entry : entries) {
+                if (kept.size() >= LOCAL_READ_CHATS_MAX || now - entry.getValue() > LOCAL_READ_TTL) {
+                    marks.remove(entry.getKey(), entry.getValue());
+                    continue;
+                }
+                kept.add(entry.getKey() + ":" + entry.getValue());
+            }
+            SharedPreferences prefs = preferences;
+            if (prefs != null) prefs.edit().putStringSet(LOCAL_READ_CHATS, kept).apply();
+        }
+    }
+
+    /**
+     * Mark as read stays on this phone. Messenger's own Mark as read asks right before it tells Messenger, which is
+     * also what shows the other person Seen. With the switch on the chat is read here from this moment, and a yes
+     * holds Messenger's call back, so nobody is told.
+     */
+    static final String LOCAL_MARK_KEY = "mark_read_locally";
+
+    public static boolean markedReadHere(Object chat) {
+        try {
+            if (chat == null || !enabled(LOCAL_MARK_KEY)) return false;
+            markChanging(String.valueOf(chat));
+            if (!rememberChatRead(chat)) return false;
+            // Messenger's own data didn't change, so its chat list wouldn't draw the row again by itself.
+            ChatHiding.refreshLists();
+            return true;
+        } catch (RuntimeException error) {
+            hookFailed(LOCAL_MARK_KEY, "Can't mark a chat read on this phone only", error);
+            return false;
+        }
+    }
+
+    /**
+     * Messenger's own Mark as unread, on its way out. A chat read on this phone stops counting as read here, or the
+     * chat list would go on showing it read whatever Messenger did.
+     */
+    public static void markedUnreadHere(Object chat) {
+        try {
+            if (chat == null) return;
+            ConcurrentHashMap<String, Long> marks = localReadMarks();
+            String key = String.valueOf(chat);
+            if (!marks.containsKey(key)) return;
+            markChanging(key);
+            marks.remove(key);
+            storeLocalReads(marks, "", System.currentTimeMillis());
+            // Messenger already had this chat unread, so its own call changes nothing and the row wouldn't redraw.
+            ChatHiding.refreshLists();
+            // Nor would the badge count it again on its own.
+            UnreadBadge.drop(key);
+        } catch (RuntimeException error) {
+            hookFailed(LOCAL_READ_KEY, "Can't turn a chat read on this phone back to unread", error);
         }
     }
 
@@ -1890,15 +2181,121 @@ public final class Settings {
      * The chat list's unread check, asked for the bold row, the "n new messages" line and the Chats badge alike. A
      * chat read on this phone answers read until a message newer than that moment lands in it.
      */
-    public static boolean chatReadLocally(Object chat, long newestMessage) {
+    static boolean chatReadLocally(Object chat, Object summary, long newestMessage) {
         try {
-            if (chat == null || !enabled(LOCAL_READ_KEY)) return false;
-            Long marked = localReadMarks().get(String.valueOf(chat));
-            return marked != null && marked >= newestMessage;
+            if (chat == null || !readHereOn()) return false;
+            String key = String.valueOf(chat);
+            Boolean before = summary == null ? null : answeredBeforeTheMark(key, summary);
+            if (before != null) return before;
+            Long marked = localReadMarks().get(key);
+            boolean read = marked != null && marked >= newestMessage;
+            if (summary != null) noteAsked(key, summary, read);
+            return read;
         } catch (RuntimeException error) {
             hookFailed(LOCAL_READ_KEY, "Can't tell whether a chat was read on this phone", error);
             return false;
         }
+    }
+
+    static boolean chatReadLocally(Object chat, long newestMessage) {
+        return chatReadLocally(chat, null, newestMessage);
+    }
+
+    /** Whether either switch that keeps chats read on this phone is on. Off, Pause and safe mode answer no. */
+    static boolean readHereOn() {
+        return enabled(LOCAL_READ_KEY) || enabled(LOCAL_MARK_KEY);
+    }
+
+    /**
+     * The unread check's own comparison, handed over with Messenger's answer: below zero for unread. A chat read on
+     * this phone answers read (zero) until something newer lands in it, and every other chat keeps Messenger's
+     * answer. A chat Messenger still counts unread but this phone read is noted for the badge (#222), which takes it
+     * off Messenger's total.
+     */
+    public static int chatReadHere(Object chat, Object summary, long newestMessage, int stock) {
+        boolean read = chatReadLocally(chat, summary, newestMessage);
+        if (chat != null) {
+            try {
+                String key = String.valueOf(chat);
+                Long marked = readHereOn() ? localReadMarks().get(key) : null;
+                UnreadBadge.note(key, newestMessage, stock < 0 && marked != null && marked >= newestMessage);
+            } catch (RuntimeException error) {
+                hookFailed(LOCAL_READ_KEY, "Can't count a chat read on this phone off the badge", error);
+            }
+        }
+        return read ? 0 : stock;
+    }
+
+    /**
+     * Messenger keeps a row as drawn when the row it reads back compares equal to the one on screen, and that
+     * comparison asks the unread check about both rows' summaries. Right after Mark as read or Mark as unread here
+     * both would answer the same, so the row would never redraw. For a moment a summary asked about before the change
+     * keeps the answer it got then, which makes the row read back differ from the one on screen.
+     */
+    static final long LOCAL_MARK_SETTLE_MILLIS = 5000L;
+    private static final int ASKED_PER_CHAT = 4;
+    /** The last few summaries asked about per chat, newest first, each with the answer it got. */
+    private static final ConcurrentHashMap<String, Asked[]> askedLately = new ConcurrentHashMap<>();
+    /** Per chat whose mark just changed: what its summaries got before the change, until the moment is up. */
+    private static final ConcurrentHashMap<String, Settling> settling = new ConcurrentHashMap<>();
+
+    private static final class Asked {
+        final WeakReference<Object> summary;
+        final boolean read;
+
+        Asked(Object summary, boolean read) {
+            this.summary = new WeakReference<>(summary);
+            this.read = read;
+        }
+    }
+
+    private static final class Settling {
+        final Asked[] asked;
+        final long until;
+
+        Settling(Asked[] asked, long until) {
+            this.asked = asked;
+            this.until = until;
+        }
+    }
+
+    private static void noteAsked(String key, Object summary, boolean read) {
+        Asked[] seen = askedLately.get(key);
+        if (seen != null && seen.length > 0 && seen[0].summary.get() == summary && seen[0].read == read) return;
+        List<Asked> next = new ArrayList<>(ASKED_PER_CHAT);
+        next.add(new Asked(summary, read));
+        if (seen != null) {
+            for (Asked old : seen) {
+                Object kept = old.summary.get();
+                if (next.size() < ASKED_PER_CHAT && kept != null && kept != summary) next.add(old);
+            }
+        }
+        askedLately.put(key, next.toArray(new Asked[0]));
+    }
+
+    private static Boolean answeredBeforeTheMark(String key, Object summary) {
+        Settling held = settling.get(key);
+        if (held == null) return null;
+        if (SystemClock.uptimeMillis() > held.until) {
+            settling.remove(key, held);
+            return null;
+        }
+        for (Asked asked : held.asked) {
+            if (asked.summary.get() == summary) return asked.read;
+        }
+        return null;
+    }
+
+    /** Call right before the chat's mark changes, while what the list was told is still what it was told. */
+    private static void markChanging(String key) {
+        Asked[] seen = askedLately.remove(key);
+        if (seen == null) settling.remove(key);
+        else settling.put(key, new Settling(seen, SystemClock.uptimeMillis() + LOCAL_MARK_SETTLE_MILLIS));
+    }
+
+    static void resetLocalMarksForTests() {
+        askedLately.clear();
+        settling.clear();
     }
 
     /** Record the account and thread only after the native composer dispatch returns. */
@@ -2421,6 +2818,17 @@ public final class Settings {
             if (systemEmojiMissing) return null;
             if (systemEmoji != null) return systemEmoji;
             try {
+                // #255: an emoji font picked in settings takes the phone's place. One that won't load leaves the phone's.
+                java.io.File own = OwnEmojiFont.picked(appContext);
+                android.graphics.Typeface picked = own == null ? null : OwnEmojiFont.load(own);
+                if (picked != null) {
+                    systemEmojiShaped = null;
+                    systemEmojiSource = own.getPath();
+                    systemEmoji = picked;
+                    logEmoji("your own emoji font, source " + own.getPath());
+                    return picked;
+                }
+                if (own != null) android.util.Log.w("HushMessenger", "use_system_emoji: your own emoji font didn't load, using the phone's");
                 // Samsung, many other phones and emoji modules draw emoji with a font other than NotoColorEmoji.ttf (#25).
                 String font = systemEmojiFont;
                 android.graphics.Typeface shaped = font == null ? shapedEmojiTypeface() : null;
@@ -2798,6 +3206,19 @@ public final class Settings {
         return false;
     }
 
+    /**
+     * Replaced by the Scheduled messages patch (#275) with the notification reply service's own reply: sends [text] to the
+     * chat [reply] names in its thread key extra and returns Messenger's send future. Null means nothing was sent.
+     */
+    public static Object scheduledSendText(Context context, Intent reply, String text) {
+        return null;
+    }
+
+    /** Replaced to return true when the method above was filled in. */
+    public static boolean scheduledSends() {
+        return false;
+    }
+
     /** Only the independent folder identity survives refreshes, never a context or a row. */
     public static synchronized Object cachedLegacyDrawerKey(Object proposed) {
         if (proposed == null) return null;
@@ -2810,6 +3231,8 @@ public final class Settings {
     public static List addLegacyDrawerEntry(Object fragment, List sections) {
         if (fragment == null || sections == null) return sections;
         try {
+            // The rows picked under Menu rows leave the side menu too (#207).
+            sections = MenuRows.drawer(sections);
             if (menuRowHidden()) return sections;
             java.lang.reflect.Method getContext = fragment.getClass().getMethod("getContext");
             getContext.setAccessible(true);
@@ -3205,6 +3628,9 @@ public final class Settings {
 
     /** Whether Write longer notes is on. */
     public static boolean longerNotes() { return enabled("longer_notes"); }
+
+    /** Whether Show Remove contact is on. */
+    public static boolean removeContact() { return enabled("remove_contact"); }
 
     private Settings() { }
 }

@@ -117,6 +117,8 @@ public final class ChatHiding {
         }
         SpecialContacts.menuRow(target, summary, rows);
         MessageLogButton.chatRow(target, summary, rows);
+        PreviewTaps.menuRow(target, rows);
+        ScheduledMessages.menuRow(target, rows);
     }
 
     /** A row of ours in the first empty slot, or on the end of a full menu. */
@@ -128,12 +130,29 @@ public final class ChatHiding {
 
     /** The chat menu's tap asks this first. False for Messenger's own rows, which it then handles as before. */
     public static boolean menuTapped(Object menu, int id) {
+        if (id == PreviewTaps.ROW_ID) {
+            try {
+                PreviewTaps.tapped(route(), menu);
+            } catch (Throwable error) {
+                Settings.hookFailed(PreviewTaps.KEY, "Can't open the chat", error);
+            }
+            return true;
+        }
         if (id == SpecialContacts.ROW_ID) {
             try {
                 Route target = route();
                 if (target != null) SpecialContacts.menuTapped(target, menu);
             } catch (Throwable error) {
                 Settings.hookFailed(SpecialContacts.KEY, "Can't track this person", error);
+            }
+            return true;
+        }
+        if (id == ScheduledMessages.ROW_ID) {
+            try {
+                Route target = route();
+                if (target != null) ScheduledMessages.menuTapped(target, menu);
+            } catch (Throwable error) {
+                Settings.hookFailed(ScheduledMessages.KEY, "Can't open Schedule a message", error);
             }
             return true;
         }
@@ -193,6 +212,19 @@ public final class ChatHiding {
             Settings.hookFailedPrivately(KEY, "Can't refresh the chat list", error);
         }
         return true;
+    }
+
+    /**
+     * Has each chat list read itself again, for a change Messenger's own data never saw: a chat marked read on this
+     * phone only. Nothing happens before a list has been shown, or when the patch didn't prove the list's route.
+     */
+    static void refreshLists() {
+        try {
+            Route target = route();
+            if (target != null) changed(target, null);
+        } catch (Throwable error) {
+            Settings.hookFailedPrivately(KEY, "Can't refresh the chat list", error);
+        }
     }
 
     /** Runs each list's own subscribe again, which reads it back through {@link #inboxRows}, then says what happened. */

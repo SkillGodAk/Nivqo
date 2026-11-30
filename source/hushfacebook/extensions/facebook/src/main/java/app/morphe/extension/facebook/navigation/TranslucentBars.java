@@ -89,6 +89,13 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * Only one on screen counts: Reels' page waiting beside Home with its video kept every tab plain
  * once Reels had been opened, which read as the frost coming and going (#188).
  *
+ * <p>At the top of a feed, the list pads its first row clear of the top bar, so only that empty
+ * padding sits under the bar, and the page's background showing through the tint read as a plain
+ * strip (gray in light mode, darker than the posts in dark), where further down the bar frosts
+ * the posts going by (#588). The top bar's fills keep Facebook's own alpha while nothing but
+ * that padding is under them, so the bar has the posts' color and no strip, and go see-through
+ * in proportion to how far the list's highest row reaches under the bar's rows.
+ *
  * <p>A SurfaceView's video is a layer the display hardware puts behind the window, so no copy of
  * the window holds it and the frost can't blur it. On phones where Facebook gives feed videos
  * their own SurfaceView, the bar over one showed the video sharp under its tint, a dark strip that
@@ -127,8 +134,14 @@ public final class TranslucentBars {
     static final int PLAIN_ALPHA = 0xC0;
     /** How much stays over frost, which takes the busy detail out of what shows through. */
     static final int FROSTED_ALPHA = 0xA6;
-    /** The frost's blur radius, in dp. */
+    /** The frost's blur radius, in dp, with no Blur strength picked. */
     static final float FROST_RADIUS_DP = 18f;
+    /** The lowest Blur strength a person can pick, in percent of {@link #FROST_RADIUS_DP}: no blur (#596). */
+    public static final int MIN_BLUR = 0;
+    /** The highest, three times the stock blur. */
+    public static final int MAX_BLUR = 300;
+    /** What a blank Blur strength gives, in percent: the stock blur. */
+    public static final int DEFAULT_BLUR = 100;
     /**
      * How many times smaller the frost is drawn before its blur. The blur takes the detail out
      * anyway, so the small copy looks the same and is a sixteenth of the pixels for the graphics
@@ -193,6 +206,45 @@ public final class TranslucentBars {
 
     /** Each main screen's window and its bars. */
     static final Map<View, Bars> WINDOWS = new WeakHashMap<>();
+
+    /**
+     * Until when, in uptime ms, each frame looks for the host of Facebook's video controls, after a
+     * reel's scrubber was mounted or took a reel (#594). The stretch looks once a second, so the
+     * Reels tab's host was found up to a second after a reel's time showed: the time and seek bar sat
+     * where the reel bar's own lift put them, then jumped about 30 px up when the host was lifted to
+     * the tab bar's rows, closer to the caption. That happened on the first reel and on the first one
+     * after an ad.
+     */
+    private static volatile long controlsDueUntil;
+
+    /** A reel's scrubber was mounted or took a reel: look for its controls' host on every frame for a while. Never throws. */
+    public static void controlsMounted() {
+        controlsDueUntil = SystemClock.uptimeMillis() + RESCAN_MS;
+    }
+
+    static void forgetControlsDueForTests() {
+        controlsDueUntil = 0;
+    }
+
+    /**
+     * Until when, in uptime ms, each frame looks for a page stopping at the tab bar, after Facebook
+     * restyled the tab bar for the tab it shows (#503). The stretch looks once a second, so a tab
+     * opened just after a look kept its page stopping at the bar for up to a second, the see-through
+     * bar over black. On the Reels tab that cut the first reel off: its row, made ahead to run under
+     * the bar, had its name, caption and buttons behind the bar until the page was stretched, then
+     * they jumped up (S22, 2026-11-26: 0.8 s after the tap). The first look that takes a page ends
+     * it, so Facebook putting a gap back is still counted a look a second.
+     */
+    private static volatile long stretchDueUntil;
+
+    /** Facebook restyled the tab bar for the tab it shows: look for its page on every frame for a while. Never throws. */
+    public static void tabShown() {
+        stretchDueUntil = SystemClock.uptimeMillis() + RESCAN_MS;
+    }
+
+    static void forgetStretchDueForTests() {
+        stretchDueUntil = 0;
+    }
 
     private TranslucentBars() {
     }
@@ -272,6 +324,27 @@ public final class TranslucentBars {
      */
     public static int opacityPercent(@Nullable String saved) {
         return percent(saved, MIN_OPACITY, MAX_OPACITY, -1);
+    }
+
+    /**
+     * The Blur strength [saved] picks (#596), in percent of the stock blur, held to {@link #MIN_BLUR}
+     * to {@link #MAX_BLUR}, or {@link #DEFAULT_BLUR} when it's blank or not a number.
+     */
+    public static int blurPercent(@Nullable String saved) {
+        return percent(saved, MIN_BLUR, MAX_BLUR, DEFAULT_BLUR);
+    }
+
+    /** The frost's blur radius in pixels at [density]: the stock radius, scaled by the Blur strength picked. */
+    static float frostRadius(float density) {
+        int picked = Utils.settingsReady() ? blurPercent(Settings.SEE_THROUGH_BLUR.get()) : DEFAULT_BLUR;
+        return FROST_RADIUS_DP * density * picked / 100f;
+    }
+
+    /** Gives [blur] a blur of [radius] pixels, as drawn {@link #FROST_SCALE} times smaller, or none at 0. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    static void blurWith(RenderNode blur, float radius) {
+        float small = radius / FROST_SCALE;
+        blur.setRenderEffect(small > 0 ? RenderEffect.createBlurEffect(small, small, Shader.TileMode.CLAMP) : null);
     }
 
     /**
@@ -876,6 +949,18 @@ public final class TranslucentBars {
         private final Runnable retry = this::retry;
         private int frame;
         private boolean stopped;
+        /**
+         * How much of the bar being made see-through this frame has the feed under it, 0 to 1
+         * ({@link #contentUnder}, #588): at 0 its fills keep Facebook's own alpha, at 1 the
+         * see-through one, and between the two in proportion. 1 for every bar but the top bar over
+         * a list at its top.
+         */
+        private float edge = 1f;
+        /** The feed list the top bar was last found over, and when to look for it again. */
+        private WeakReference<View> feed = new WeakReference<>(null);
+        private long nextFeedLook;
+        private final Rect feedBox = new Rect();
+        private final int[] rowTop = new int[2];
 
         Bars(View window, String topBar, String tabBar) {
             this.window = new WeakReference<>(window);
@@ -946,20 +1031,23 @@ public final class TranslucentBars {
                 }
                 boolean tabsBelow = tabBar.equals(anchor.getClass().getName()) && rows.top > height / 2;
                 if (tabsBelow) cover = Math.min(cover, rows.top);
-                if (tabsBelow && now >= nextStretch) {
+                if (tabsBelow && (now >= nextStretch || now < stretchDueUntil)) {
                     nextStretch = now + RESCAN_MS;
                     stretchLooked = true;
                     int edge = laidOutTop(anchor);
-                    reachUnder(bar, edge, rows.height(), height, now);
-                    controls.find(under(bar), edge, height);
+                    if (reachUnder(bar, edge, rows.height(), height, now)) stretchDueUntil = 0;
+                    if (controls.find(under(bar), edge, height)) controlsDueUntil = 0;
                 } else if (tabsBelow) {
                     stretchWaits = true;
+                    if (now < controlsDueUntil && controls.find(under(bar), laidOutTop(anchor), height)) controlsDueUntil = 0;
                 }
                 if (!seeThrough) continue;
                 View under = blurs ? underNow(bar, rows) : null;
                 if (holdsTopBar && under != null) topHost = under;
                 seen.setEmpty();
+                edge = holdsTopBar && !tabsBelow ? contentUnder(under != null ? under : under(bar), rows, now) : 1f;
                 float shown = keep(bar, bar, row, under != null, 1f, 0);
+                edge = 1f;
                 if (under != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     keepInside(seen, rows, height);
                     float corner = keepInPill(seen, bar, pill);
@@ -1024,16 +1112,19 @@ public final class TranslucentBars {
          * #PUT_BACK_MS}, is left as Facebook has it for {@link #LEFT_ALONE_MS}, then tried again
          * (#468). Every page found counts, and one left alone
          * doesn't stop the rest. A list that pages keeps its gap with black under it ({@link #back}).
+         * Answers whether a page found runs under the bar now or has its black.
          */
-        private void reachUnder(View bar, int edge, int rows, int height, long now) {
+        private boolean reachUnder(View bar, int edge, int rows, int height, long now) {
             unstretchPaging();
             View page = under(bar);
-            if (page == null) return;
+            if (page == null) return false;
             found.clear();
             stopsAt(page, edge, height / 2, rows, origin, 0, found);
-            for (int i = 0; i < found.size(); i++) reach(found.get(i), now);
+            boolean took = false;
+            for (int i = 0; i < found.size(); i++) took |= reach(found.get(i), now);
             found.clear();
             backPagingInside(edge);
+            return took;
         }
 
         /**
@@ -1070,18 +1161,21 @@ public final class TranslucentBars {
             }
         }
 
-        /** Stretches [content], one page that stops at the tab bar, unless it pages or is left alone. */
-        private void reach(View content, long now) {
+        /**
+         * Stretches [content], one page that stops at the tab bar, unless it pages or is left alone.
+         * Answers whether it runs under the bar now or has its black.
+         */
+        private boolean reach(View content, long now) {
             Backdrop backdrop = backdrops.get(content);
             if (backdrop != null) {
                 backdrop.fit();
-                return;
+                return true;
             }
             // A list with no rows yet can't say whether it pages, so it waits for them.
-            if (isList(content) && ((ViewGroup) content).getChildCount() == 0) return;
+            if (isList(content) && ((ViewGroup) content).getChildCount() == 0) return false;
             if (pages(content, 0)) {
                 back(content);
-                return;
+                return true;
             }
             Stretch stretch = stretched.get(content);
             if (stretch == null) {
@@ -1091,7 +1185,7 @@ public final class TranslucentBars {
                 long waited = now - stretch.leftAt;
                 if (waited < LEFT_ALONE_MS) {
                     retryAfter(LEFT_ALONE_MS - waited);
-                    return;
+                    return false;
                 }
                 stretch.leftAlone = false;
                 stretch.putBacks = 0;
@@ -1104,12 +1198,13 @@ public final class TranslucentBars {
                 retryAfter(LEFT_ALONE_MS);
                 HookStatus.counted(FAMILY, LEFT_SHORT);
                 Logger.printDebug(() -> "See-through bars: Facebook keeps a page's gap, left alone for now");
-                return;
+                return false;
             }
             stretch.take(content, now);
             int gap = stretch.padding + stretch.margin;
             HookStatus.counted(FAMILY, STRETCHED);
             Logger.printDebug(() -> "See-through bars: stretched a page " + gap + " px under the tab bar");
+            return true;
         }
 
         /**
@@ -1161,6 +1256,67 @@ public final class TranslucentBars {
             if (stretched.isEmpty()) return;
             for (Map.Entry<View, Stretch> entry : stretched.entrySet()) entry.getValue().giveBack(entry.getKey());
             stretched.clear();
+        }
+
+        /**
+         * How much of the top bar's [rows] the feed runs under this frame, 0 to 1 (#588). At the
+         * top of a list, only the list's empty top padding sits under the bar, so the page's
+         * background showed through it as a plain strip there, where further down it frosts the
+         * posts going by. So at the top the bar keeps its color, and goes see-through with how far
+         * the first row reaches under the rows. 1 once a row runs under the whole of the rows, and
+         * whenever no list runs under the bar or it has no rows yet.
+         */
+        float contentUnder(@Nullable View under, Rect rows, long now) {
+            if (under == null || rows.isEmpty()) return 1f;
+            View list = feed.get();
+            if (!feedUnder(list, rows)) {
+                list = null;
+                if (now >= nextFeedLook) {
+                    nextFeedLook = now + RESCAN_MS;
+                    list = feedInside(under, rows, 0);
+                    feed = new WeakReference<>(list);
+                }
+            }
+            if (list == null) return 1f;
+            // The highest row on screen: once the list scrolls, one runs above the rows and it's 1.
+            ViewGroup group = (ViewGroup) list;
+            int top = Integer.MAX_VALUE;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View row = group.getChildAt(i);
+                if (row.getVisibility() != View.VISIBLE || row.getHeight() <= 0) continue;
+                row.getLocationInWindow(rowTop);
+                top = Math.min(top, rowTop[1]);
+            }
+            if (top == Integer.MAX_VALUE) return 1f;
+            return Math.max(0f, Math.min(1f, (rows.bottom - top) / (float) rows.height()));
+        }
+
+        /** The first list in [view], down to {@link #INSIDE_DEPTH}, that {@link #feedUnder} takes. */
+        @Nullable
+        private View feedInside(View view, Rect rows, int depth) {
+            if (feedUnder(view, rows)) return view;
+            if (depth >= INSIDE_DEPTH || !(view instanceof ViewGroup)) return null;
+            ViewGroup group = (ViewGroup) view;
+            for (int i = group.getChildCount() - 1; i >= 0; i--) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE) continue;
+                View found = feedInside(child, rows, depth + 1);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        /**
+         * Whether [view] is a list on screen running under the whole width of [rows] from their top,
+         * at least half the window tall and scrolling up and down: a feed, never a row of stories or
+         * reels passing under them, however tall that row is.
+         */
+        private boolean feedUnder(@Nullable View view, Rect rows) {
+            if (view == null || !isList(view) || !view.isAttachedToWindow() || !view.isShown()) return false;
+            if (!view.canScrollVertically(1) && !view.canScrollVertically(-1)) return false;
+            if (!view.getGlobalVisibleRect(feedBox)) return false;
+            return feedBox.left <= rows.left && feedBox.right >= rows.right && feedBox.top <= rows.top
+                    && feedBox.bottom > rows.bottom && view.getHeight() * 2 >= view.getRootView().getHeight();
         }
 
         /**
@@ -1303,7 +1459,8 @@ public final class TranslucentBars {
         void makeSeeThrough(Drawable drawn, boolean frosted) {
             Fill fill = fills.get(drawn);
             int now = reading(drawn);
-            int kept = keptAlpha(frosted);
+            int see = keptAlpha(frosted);
+            int kept = Math.round(see + (255 - see) * (1f - edge));
             if (fill != null && fill.left == now && fill.kept == kept) {
                 fill.frame = frame;
                 return;
@@ -1391,11 +1548,13 @@ public final class TranslucentBars {
                 frost.remove();
                 frost = null;
             }
+            float radius = frostRadius(bar.getResources().getDisplayMetrics().density);
             if (frost == null) {
-                float radius = FROST_RADIUS_DP * bar.getResources().getDisplayMetrics().density;
                 frost = new Frost(under, radius);
                 frosts.put(bar, frost);
                 HookStatus.counted(FAMILY, FROSTED);
+            } else {
+                frost.radius(radius);
             }
             frost.update(area, shown, frame, corner);
         }
@@ -1419,8 +1578,9 @@ public final class TranslucentBars {
                 }
                 return;
             }
+            float radius = frostRadius(found.getResources().getDisplayMetrics().density);
+            if (frost != null) frost.radius(radius);
             if (frost == null) {
-                float radius = FROST_RADIUS_DP * found.getResources().getDisplayMetrics().density;
                 frost = new StripFrost(found, host, radius);
                 strip = frost;
                 HookStatus.counted(FAMILY, STRIP_FROSTED);
@@ -1471,15 +1631,24 @@ public final class TranslucentBars {
         /** Whether it was drawn yet, for the debug log. */
         private boolean drawn;
         int frame;
+        /** The blur's radius in pixels, from the Blur strength picked (#596). */
+        float radius;
 
         Frost(View host, float radius) {
             this.host = host;
-            float small = radius / FROST_SCALE;
-            blur.setRenderEffect(RenderEffect.createBlurEffect(small, small, Shader.TileMode.CLAMP));
+            this.radius = radius;
+            blurWith(blur, radius);
             blur.setClipToBounds(true);
             node.setClipToBounds(true);
             setBounds(0, 0, host.getWidth(), host.getHeight());
             host.getOverlay().add(this);
+        }
+
+        /** Blurs by [wanted] pixels from this frame on, when the Blur strength changed. */
+        void radius(float wanted) {
+            if (wanted == radius) return;
+            radius = wanted;
+            blurWith(blur, wanted);
         }
 
         /**
@@ -1599,15 +1768,25 @@ public final class TranslucentBars {
         private final int[] hostOrigin = new int[2];
         int frame;
 
+        /** The blur's radius in pixels, from the Blur strength picked (#596). */
+        float radius;
+
         StripFrost(View strip, View host, float radius) {
             this.strip = strip;
             this.host = host;
-            float small = radius / FROST_SCALE;
-            blur.setRenderEffect(RenderEffect.createBlurEffect(small, small, Shader.TileMode.CLAMP));
+            this.radius = radius;
+            blurWith(blur, radius);
             blur.setClipToBounds(true);
             node.setClipToBounds(true);
             setBounds(0, 0, strip.getWidth(), strip.getHeight());
             strip.getOverlay().add(this);
+        }
+
+        /** Blurs by [wanted] pixels from this frame on, when the Blur strength changed. */
+        void radius(float wanted) {
+            if (wanted == radius) return;
+            radius = wanted;
+            blurWith(blur, wanted);
         }
 
         /** Copies the band under the strip again and draws it turned over under [tint]. */

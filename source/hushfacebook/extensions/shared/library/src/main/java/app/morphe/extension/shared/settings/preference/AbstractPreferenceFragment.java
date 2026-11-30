@@ -245,6 +245,13 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragment {
         return pending;
     }
 
+    /**
+     * [setting] took a new value from a change on this page or another live one, never from an
+     * import: [valueBefore] is what it held. Does nothing here; a page can note the change.
+     */
+    protected void onSettingChanged(Preference pref, Setting<?> setting, Object valueBefore) {
+    }
+
     /** The page's chance to show that a restart is owed. */
     protected void onRestartPendingChanged() {
     }
@@ -326,6 +333,7 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragment {
 
             // Apply 'Setting <- Preference', unless importing already updated the Setting.
             updatePreference(pref, setting, true, settingImportInProgress);
+            if (!settingImportInProgress && !afterImport) onSettingChanged(pref, setting, valueBefore);
             // Update any other preference availability that may now be different. An import does
             // that once per page when it finishes: a walk of the whole page per imported switch
             // held the main thread for a minute on a large file and Android called it frozen.
@@ -544,9 +552,10 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragment {
 
                 if (setting != null) {
                     updatePreference(pref, setting, syncSettingValue, applySettingToPreference);
-                } else if (BaseSettings.DEBUG.savedValue() && (pref instanceof SwitchPreference
+                } else if (BaseSettings.DEBUG.savedValue() && pref.isPersistent() && (pref instanceof SwitchPreference
                         || pref instanceof EditTextPreference || pref instanceof ListPreference)) {
-                    // Probably a typo in the patches preference declaration.
+                    // Probably a typo in the patches preference declaration. A row that isn't
+                    // persistent saves somewhere of its own, so it has no setting to find (#587).
                     Logger.printException(() -> "Preference key has no setting: " + key);
                 }
             }

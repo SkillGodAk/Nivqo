@@ -147,9 +147,16 @@ class MessengerIconFixtureTest {
                 val router = classes.getValue(INBOX_ROUTER)
                 val gateCall = chatsGateCalls(routerOnCreate(router.methods)!!).single()
                 val gateClass = FixtureDex.classes(bundle, setOf(gateCall.definingClass)).getValue(gateCall.definingClass)
+                // The call question (#568): the one (Context)Z method loading all three call permissions.
+                val callCheckClass = FixtureDex.classesHolding(bundle, CALL_PERMISSIONS.last())
+                    .single { owner -> owner.methods.any(::isCallPermissionCheck) }
+                // A copy of Messenger (#614): the one class holding both of Facebook's Messenger launches.
+                val launcherClass = FixtureDex.classesHolding(bundle, LAUNCH_MESSENGER)
+                    .single { owner -> owner.methods.any(::isLinkLaunch) }
                 val context = PatchContexts.of(
                     (listOf(tapClass, classes.getValue(handlerType), classes.getValue(FRAGMENT_ACTIVITY), router, gateClass,
-                        ExtensionDex.classDef(SETTINGS_STATUS), ExtensionDex.classDef(HANDOFF)) + handoffClasses + reelsEntryHolders)
+                        callCheckClass, launcherClass, ExtensionDex.classDef(SETTINGS_STATUS), ExtensionDex.classDef(HANDOFF)) +
+                        handoffClasses + reelsEntryHolders)
                         .distinctBy { it.type },
                 )
                 openMessengerFromTopBarPatch.execute(context)
@@ -220,6 +227,35 @@ class MessengerIconFixtureTest {
                 val chatsInBuild = context.mutableClassDefBy(HANDOFF).methods.single { it.name == "chatsInBuild" }
                 assertEquals("$name: MessengerHandoff.chatsInBuild still answers false", 1,
                     (chatsInBuild.implementation!!.instructions.first() as NarrowLiteralInstruction).narrowLiteral)
+                // Both Messenger launches hand the extension their context, their intent and the
+                // chat's link (null where there's none) before anything else, and return without
+                // starting anything on its word, so a chat can open in a copy of Messenger (#614).
+                val launches = context.mutableClassDefBy(launcherClass.type).methods
+                val linkLaunch = launches.single(::isLinkLaunch)
+                val plainLaunch = launches.single(::isPlainLaunch)
+                for ((launch, passed) in listOf(
+                    linkLaunch to listOf(0, 1, 4).map { linkLaunch.localRegisterCount() + it },
+                    plainLaunch to listOf(1, 2).map { plainLaunch.localRegisterCount() + it } + 0,
+                )) {
+                    val code = launch.implementation!!.instructions.toList()
+                    val ask = firstCall(launch, OPEN_IN_COPY)
+                    assertTrue("$name: ${launch.name} doesn't ask before starting Messenger", ask in 0..1)
+                    assertEquals("$name: what ${launch.name} hands the extension", passed, code[ask].registers())
+                    assertEquals("$name: ${launch.name}'s early return", listOf(Opcode.MOVE_RESULT, Opcode.IF_EQZ,
+                        Opcode.RETURN_VOID), code.subList(ask + 1, ask + 4).map { it.opcode })
+                }
+                val copyRouteInBuild = context.mutableClassDefBy(HANDOFF).methods.single { it.name == "copyRouteInBuild" }
+                assertEquals("$name: MessengerHandoff.copyRouteInBuild still answers false", 1,
+                    (copyRouteInBuild.implementation!!.instructions.first() as NarrowLiteralInstruction).narrowLiteral)
+                // The call question hands the extension its context first and answers false on its
+                // word, so the call starts in Facebook's call screen instead of the Play Store (#568).
+                val callCheck = context.mutableClassDefBy(callCheckClass.type).methods.single(::isCallPermissionCheck)
+                val callCode = callCheck.implementation!!.instructions.toList()
+                assertEquals("$name: the call question doesn't ask first", 1, firstCall(callCheck, KEEP_CALL_IN_FACEBOOK))
+                assertEquals("$name: the call question's early answer", listOf(Opcode.MOVE_OBJECT_FROM16, Opcode.INVOKE_STATIC,
+                    Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.CONST_4, Opcode.RETURN), callCode.subList(0, 6).map { it.opcode })
+                assertEquals("$name: the call question's early answer isn't false", 0,
+                    (callCode[4] as NarrowLiteralInstruction).narrowLiteral)
                 checked += version
             }
         }

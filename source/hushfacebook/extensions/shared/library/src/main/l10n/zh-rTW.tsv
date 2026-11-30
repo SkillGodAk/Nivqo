@@ -576,6 +576,8 @@ Hides ads between posts on someone's profile or a Page. Their own posts stay.	�
 Hide profile notes	隱藏個人檔案便利貼
 # context: summary of that switch
 Hides the note bubble that sits on profile pictures. Applies the next time you open a profile.	隱藏個人檔案相片上的便利貼泡泡。從下次開啟個人檔案起生效。
+Hide the gift button on profiles	隱藏個人檔案上的禮物按鈕
+Takes the Send a gift button off other people's profiles. Applies the next time you open a profile.	從別人的個人檔案移除送禮物按鈕。從下次開啟個人檔案起生效。
 # context: switch title under News feed; Save is Facebook's own button that keeps a post in your saved items
 Save button under posts	貼文下方的儲存按鈕
 # context: summary of that switch; Like, Comment and Share are the buttons under a post
@@ -878,7 +880,7 @@ A tap on Like beside a reel asks first, and only Continue likes or unlikes it.	�
 # context: switch title under Comments and writing; on, a tap on Like under a comment asks first
 Ask before liking a comment	對留言按讚前先詢問
 # context: summary of that switch
-A tap on Like under a comment asks first, and only Continue likes or unlikes it.	點按留言下方的「讚」會先詢問，只有點「繼續」才會按讚或收回讚。
+A tap on Like under a comment, or a reaction picked on a held comment, asks first, and only Continue goes ahead.	點按留言下方的「讚」，或長按留言後選擇心情，都會先詢問，只有點「繼續」才會執行。
 # context: the question shown after a tap on Like under a post; Continue goes ahead with the like or unlike, Cancel leaves it
 Like or unlike this post?	要對這則貼文按讚還是收回讚？
 # context: the same question for a reel
@@ -1858,6 +1860,10 @@ Leaving Facebook doesn't open the window. Tap Picture-in-picture in a reel's Mor
 Picture-in-picture button	子母畫面按鈕
 # context: summary of that switch; "the window" is the small picture-in-picture window
 Shows a small button at the left edge of a reel or video that has the window ready. Tap it to open the window right away. Works with Picture-in-picture on.	在已準備好小視窗的 Reels 或影片左側邊緣顯示小按鈕，點按即可立即開啟視窗。需啟用「子母畫面」。
+# context: switch title under Picture-in-picture on the Playback page; on, when a reel ends in the small picture-in-picture window, the next reel plays there
+Next reel in the window	在小視窗播放下一個 Reels
+# context: summary of that switch; "the window" is the small picture-in-picture window
+When a reel in the picture-in-picture window ends, the next reel from Reels plays in the window instead of the same one again. Works with Picture-in-picture on.	子母畫面小視窗裡的 Reels 結束後，會在小視窗播放 Reels 的下一個，而不是重複播放同一個。需啟用「子母畫面」。
 # context: switch title under Playback; on, a video you started keeps its sound after you leave Facebook; also the label of a headphones button in the picture-in-picture window
 Keep playing in the background	在背景繼續播放
 Next reel in the background	在背景播放下一個 Reels
@@ -1985,8 +1991,8 @@ Hides the stacked reaction icons in the corner of a comment. The space stays, so
 Hides the number next to the reaction icons on a comment. The icons stay, and a tap on them still opens the list of reactions.	隱藏留言心情圖示旁的數字。圖示仍會保留，點按它們仍可開啟心情清單。
 # context: switch title under Downloads; "Download" is the post menu row "Download to phone" and "post menus" are the three-dot menus under posts
 Download first in post menus	在貼文選單優先顯示下載
-# context: summary of that switch; "Download to phone" and "Save photo" are the menu rows, translate them as elsewhere; "More options" is the title of Facebook's own page, use Facebook's wording
-Moves Download to phone and Save photo from the end of a post's three-dot menu to the start of its options list. Facebook's own top rows stay above them (on photo posts the list is the More options page). A post with nothing to save gets neither.	將「下載到手機」與「儲存相片」從貼文三點選單的選項清單結尾移至開頭。Facebook 原有的頂端項目仍位於其上方（相片貼文的清單位於「更多選項」頁面）。沒有可儲存內容的貼文不會顯示這兩項。
+# context: summary of that switch; "Download to phone", "Save photo" and "Playback speed" are the menu rows, translate them as elsewhere; "More options" is the title of Facebook's own page, use Facebook's wording
+Moves Download to phone and Save photo out of More options onto the first page of a post's three-dot menu, above Playback speed. A post with nothing to save gets neither.	將「下載到手機」與「儲存相片」從「更多選項」移至貼文三點選單的第一頁，放在「播放速度」上方。沒有可儲存內容的貼文不會顯示這兩項。
 # context: row title under Menu; opens a list of the Menu's tiles to hide, such as Marketplace and Gaming
 Menu tiles to hide	要隱藏的選單方塊
 # context: title of the list of Menu tiles to hide
@@ -2105,6 +2111,10 @@ A saved video that ends stays on screen instead of opening the next one. Swipe u
 Show saved posts in the row	在連播中顯示已儲存的貼文
 # context: summary of that switch
 A saved post in the row stays on screen instead of being skipped. Swipe up past its end for the next saved video, or down past its top for the one before.	連播中的已儲存貼文會留在畫面上，而不會被略過。到貼文結尾時往上滑可播放下一部已儲存影片，在頂端時往下滑可回到上一個。
+# context: switch title under Reels and Watch; on, a reel opened from a Reels row in the news feed (the strip of reels you scroll sideways) goes on to the next reel in that row instead of a suggested reel
+Play the feed's Reels row in order	依序播放動態消息中的 Reels 列
+# context: summary of that switch; the feed is Facebook's News Feed, so use Facebook's name for it in your language if you know it
+A reel you open from a Reels row in your feed goes on to the next one in that row when it ends or when you swipe up, instead of a suggested reel. Swipe down to go back one.	從動態消息中的 Reels 列開啟的影片播完或向上滑動時，會接著播放這一列中的下一部，而不是推薦的影片。向下滑動可回到上一部。
 # context: switch title under Reels and Watch; on, Facebook stops pausing reels and videos to ask "Are you still watching?", which is Facebook's own prompt, so use the wording Facebook shows in this language
 Skip "Are you still watching?"	略過「你還在看嗎？」
 # context: summary of that switch; reels and videos go on to the next one by themselves
@@ -2146,6 +2156,9 @@ Hides the For you searches Facebook suggests when you open search. Your recent s
 Hide "People you may know" in search	隱藏搜尋中的「你可能認識的朋友」
 # context: summary of that switch; recent searches are the user's own past searches, and the suggestions as you type are the ones under the search box while typing
 Hides the People you may know row Facebook shows when you open search. Your recent searches and the suggestions as you type stay.	隱藏開啟搜尋時 Facebook 顯示的「你可能認識的朋友」橫列。最近的搜尋與輸入時的建議仍會保留。
+# context: switch title under News feed; People you may know is the list of friend suggestions Facebook shows in its Friends tab below your friend requests, as in Hide "People you may know"
+Hide "People you may know" in the Friends tab	隱藏朋友分頁中的「你可能認識的朋友」
+Hides the People you may know list in the Friends tab. Your friend requests stay.	隱藏朋友分頁中的「你可能認識的朋友」清單。你的交友邀請仍會保留。
 # context: switch title under Search; on, what the user searches for isn't added to their Facebook search history
 Don't save search history	不儲存搜尋紀錄
 # context: summary of that switch; searches already in the history are the user's own past searches, which stay until the user deletes them
@@ -2405,6 +2418,9 @@ If your patched Facebook includes Badge and logo colors, badges will be Facebook
 If your patched Facebook includes Badge and logo colors, the logo will be Facebook's blue.	如果你修補的 Facebook 包含「徽章和標誌顏色」，標誌將使用 Facebook 的藍色。
 # context: import preview sentence: the file sets the Badge color row; %1$s is a color code like #2ECC71; "Badge and logo colors" is the patch's name, keep it as translated for that patch
 If your patched Facebook includes Badge and logo colors, badges will be %1$s.	如果你修補的 Facebook 包含「徽章和標誌顏色」，徽章將為 %1$s。
+If your patched Facebook includes Chat background, chats will keep Facebook's own background.	如果你修補的 Facebook 包含「聊天背景」，聊天將保留 Facebook 自己的背景。
+If your patched Facebook includes Chat background, chats will show %1$s behind the messages.	如果你修補的 Facebook 包含「聊天背景」，聊天的訊息後面將顯示 %1$s。
+If your patched Facebook includes Chat background, chats will fade from %1$s at the top to %2$s at the bottom.	如果你修補的 Facebook 包含「聊天背景」，聊天將從頂部的 %1$s 漸變到底部的 %2$s。
 # context: import preview sentence: the file sets the Logo color row; %1$s is a color code like #2ECC71; "Badge and logo colors" is the patch's name, keep it as translated for that patch
 If your patched Facebook includes Badge and logo colors, the logo will be %1$s.	如果你修補的 Facebook 包含「徽章和標誌顏色」，標誌將為 %1$s。
 # context: title of the row that holds a color code for the selected tab's icon and the line over it in the tab bar
@@ -2691,6 +2707,34 @@ Digits only, up to 10. Your own profile shows this number on this phone. Leave i
 Facebook's real number shows. Type digits to show your own.	顯示 Facebook 的真實數字。輸入數字即可顯示你自己的數字。
 # context: summary of that row; %1$s is the number typed, already grouped for the language
 Your profile shows %1$s on this phone.	你的檔案在這支手機上顯示 %1$s。
+# context: switch title under News feed; on, your own Facebook friends list is kept on this phone each time you scroll it to the end, so you can see who is no longer on it
+Keep track of your friends list	追蹤你的朋友名單
+# context: summary of that switch; Profile > Friends > All friends is the path to the list in Facebook, so use Facebook's own names for those screens in your language
+Each time you scroll your own Profile > Friends > All friends list to its end, keeps a copy on this phone and tells you who's no longer on it since the time before. Someone who unfriended you, someone you unfriended and a closed account all show the same way. Nothing leaves your phone.	每次你把自己的「個人檔案 > 朋友 > 所有朋友」名單滑到底，都會在這支手機上保存一份副本，並告訴你從上次以來誰不在名單上了。解除與你朋友關係的人、你解除朋友關係的人和已關閉的帳號都會以同樣的方式顯示。任何內容都不會離開你的手機。
+# context: row title and list title; the people who were on your Facebook friends list and aren't any more
+Friends no longer on your list	已不在你名單上的朋友
+# context: summary of that row
+People who were on your friends list one time you scrolled it to the end and weren't the next. Tap one to open their profile.	你某次把朋友名單滑到底時還在、下一次卻不在的人。點一下某人即可開啟其個人檔案。
+# context: toast the first time your friends list is kept; %1$d is how many friends are on it
+Hushfacebook kept a copy of your %1$d friends. Next time you scroll the list to its end, it tells you who's no longer on it.	Hushfacebook 已保存你 %1$d 位朋友的副本。下次你把名單滑到底時，它會告訴你誰已不在名單上。
+# context: toast; %1$s is one person's name
+%1$s is no longer on your friends list.	%1$s 已不在你的朋友名單上。
+# context: toast; %1$s is two or three people's names separated by commas
+No longer on your friends list: %1$s.	已不在你的朋友名單上：%1$s。
+# context: toast; %1$s is three people's names separated by commas, %2$d how many other people
+No longer on your friends list: %1$s and %2$d more.	已不在你的朋友名單上：%1$s，以及另外 %2$d 人。
+# context: toast when tapping a person in that list doesn't open their profile
+Their profile can't open here.	無法在這裡開啟其個人檔案。
+# context: shown in place of a person's name when Facebook gave none
+Someone without a name	沒有名字的人
+# context: second line of a person in that list; %1$s is the date they were last seen on your list, %2$s the date they were first missing
+Gone between %1$s and %2$s	在 %1$s 至 %2$s 之間離開
+# context: line above that list before your friends list was ever kept
+No copy of your friends list yet.	還沒有你的朋友名單副本。
+# context: line above that list; %1$s is a date, %2$d how many friends were on the list then
+Your list was last read to its end on %1$s, with %2$d friends.	你的名單上次在 %1$s 被讀到底，共 %2$d 位朋友。
+# context: shown while that list is empty; Keep track of your friends list is the switch's title
+Nobody yet. With Keep track of your friends list on, scroll Profile > Friends > All friends to its end now and then. Anyone who drops off between two of those reads shows up here.	還沒有人。開啟「追蹤你的朋友名單」後，不時把「個人檔案 > 朋友 > 所有朋友」滑到底。在兩次讀取之間消失的人會顯示在這裡。
 # context: switch title under Stories; the stories row at the top of Home shown as round pictures
 Round stories tray	圓形限時動態列
 # context: summary of that switch
@@ -2711,6 +2755,8 @@ Couldn't open Block for this person.	無法為這個人開啟封鎖。
 this person	這個人
 Most viewed on profile Reels	個人檔案 Reels 依觀看次數排序
 A profile's Reels tab lists its most viewed reels first instead of the newest. Off keeps Facebook's order. Only the reels the tab has loaded are sorted, and a reel with no view count stays after the rest.	個人檔案的 Reels 分頁會先列出觀看次數最多的 Reels，而不是最新的。關閉時維持 Facebook 的順序。只會排序分頁已載入的 Reels，沒有觀看次數的 Reels 會排在其餘之後。
+Sort buttons on profile Reels	個人檔案 Reels 排序按鈕
+A profile's Reels tab gets Facebook's own Latest, Most popular and Oldest buttons above its reels, so you can change the order right there. Facebook sorts all of the profile's reels, not only the ones loaded.	個人檔案的 Reels 分頁上方會出現 Facebook 內建的最新、熱門和最舊按鈕，可以直接在那裡改順序。Facebook 會為這個個人檔案的所有 Reels 排序，不只是已載入的。
 Not in this build, so dark mode stays Facebook's dark gray. Morphe Manager doesn't pick it by default. Turn on Expert mode in Manager, choose the %1$s patch and patch again.	此建置版本未包含，所以深色模式仍是 Facebook 的深灰色。Morphe Manager 預設不會選取。請在 Manager 開啟專家模式，選取 %1$s 修補項目並重新修補。
 Cast button on reels	Reels 上的投放按鈕
 Adds a cast button to reels, under Download. It hands the reel to a casting app you have, such as Web Video Caster, which sends it to your TV.	在 Reels 的「下載」按鈕下方加入投放按鈕。它會把 Reel 交給你已安裝的投放應用程式（例如 Web Video Caster），由它傳送到電視。
@@ -2761,6 +2807,10 @@ Switches that are on	已開啟的開關
 Every switch you have on, in one list. Turn one off here and it's off everywhere.	你開啟的所有開關，集中在同一個清單。在這裡關掉一個，它在所有地方都會關閉。
 No switches are on yet.	還沒有開啟任何開關。
 Turned off lately	最近關閉
+# context: one of three order choices above the Switches that are on list; lists the switches in the order the settings page has them (the other two are A to Z and Newest)
+Page order	頁面順序
+# context: the second order choice there; lists the switches alphabetically by their titles
+A to Z	依名稱
 Emoji after the logo	標誌後的表情符號
 An emoji drawn right after the Facebook logo at the top of Home, in its own colors. Leave it blank for none.	在首頁頂端的 Facebook 標誌後面緊接著顯示一個表情符號，保留它自己的顏色。留空則不顯示。
 No emoji after the logo. Type one to show it there.	標誌後沒有表情符號。輸入一個就會顯示在那裡。
@@ -2812,7 +2862,7 @@ Takes the Follow button off the top of a story from someone you don't follow. Ap
 # context: switch title on the Stories page; the reply bar is the row under someone else's story with the repost button, the Send message box and the quick reactions
 Hide the reply bar	隱藏回覆列
 # context: description of that switch; Send message is the text box Facebook shows in that row
-Takes the bar off the bottom of other people's stories, with the repost button, the Send message box and the quick reactions. Applies from the next story you open.	移除別人限時動態底部的那一列，連同轉發按鈕、傳送訊息框和快速心情回應。從你開啟的下一則限時動態開始生效。
+Takes the bar off the bottom of other people's stories, with the repost button, the Send message box and the quick reactions. Swiping up doesn't open the reply sheet either. Applies from the next story you open.	移除別人限時動態底部的那一列，連同轉發按鈕、傳送訊息框和快速心情回應。向上滑動也不會再開啟回覆面板。從你開啟的下一則限時動態開始生效。
 # context: switch title on the Stories page; Up next is the card Facebook shows over the next stories while it counts down before they play
 Hide the Up next card	隱藏「接下來」卡片
 Starts the next stories right away, without the Up next card that counts down over the first one. Applies the next time you open stories.	立即開始播放接下來的限時動態，不再顯示在第一則上倒數的「接下來」卡片。下次開啟限時動態時生效。
@@ -2872,12 +2922,26 @@ Bar opacity	列的不透明度
 How much of their color the see-through bars keep, in percent, from %1$s to %2$s. Lower lets more of the feed and its blur show. Leave it blank for %3$s, or %4$s over the blur.	透明列保留自身顏色的百分比，範圍 %1$s 到 %2$s。數值越低，越能透出動態消息及其模糊效果。留空則使用 %3$s，模糊時使用 %4$s.
 The bars keep %1$s percent of their color, or %2$s percent over the blur. Type a number to change it.	這些列保留百分之 %1$s 的顏色，模糊時保留百分之 %2$s。輸入數字即可變更.
 The see-through bars keep %1$s percent of their color.	透明列保留百分之 %1$s 的顏色.
+# context: row title under Appearance, right under Bar opacity; picks how strongly the see-through top bar and tab bar blur the feed behind them
+Blur strength	模糊強度
+# context: message of that row's number box; %1$s is 0 (no blur), %2$s the most, %3$s the usual amount
+How much the see-through bars blur the feed behind them, in percent of the usual blur, from %1$s, no blur, to %2$s. Leave it blank for %3$s. The blur needs Android 12 or newer.	透明列對其後方動態消息的模糊程度，以一般模糊的百分比計，範圍 %1$s（不模糊）到 %2$s。留空則使用 %3$s。模糊效果需要 Android 12 或更新版本.
+# context: summary of that row while it's blank
+The see-through bars blur the feed behind them the usual amount. Type a number to change it.	透明列以一般程度模糊其後方的動態消息。輸入數字即可變更.
+# context: summary of that row when it's 0
+The see-through bars show the feed behind them sharp, with no blur.	透明列清楚顯示其後方的動態消息，不做模糊.
+# context: summary of that row; %1$s is the number typed
+The see-through bars blur the feed behind them %1$s percent of the usual amount.	透明列以一般程度的百分之 %1$s 模糊其後方的動態消息.
 Tab bar width	分頁列寬度
 Percent of the screen's width, from %1$s to %2$s. The icons grow and shrink with it. Leave it blank for %3$s.	佔螢幕寬度的百分比，範圍 %1$s 到 %2$s。圖示會隨之放大或縮小。留空則使用 %3$s.
 The rounded tab bar is %1$s percent of the screen wide.	圓角分頁列的寬度為螢幕的百分之 %1$s.
 Tab bar height	分頁列高度
 Percent of its full height the rounded tab bar keeps, from %1$s to %2$s, trimmed above and below the icons. Over 100 makes it taller, mostly toward the bottom of the screen. Leave it blank for %3$s.	圓角分頁列保留其完整高度的百分比，範圍 %1$s 到 %2$s，在圖示上方和下方裁切。超過 100 會讓它變高，主要向螢幕底部延伸。留空則使用 %3$s.
 The rounded tab bar keeps %1$s percent of its height.	圓角分頁列保留其高度的百分之 %1$s.
+# context: switch title under Appearance, right under Tab bar height; gives the rounded tab bar a glass look
+Glass tab bar	玻璃分頁列
+# context: description of that switch; Rounded tab bar is the switch a few rows above it, the pill is that rounded tab bar, and the highlight is the faint pill behind the selected tab's icon
+With Rounded tab bar on, the pill gets a light glass edge and a soft shadow, and the highlight behind the tab you're on slides over when you pick another tab.	開啟圓角分頁列後，分頁列會有明亮的玻璃邊緣和柔和的陰影，目前分頁後面的醒目標示會滑到你選的分頁上.
 # context: title of a row under About that picks how long a dot marks settings an update added
 Mark new settings	標記新設定
 # context: choice in that row; the dot goes once the page holding the setting is left
@@ -3171,8 +3235,8 @@ Adds Facebook chats to Android's share menu. A photo or video you share there is
 Share to Facebook chats is off.	分享到 Facebook 聊天已關閉。
 Nothing in it to send.	沒有可傳送的內容。
 Couldn't save it to your gallery.	無法儲存到圖庫。
-Copied and saved. Pick a chat.	已複製並儲存。請選擇聊天。
-In your gallery now. Pick a chat.	已在圖庫中。請選擇聊天。
+Copied and saved. Paste and attach in a chat.	已複製並儲存。請在聊天中貼上並加入附件。
+Saved to your gallery. Attach it in a chat.	已儲存到圖庫。請在聊天中加入附件。
 Copied. Pick a chat and paste it.	已複製。選擇聊天後貼上。
 Open your chats to pick one.	開啟聊天清單選擇一個。
 Post date after the caption	發佈日期放在說明後
@@ -3189,8 +3253,102 @@ Open a chat, then come back here to give it a color of its own.	先開啟一個�
 %1$s, the last chat you opened, takes the chat background above. Type a color code to give it its own.	%1$s 是你最近開啟的聊天，使用上方的聊天背景。輸入色碼即可為它設定專屬顏色。
 %1$s, the last chat you opened, is %2$s.	%1$s 是你最近開啟的聊天，顏色為 %2$s。
 Type one color code, or two for a fade from top to bottom.	輸入一個色碼，或輸入兩個以從上到下漸變。
+Hide the AI content label on reels	隱藏 Reels 的 AI 內容標籤
+Takes the "AI content" or "AI info" label off reels Facebook marks as made with AI. A change shows from the next reel.	移除 Facebook 標示為使用 AI 製作的 Reels 上的「AI 內容」或「AI 資訊」標籤。從下一則 Reels 起生效。
+The %1$s row will be set to %2$s.	%1$s 將設為 %2$s。
+The %1$s row will go back to its default.	%1$s 將恢復為預設值。
+Save files to Downloads	將檔案儲存到下載資料夾
+A PDF, document or other file you download from a post goes to your phone's Downloads folder, where a file manager can open it. Off, Facebook keeps it where no file manager can reach it.	你從貼文下載的 PDF、文件或其他檔案會存到手機的下載資料夾，檔案管理工具可以開啟它。關閉時，Facebook 會把它放在檔案管理工具無法存取的地方。
+Hide hashtags in reel captions	隱藏 Reels 說明中的主題標籤
+Takes the hashtags off reel captions, like the block of tags at the end. A hashtag that's part of a sentence stays. A change shows from the next reel.	移除 Reels 說明中的主題標籤，例如結尾的一串標籤。句子中的主題標籤會保留。從下一則 Reels 起生效。
+Keep the keyboard closed when comments open	開啟留言時不彈出鍵盤
+Comments open without the keyboard popping up, even on a post with no comments yet. Tap the comment box when you want to write.	開啟留言時不會彈出鍵盤，即使貼文還沒有留言也一樣。想留言時點一下留言框。
+Post text doesn't open comments	點貼文文字不開啟留言
+A tap on a post's text no longer opens its comments. The Comment button still does.	點貼文的文字不再開啟留言。留言按鈕照常開啟。
+Settings language	設定語言
+Same as Facebook	與 Facebook 相同
+Show feed reels uncropped	動態消息中的 Reels 不裁切
+Reels in your feed show the whole picture at their own shape, instead of cut down to Facebook's frame. Reels drawn after a change pick it up.	動態消息中的 Reels 會以原本比例顯示完整畫面，不再被裁成 Facebook 的框。變更後繪製的 Reels 才會生效。
+Remix this reel	混剪這則 Reel
+Hold the profile tab for Activity log	長按個人檔案分頁開啟動態紀錄
+Press and hold the profile tab to open your Activity log instead of switching accounts. On accounts with a Menu tab in its place, that tab does it. You can still switch accounts from the Menu.	長按個人檔案分頁會開啟你的動態紀錄，而不是切換帳號。在該位置顯示選單分頁的帳號上，由選單分頁來做。你仍可以在選單中切換帳號.
+React to this comment?	要對這則留言留下心情嗎？
+Hide reactions on a held comment	長按留言時隱藏心情
+Hide Reply on a held comment	長按留言時隱藏回覆
+Hide Copy on a held comment	長按留言時隱藏複製
+Hide Report on a held comment	長按留言時隱藏檢舉
+Hide the Hide comment option	隱藏「隱藏留言」選項
+Holding a comment no longer shows the row of reactions above it. Like under the comment still works.	長按留言時，上方不再顯示心情列。留言下方的讚照常可用。
+Holding a comment no longer offers Reply. The Reply under the comment stays.	長按留言時不再提供回覆。留言下方的回覆按鈕保留。
+Holding a comment no longer offers Copy.	長按留言時不再提供複製。
+Holding a comment no longer offers Report comment or Report to group admins.	長按留言時不再提供檢舉留言或向社團管理員檢舉。
+Holding a comment no longer offers Hide comment. A held comment left with nothing to offer does nothing at all.	長按留言時不再提供隱藏留言。沒有任何選項可提供的留言，長按後什麼也不會發生。
+Hide Send message under posts	隱藏貼文下方的傳送訊息
+The Messenger Send message bar some posts get after a moment, under the post and over its reactions, goes away. Like, Comment, Share and Send stay.	部分貼文過一會兒會在貼文下方、心情上方出現 Messenger 的傳送訊息列，它會消失。讚、留言、分享和傳送保留。
+App icon	應用程式圖示
+Facebook's own	Facebook 原版
+Hushfacebook white on black	Hushfacebook 黑底白字
+Hushfacebook black on white	Hushfacebook 白底黑字
+White on black	黑底白字
+Black on white	白底黑字
+As patched	修補時的樣子
+The icon Morphe drew when you patched. Another pick shows once you leave Facebook.	修補時 Morphe 繪製的圖示。選擇其他圖示後，離開 Facebook 就會顯示。
+%1$s. It shows once you leave Facebook, and you may need to add it to your home screen again from the app drawer.	%1$s。離開 Facebook 後就會顯示，你可能需要從應用程式匣重新將它加入主畫面。
+Pick the app icon	選擇應用程式圖示
+Hide stories from people	隱藏個人的限時動態
+Shows only the stories of Pages you follow in the Stories tray, without people's stories. Your own story stays. Applies when Facebook next loads the tray.	限時動態橫幅只顯示你追蹤的粉絲專頁的限時動態，不含個人的限時動態。你自己的限時動態會保留。從 Facebook 下次載入橫幅起生效。
+Times on the story seek bar	限時動態進度列上的時間
+With Seek bar on stories on, the time so far and the story's length show at the right end of the bar, like 0:03 / 0:15.	開啟「限時動態上的進度列」後，已播放時間和限時動態長度會顯示在進度列右端，例如 0:03 / 0:15.
+Hide posts older than	隱藏發布超過指定時間的貼文
+12 hours	12 小時
+1 week	1 週
+Posts stay however old they are.	無論發布多久，都會保留貼文。
+Hides posts older than %1$s, going by when each one was posted. Ads stay.	依每則貼文的發布時間，隱藏發布超過 %1$s 的貼文。廣告會保留。
+The feed won't hide posts for how old they are.	動態消息不會依發布時間隱藏貼文。
+The feed will hide posts older than %1$s.	動態消息將隱藏發布超過 %1$s 的貼文。
+Open the full post menu	開啟完整的貼文選單
+A post's 3-dot menu shows all its rows on the first tap, with no extra step to reach the rest.	貼文的三點選單在第一次點按時就顯示所有項目，不必多走一步才能看到其餘項目。
+Ask before adding or following from a profile	從個人檔案加朋友或追蹤前先詢問
+A tap on Add friend, Follow or Like at the top of a profile or Page asks first, and only Continue goes ahead.	點按個人檔案或粉絲專頁頂端的「加朋友」「追蹤」或「讚」會先詢問，只有點「繼續」才會執行。
+Send a friend request?	要送出交友邀請嗎？
+Like or unlike this Page?	要對這個粉絲專頁按讚還是收回讚？
+# context: switch title under News feed; Meta Verified is Meta's paid subscription, keep its name; the profile menu is the one behind the three dots on your own profile
+Hide Meta Verified in your profile menu	在個人檔案選單中隱藏 Meta Verified
+# context: summary of that switch; Show your profile is verified is the row Facebook shows in that menu, use Facebook's own words for it in this language
+Takes Show your profile is verified, Meta Verified's offer, out of the menu behind the three dots on your own profile.	從你自己個人檔案的三個點選單中移除 Meta Verified 的推廣「顯示你的個人檔案已驗證」。
+# context: switch title under News feed; professional mode is Facebook's mode for creators, use Facebook's own name for it in this language
+Hide professional mode in your profile menu	在個人檔案選單中隱藏專業模式
+# context: summary of that switch; Turn on professional mode and Turn off professional mode are rows Facebook shows in that menu, use Facebook's own words for them in this language
+Takes Turn on professional mode out of the menu behind the three dots on your own profile. Turn off professional mode stays.	從你自己個人檔案的三個點選單中移除「開啟專業模式」。「關閉專業模式」會保留。
+Search inside profiles and Pages	在個人檔案和粉絲專頁內搜尋
+The search button at the top of a profile or Page searches only that profile or Page, so you can find its older posts without scrolling.	個人檔案或粉絲專頁頂端的搜尋按鈕只會在該頁面內搜尋，不用捲動就能找到較早的貼文。
+Plain emoji in comments	留言中使用一般表情符號
+The sticker button in the comment box opens plain emoji in place of Facebook's stickers. A tap types the emoji into your comment, and nothing is sent until you tap Send.	留言框的貼圖按鈕會開啟一般表情符號，而不是 Facebook 的貼圖。點一下就會把表情符號輸入到你的留言裡，在你點傳送之前不會送出任何內容。
+Hide stickers in comments	隱藏留言中的貼圖
+The comment box loses its sticker and avatar buttons, and the panel its GIF button opens has no stickers in it, so a stray tap can't post one. With Plain emoji in comments on, the sticker button stays and opens the emoji.	留言框不再顯示貼圖和虛擬分身按鈕，GIF 按鈕開啟的面板裡也沒有貼圖，誤點不會送出貼圖。開啟「留言中使用一般表情符號」後，貼圖按鈕會保留並開啟表情符號。
+Facebook was closed. Import the file again.	Facebook 已關閉。請重新匯入檔案。
+Hide suggested groups in Discover	隱藏「探索」中的推薦社團
+Leaves the Groups tab's Discover page empty, so there's no suggested group to tap by mistake.	讓社團分頁的「探索」頁面保持空白，就不會誤點推薦社團。
+No dot or count on this tab, or by the arrow next to your name at the top of Menu. Menu still shows what's new when you open it.	此分頁和選單頂端你名字旁的箭頭上不顯示圓點或數字。開啟選單時仍會顯示新內容。
+Hide Message on profiles	隱藏個人檔案上的訊息
+Takes the Message button off the top of profiles and Pages, Send a message included. Applies the next time you open a profile.	從個人檔案和粉絲專頁頂端移除訊息按鈕，包括傳送訊息。從下次開啟個人檔案起生效。
+Hide Add friend on profiles	隱藏個人檔案上的加朋友
+Takes Add friend off the top of profiles of people you can send a request to. Friends, Requested and Respond stay. Applies the next time you open a profile.	從可以傳送交友邀請的對象的個人檔案頂端移除加朋友。朋友、已送出邀請和回覆保留。從下次開啟個人檔案起生效。
+Hide Follow on profiles and Pages	隱藏個人檔案和粉絲專頁上的追蹤
+Takes the Follow button off the top of profiles and Pages, Following included. A Page's Like stays. Applies the next time you open a profile.	從個人檔案和粉絲專頁頂端移除追蹤按鈕，包括追蹤中。粉絲專頁的讚保留。從下次開啟個人檔案起生效。
+# context: number row title under News feed, right under Hide profile pictures on posts; sets how big the picture at the top of posts is
+Picture size on posts	貼文大頭貼大小
+The profile picture at the top of posts, in dp, from %1$s to %2$s. Facebook draws it at one of its own sizes, so a size in between goes to the nearest one. Leave it blank for %3$s.	貼文頂端的大頭貼大小，單位為 dp，範圍 %1$s 到 %2$s。Facebook 只按自己的幾種尺寸繪製，所以介於中間的大小會取最接近的一種。留空則使用 %3$s.
+Pictures on posts show at %1$s dp.	貼文上的大頭貼顯示為 %1$s dp.
+# context: switch title under News feed, right under Picture size on posts; draws profile pictures as rounded squares
+Square profile pictures	方形大頭貼
+Draws the profile pictures on posts and comments as rounded squares, the shape Facebook gives a Page's picture. A change shows on the posts and comments drawn after it.	把貼文和留言中的大頭貼畫成圓角方形，也就是 Facebook 給粉絲專頁大頭貼用的形狀。變更會顯示在之後載入的貼文和留言上.
+# context: number row title under Comments and writing, right under Hide profile pictures in comments; sets how big the picture beside comments is
+Picture size on comments	留言大頭貼大小
+The profile picture beside comments, in dp, from %1$s to %2$s. Facebook draws it at one of its own sizes, so a size in between goes to the nearest one, and replies' pictures follow in proportion. Leave it blank for %3$s.	留言旁邊的大頭貼大小，單位為 dp，範圍 %1$s 到 %2$s。Facebook 只按自己的幾種尺寸繪製，所以介於中間的大小會取最接近的一種，回覆中的大頭貼也會按比例變化。留空則使用 %3$s.
+Pictures beside comments show at %1$s dp.	留言旁邊的大頭貼顯示為 %1$s dp.
 
-# Additional Nivqo Traditional Chinese translations
+# Nivqo additional Traditional Chinese translations
 Shows your phone's own emoji instead of Facebook's. Reactions and stickers don't change. Restart Facebook to see the change.	使用手機系統的 Emoji 取代 Facebook 內建 Emoji，表情反應與貼圖不變。變更後請重新啟動 Facebook。
 Videos, reels, stories and music wait for your tap instead of playing by themselves. Facebook's own Autoplay setting shows Off while this is on.	影片、錄影、故事和音樂都等待著你們的音樂,而不是自己演奏。Facebook的自動播放設定在開機時播放。
 With the switch above on, after you play one reel, the reels you swipe to play on their own. The feed, Watch and stories always wait.	開啟上面的開關,玩完一盤後,你就可以自己玩的一盤。種子、觀察和故事總是等待。

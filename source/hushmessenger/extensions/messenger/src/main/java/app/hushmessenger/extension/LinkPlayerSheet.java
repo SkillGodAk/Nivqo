@@ -46,16 +46,25 @@ import android.widget.TextView;
  * button and the open-in-the-app button around them.
  *
  * <p>The frame gets a jar of its own that's emptied when the window opens and again when it closes, refuses
- * third-party cookies, keeps nothing on disk, and has storage, files, content and location all turned off. The
- * privacy host is tried first, and the ordinary one only if that fails to load, which happens on a phone or a router
- * that blocks the privacy host by name. If the second try fails too the window closes and the link goes on to the app
- * it belongs to, so a tap is never swallowed by a frame that stayed blank.
+ * third-party cookies, keeps nothing on disk, and has files, content and location all turned off. Page storage is on,
+ * since TikTok's embed shows only "Server error" without it (#246), and it goes out with the jar. The privacy host is
+ * tried first, and the ordinary one only if that fails to load, which happens on a phone or a router that blocks the
+ * privacy host by name. If the second try fails too the window closes and the link goes on to the app it belongs to,
+ * so a tap is never swallowed by a frame that stayed blank. Only the page itself failing counts: an embed fetches a
+ * lot for itself, and some of that failing is ordinary.
  */
 final class LinkPlayerSheet {
     /** How long the buttons stay up after a tap while the video is playing. */
     static final long FADE_MS = 2000;
     /** How often the frame is asked where the video is up to. */
     static final long POLL_MS = 500;
+    /** How long a framed embed gets to start before the window reads how its video is doing, for a problem report. */
+    static final long CHECK_MS = 8000;
+    /** How often a framed embed is asked, until then, whether its page came up with no video in it (#269). */
+    static final long WATCH_MS = 1000;
+    private static final int MAX_CHECK_CHARS = 80;
+    /** The last such reading, "Facebook: 400x225, 3 s in, ready 4, 80 frames, 0 dropped", or empty. */
+    private static volatile String lastCheck = "";
     static final int FADE_ANIMATION_MS = 220;
 
     /** YouTube's own player states. Anything else means it isn't playing and isn't finished. */
@@ -91,6 +100,8 @@ final class LinkPlayerSheet {
 
     /** How many times a page has been put in the frame, which stays at one across a full-screen round trip. */
     int loads;
+    /** How many times the framed embed has been asked whether it has a video, since the page went in. */
+    int watches;
     int state = -1;
     String videoTitle = "";
     boolean fullScreen;
@@ -168,6 +179,8 @@ final class LinkPlayerSheet {
     private View card() {
         LinearLayout root = new LinearLayout(context);
         this.root = root;
+        // Its buttons sit in a sheet over Messenger, so Invisible buttons lists them with HushMessenger's own (#191).
+        InvisibleButtons.ownView(root);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(16), dp(16), dp(16));
 
@@ -213,11 +226,19 @@ final class LinkPlayerSheet {
     private WebView buildFrame() {
         WebView web = new WebView(context);
         web.setBackgroundColor(Color.BLACK);
+        // The frame takes every touch once Hush's buttons have faded, so the frame is where a tap brings them back
+        // (#246). YouTube plays only through those buttons, so a tap there is only that. The other three embeds keep
+        // their own buttons inside the frame, so the touch goes on to them as well.
+        web.setOnTouchListener((touched, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) showButtons();
+            return embed.ownControls;
+        });
         WebSettings settings = web.getSettings();
-        // The embeds are scripts, so this one has to be on. Everything a script could keep or reach is not.
+        // The embeds are scripts, so this one has to be on. Their page storage is on too, since TikTok's won't start
+        // without it, and the jar empties it with the cookies. Everything else a script could keep or reach is off.
         settings.setJavaScriptEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setDomStorageEnabled(false);
+        settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -240,13 +261,17 @@ final class LinkPlayerSheet {
                 // a tap. Everything the embed loads for itself is left alone, and a tap goes to the app it belongs to.
                 if (request == null) return false;
                 if (!request.isForMainFrame() || onEmbedHost(request.getUrl())) return false;
+                android.util.Log.w("HushMessenger", LinkPlayer.KEY + ": the page moved to " + where(request.getUrl())
+                    + ", so the link goes to the app");
                 handOff(request.getUrl());
                 return true;
             }
 
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                // YouTube's embed is a frame inside Hush's own page, so its failure is the one that matters there.
-                if (request != null && !request.isForMainFrame() && !onEmbedHost(request.getUrl())) return;
+                // Called for everything the page fetches, so only the page itself failing closes the window.
+                if (request == null || !isThePage(request.getUrl(), request.isForMainFrame())) return;
+                android.util.Log.w("HushMessenger", LinkPlayer.KEY + ": " + where(request.getUrl()) + " didn't load ("
+                    + (error == null ? "no reason given" : error.getErrorCode() + " " + error.getDescription()) + ")");
                 loadFailed();
             }
         });
@@ -259,6 +284,24 @@ final class LinkPlayerSheet {
         return !host.isEmpty() && host.equals(LinkPlayer.host(Uri.parse(currentHost())));
     }
 
+    /**
+     * Whether a load that failed is the page the window is showing, rather than one of the scripts, pictures, logging
+     * calls and stream pieces it fetches for itself (#246). That's the main frame, or for YouTube and Facebook, whose
+     * page is Hush's own wrapper, the embed frame the wrapper holds.
+     */
+    boolean isThePage(Uri target, boolean mainFrame) {
+        if (mainFrame) return true;
+        if (!embed.framed || target == null) return false;
+        Uri page = Uri.parse(onFallback && embed.fallbackPage != null ? embed.fallbackPage : embed.page);
+        return onEmbedHost(target) && TextUtils.equals(page.getPath(), target.getPath());
+    }
+
+    /** Only the kind of link and its site go in the log, since the rest of it is from a chat. */
+    private static String where(Uri target) {
+        if (target == null) return "a page";
+        return target.getScheme() + "://" + LinkPlayer.host(target);
+    }
+
     /** The host the frame is pointed at, which is the ordinary YouTube one once the privacy host has failed. */
     String currentHost() {
         return onFallback && embed.fallbackPage != null ? LinkPlayer.YOUTUBE_FALLBACK_HOST : embed.host;
@@ -266,7 +309,9 @@ final class LinkPlayerSheet {
 
     private View buildButtons() {
         FrameLayout overlay = new FrameLayout(context);
-        overlay.setOnClickListener(tap -> showButtons());
+        // Over YouTube the buttons take a tap anywhere on the video. Over the other three, only the buttons themselves
+        // do, and the rest goes through to the embed's own play and sound buttons.
+        if (embed.ownControls) overlay.setOnClickListener(tap -> showButtons());
 
         if (embed.ownControls) {
             centre = new ImageView(context);
@@ -325,7 +370,103 @@ final class LinkPlayerSheet {
         loads++;
         sizeStage();
         if (embed.ownControls) frame.loadDataWithBaseURL(currentHost(), youtubeDocument(page), "text/html", "utf-8", null);
-        else frame.loadUrl(page);
+        else if (embed.framed) {
+            frame.loadDataWithBaseURL(currentHost(), frameDocument(page), "text/html", "utf-8", null);
+            watches = 0;
+            handler.postDelayed(this::watchFrame, WATCH_MS);
+            handler.postDelayed(this::checkVideo, CHECK_MS);
+        } else frame.loadUrl(page);
+    }
+
+    /**
+     * Asks the framed embed whether its page came up with no video in it (#269). Facebook answers a video it won't show
+     * in a frame, one shared with friends only, taken down or kept off other sites, with a "Video Unavailable" page and
+     * no player at all, so the link goes on to the Facebook app, where the viewer's own account can open it.
+     */
+    private void watchFrame() {
+        if (closed || frame == null) return;
+        watches++;
+        frame.evaluateJavascript("hushGone()", this::onFrameAnswer);
+    }
+
+    /** The frame's answer: "true" once its page has loaded with no video, "false" once it has one, null before that. */
+    void onFrameAnswer(String answer) {
+        if (closed) return;
+        if ("true".equals(answer)) {
+            android.util.Log.w("HushMessenger", LinkPlayer.KEY + ": " + embed.platform
+                + "'s frame has no video to play, so the link goes to the app");
+            handOff(link);
+        } else if (!"false".equals(answer) && watches * WATCH_MS < CHECK_MS) {
+            handler.postDelayed(this::watchFrame, WATCH_MS);
+        }
+    }
+
+    /**
+     * Reads how the framed embed's video is doing. Facebook's played with sound over a black box on a phone it showed a
+     * picture on here (#246), so the next report says whether its frames were decoded and not drawn, or never decoded.
+     */
+    private void checkVideo() {
+        if (closed || frame == null) return;
+        frame.evaluateJavascript("hushVideo()", this::onVideoCheck);
+    }
+
+    /** Keeps the reading with only letters, digits, spaces, commas and dots, since the page wrote it. */
+    void onVideoCheck(String reading) {
+        String seen = reading == null ? "" : reading.replaceAll("[^0-9A-Za-z ,.]", "").trim();
+        if (seen.isEmpty() || seen.equals("null")) return;
+        String line = embed.platform + ": " + seen;
+        lastCheck = line.length() > MAX_CHECK_CHARS ? line.substring(0, MAX_CHECK_CHARS) : line;
+    }
+
+    /** The last reading of a framed embed's video for a problem report, or empty when none was read. */
+    static String reportLine() {
+        return lastCheck;
+    }
+
+    static void forgetCheck() {
+        lastCheck = "";
+    }
+
+    /**
+     * A black page of Hush's own holding [page] in a frame the full size of the player. The address carries the shared
+     * link, whose quote marks Uri.encode leaves alone, so it goes in escaped. The page shares the embed's site, so its
+     * script can reach into the frame.
+     *
+     * <p>hushFit (#246): Facebook's plugin sizes the box its video sits in from the video's shape (a padding-bottom of
+     * width times height over width) and pins it to the top of the frame, so a box shorter than the player left a grey
+     * strip under it and the picture sat high, and a taller one was cut off. The video fills that box and letterboxes
+     * itself, so making the box exactly as tall as the frame centers the picture in the whole player. It's checked on
+     * load and every half second, since the plugin builds its box late and may build it again.
+     *
+     * <p>hushVideo reads the frame's video: its size, how far in it is, and how many of its frames were drawn or dropped.
+     *
+     * <p>hushGone (#269) says whether the frame's page loaded with no video in it. Facebook writes its player into the
+     * page it serves, so once that page has loaded, no video means it put up "Video Unavailable" instead.
+     */
+    static String frameDocument(String page) {
+        return "<!doctype html><html><head><meta charset='utf-8'>"
+            + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            + "<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}"
+            + "iframe{border:0;width:100%;height:100%;display:block}</style></head><body>"
+            + "<iframe id='f' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen src='"
+            + TextUtils.htmlEncode(page) + "'></iframe>"
+            + "<script>function hushFit(){try{var d=document.getElementById('f').contentDocument,"
+            + "v=d&&d.querySelector('video');if(!v)return;var w=d.defaultView,h=d.documentElement.clientHeight;"
+            + "for(var e=v.parentElement;e&&e!==d.body;e=e.parentElement){var fit=e.hasAttribute('data-hush-fit');"
+            + "if(!fit&&!(parseFloat(w.getComputedStyle(e).paddingBottom)>0))continue;"
+            + "if((fit||Math.abs(e.getBoundingClientRect().height-h)>1)&&e.style.getPropertyValue('height')!=='100vh'){"
+            + "e.setAttribute('data-hush-fit','');e.style.setProperty('padding-bottom','0','important');"
+            + "e.style.setProperty('height','100vh','important');}return;}}catch(x){}}"
+            + "document.getElementById('f').addEventListener('load',hushFit);setInterval(hushFit,500);"
+            + "var hushLoaded=false;document.getElementById('f').addEventListener('load',function(){hushLoaded=true;});"
+            + "function hushGone(){try{if(!hushLoaded)return null;var d=document.getElementById('f').contentDocument;"
+            + "return d?!d.querySelector('video'):null;}catch(x){return null;}}"
+            + "function hushVideo(){try{var d=document.getElementById('f').contentDocument,"
+            + "v=d&&d.querySelector('video');if(!v)return 'no video';"
+            + "var q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;"
+            + "return v.videoWidth+'x'+v.videoHeight+', '+Math.round(v.currentTime)+' s in, ready '+v.readyState"
+            + "+(q?', '+q.totalVideoFrames+' frames, '+q.droppedVideoFrames+' dropped':'');"
+            + "}catch(e){return 'not readable';}}</script></body></html>";
     }
 
     /**
@@ -410,6 +551,8 @@ final class LinkPlayerSheet {
     void showButtons() {
         if (buttons == null) return;
         handler.removeCallbacks(this.fade);
+        // A fade already under way would carry on over the alpha set here and hide the buttons again (#246).
+        buttons.animate().cancel();
         fadeWaiting = false;
         buttons.setAlpha(1f);
         buttons.setVisibility(View.VISIBLE);
@@ -423,12 +566,13 @@ final class LinkPlayerSheet {
     private void keepButtons() {
         if (buttons == null) return;
         handler.removeCallbacks(this.fade);
+        buttons.animate().cancel();
         fadeWaiting = false;
         buttons.setAlpha(1f);
         buttons.setVisibility(View.VISIBLE);
     }
 
-    private final Runnable fade = new Runnable() {
+    final Runnable fade = new Runnable() {
         @Override public void run() {
             fadeWaiting = false;
             if (closed || buttons == null) return;
@@ -497,12 +641,22 @@ final class LinkPlayerSheet {
         handOff(link);
     }
 
-    /** Closes the player and opens [target] the way the chat would have without the switch. */
+    /** Closes the player and opens [target] in its site's app when the phone has it, or the way the chat would have. */
     void handOff(Uri target) {
         close();
+        Intent open = new Intent(Intent.ACTION_VIEW, target == null ? link : target);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent inApp = LinkPlayer.inApp(context.getPackageManager(), open);
+        if (inApp != null) {
+            try {
+                context.startActivity(inApp);
+                return;
+            } catch (android.content.ActivityNotFoundException | SecurityException refused) {
+                android.util.Log.w("HushMessenger", LinkPlayer.KEY + ": " + inApp.getPackage()
+                    + " didn't take the link, so it goes to whatever the phone picks");
+            }
+        }
         try {
-            Intent open = new Intent(Intent.ACTION_VIEW, target == null ? link : target);
-            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(open);
         } catch (RuntimeException noApp) {
             Settings.hookFailedPrivately(LinkPlayer.KEY, "Nothing on the phone opens that link", noApp);

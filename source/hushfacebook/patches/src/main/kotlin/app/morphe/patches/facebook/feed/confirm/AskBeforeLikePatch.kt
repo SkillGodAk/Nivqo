@@ -105,6 +105,19 @@ internal const val PLUGIN_FOOTER_TRACE = "LikeButtonFeedUFIFooterItemPlugin.onRe
 internal const val REEL_LIKE_NAME = "LikeButtonComponent"
 internal const val COMMENT_LIKE_TRACE = "LikePluginUtil.onReactionLikeClicked"
 internal const val INLINE_COMMENT_LIKE_TRACE = "InlineCommentActionsComponentSpec.onReactionLikeClicked"
+internal const val COMMENT_REACTION_TRACE = "CommentGlimpsePresenter.onReactionSelected"
+internal const val SHEET_REACTION_TRACE =
+    "CommentBottomSheetFragment.CommentBottomSheetComponentSpec.FeedInlineActionCallback.onReactionSelected"
+
+/** The trace names of the reaction bars a held comment opens: the glimpse's, then the comment sheet's. */
+internal val COMMENT_REACTION_TRACES = listOf(COMMENT_REACTION_TRACE, SHEET_REACTION_TRACE)
+
+/** What the comment sheet's reaction sender logs when the reaction picked is the one already there. */
+internal const val REACTION_MUTATE = ".ReactionMutateListener.onReactionMutate"
+
+/** The sender's cast of the action it sends a comment's reaction through. */
+internal const val COMMENT_REACTION_ACTION =
+    "null cannot be cast to non-null type com.facebook.feedback.comments.actionhandlers.api.ICommentReactionSelectedAction"
 internal const val REEL_FOLLOW_LOG = "Missing ShortFormVideoContext. Cannot follow profile."
 internal const val POST_FOLLOW_EVENT = "story_header_follow_profile"
 internal const val FOLLOW_LINK = "FollowProfileActionLink"
@@ -123,6 +136,7 @@ internal const val POST_FOLLOW = 9
 internal const val POST_ATTACHMENT_FOLLOW = 10
 internal const val STORY_REACTION = 11
 internal const val STORY_SINGLE_REACTION = 12
+internal const val COMMENT_REACTION = 13
 
 private const val VIEW = "Landroid/view/View;"
 private const val SESSION = "Lcom/facebook/auth/usersession/FbUserSession;"
@@ -169,18 +183,21 @@ internal data class LikeHandler(val kind: Int, val method: Method, val arm: Arm?
  * Asks "Like or unlike this post?" before a tap on Like goes through, with a switch each for posts,
  * reels and comments (#437, #443), "Follow or unfollow this account?" before a tap on Follow in a
  * post or beside a reel, with a switch each for posts and reels (#477), and "React to this story?"
- * before a tap on a reaction at the bottom of a story, which pauses the story while it's up (#502).
+ * before a tap on a reaction at the bottom of a story, which pauses the story while it's up (#502),
+ * and before Add friend, Follow or a Page's Like at the top of a profile or Page (#564, in
+ * ProfileActions.kt).
  *
- * In the default selection with all six switches off, so nothing changes until one is turned on.
- * A build missing a Follow or story reaction handler keeps the Like questions and warns.
+ * In the default selection with all seven switches off, so nothing changes until one is turned on.
+ * A build missing a Follow, story reaction or profile handler keeps the Like questions and warns.
  */
 @Suppress("unused")
 val askBeforeLikePatch = patch(
     name = "Ask before a like",
     description = "Switches that make a tap on Like under a post, beside a reel or under a comment, on Follow in a " +
-        "post or beside a reel, or on a reaction at the bottom of a story, ask first, and only Continue goes ahead, " +
-        "so a stray tap doesn't like, follow or react. The story waits while the question is up. All six start off. " +
-        "Turn them on in Hushfacebook settings > News feed, Reels and Watch, Stories, and Comments and writing.",
+        "post or beside a reel, on Add friend, Follow or Like at the top of a profile or Page, or on a reaction at " +
+        "the bottom of a story, ask first, and only Continue goes ahead, so a stray tap doesn't like, follow, add " +
+        "or react. The story waits while the question is up. All seven start off. Turn them on in Hushfacebook " +
+        "settings > News feed, Reels and Watch, Stories, and Comments and writing.",
 ) {
     // Feed holds 15 already. A like is public, so the guard sits with the other switches that keep a
     // stray tap or a glance from showing up for someone else.
@@ -200,6 +217,23 @@ val askBeforeLikePatch = patch(
             askBeforeStoryReaction()
         } catch (exception: PatchException) {
             patchLog.warning("${exception.message}, so a story reaction goes through without asking.")
+        }
+        try {
+            askBeforeProfileAction()
+        } catch (exception: PatchException) {
+            patchLog.warning("${exception.message}, so a tap on Add friend, Follow or Like at the top of a profile goes through without asking.")
+        }
+        for (trace in COMMENT_REACTION_TRACES) {
+            try {
+                askBeforeCommentReaction(trace)
+            } catch (exception: PatchException) {
+                patchLog.warning("${exception.message}, so a reaction picked there on a held comment goes through without asking.")
+            }
+        }
+        try {
+            askBeforeCommentReactionSend()
+        } catch (exception: PatchException) {
+            patchLog.warning("${exception.message}, so a reaction picked on a held comment in a reel's comments goes through without asking.")
         }
         enableStatus("askBeforeLike")
     }
@@ -445,6 +479,46 @@ internal fun BytecodePatchContext.followHandlers(): List<LikeHandler> {
     if (handlers.map { descriptorOf(it.method) }.toSet().size != handlers.size) refuse("two kinds of Follow share a handler")
     return handlers
 }
+
+/** A Kotlin lambda of one argument, merged with others or not: invoke(Object) returning Object. */
+internal fun isOneArgumentLambda(method: Method) =
+    method.name == "invoke" && method.returnType == OBJECT && method.parameterTypes.map(Any::toString) == listOf(OBJECT)
+
+/**
+ * The reaction picked on the bar a held comment opens (#443), found by [trace], one of
+ * [COMMENT_REACTION_TRACES]: an arm of a merged lambda that takes what was picked, looks up its
+ * reaction and sends it for the comment. The glimpse over a feed post's comments and the comment
+ * sheet of a group post each have their own. Asks under Ask before liking a comment, as the Like
+ * under the comment does.
+ */
+internal fun BytecodePatchContext.commentReactionHandler(trace: String): LikeHandler {
+    val found = methodsHolding(trace).filter(::isOneArgumentLambda)
+    val method = found.singleOrNull()
+        ?: refuse("expected one lambda holding \"$trace\", found ${found.size}")
+    return LikeHandler(COMMENT_REACTION, method, armIfMerged(method, trace))
+        .also { checkHandler(it, "the comment reaction handler for $trace") }
+}
+
+internal fun BytecodePatchContext.askBeforeCommentReaction(trace: String) = hookAll(listOf(commentReactionHandler(trace)))
+
+/**
+ * The sender a reaction picked on a reel's comment sheet reaches (#443, 588 LX/05J0;->Jsu): the
+ * tray held over a comment there hands its pick straight to it from an animation frame, past both
+ * reaction lambdas. It takes the tray, the logger and the reaction, and sends the reaction for its
+ * comment through the comment reaction action. The group comment sheet's lambda calls it too, so
+ * a Continue there replays the lambda and the sender lets it through.
+ */
+internal fun BytecodePatchContext.commentReactionSender(): LikeHandler {
+    val found = methodsHolding(REACTION_MUTATE).filter { method ->
+        method.returnType == "V" && !AccessFlags.STATIC.isSet(method.accessFlags) && method.parameterTypes.size == 3 &&
+            method.parameterTypes.all { it.startsWith("L") } && holdsString(method, COMMENT_REACTION_ACTION)
+    }
+    val method = found.singleOrNull()
+        ?: refuse("expected one comment reaction sender holding \"$REACTION_MUTATE\", found ${found.size}")
+    return LikeHandler(COMMENT_REACTION, method).also { checkHandler(it, "the comment sheet's reaction sender") }
+}
+
+internal fun BytecodePatchContext.askBeforeCommentReactionSend() = hookAll(listOf(commentReactionSender()))
 
 /** The hook going first in [handler]'s method. */
 internal fun likeHook(handler: LikeHandler): String {

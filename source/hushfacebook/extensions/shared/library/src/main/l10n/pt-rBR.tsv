@@ -518,6 +518,8 @@ Hide sponsored profile posts	Ocultar publicações patrocinadas em perfis
 Hides ads between posts on someone's profile or a Page. Their own posts stay.	Oculta os anúncios entre as publicações no perfil de alguém ou em uma Página. As publicações deles continuam.
 Hide profile notes	Ocultar notas do perfil
 Hides the note bubble that sits on profile pictures. Applies the next time you open a profile.	Oculta o balão de nota que fica sobre as fotos de perfil. Vale a partir da próxima vez que você abrir um perfil.
+Hide the gift button on profiles	Ocultar o botão de presente nos perfis
+Takes the Send a gift button off other people's profiles. Applies the next time you open a profile.	Tira o botão de enviar presente dos perfis de outras pessoas. Vale a partir da próxima vez que você abrir um perfil.
 # context: switch title under News feed; Save is Facebook's own button that keeps a post in your saved items
 Save button under posts	Botão Salvar abaixo das publicações
 # context: summary of that switch; Like, Comment and Share are the buttons under a post
@@ -760,7 +762,7 @@ A tap on Like beside a reel asks first, and only Continue likes or unlikes it.	T
 # context: switch title under Comments and writing; on, a tap on Like under a comment asks first
 Ask before liking a comment	Perguntar antes de curtir um comentário
 # context: summary of that switch
-A tap on Like under a comment asks first, and only Continue likes or unlikes it.	Tocar em Curtir abaixo de um comentário pergunta antes, e só Continuar curte ou descurte.
+A tap on Like under a comment, or a reaction picked on a held comment, asks first, and only Continue goes ahead.	Tocar em Curtir abaixo de um comentário, ou escolher uma reação ao segurar um comentário, pergunta antes, e só Continuar segue em frente.
 # context: the question shown after a tap on Like under a post; Continue goes ahead with the like or unlike, Cancel leaves it
 Like or unlike this post?	Curtir ou descurtir esta publicação?
 # context: the same question for a reel
@@ -1742,6 +1744,10 @@ Leaving Facebook doesn't open the window. Tap Picture-in-picture in a reel's Mor
 Picture-in-picture button	Botão de picture-in-picture
 # context: summary of that switch; "the window" is the small picture-in-picture window
 Shows a small button at the left edge of a reel or video that has the window ready. Tap it to open the window right away. Works with Picture-in-picture on.	Mostra um botão pequeno na borda esquerda de um reel ou vídeo que tem a janela pronta. Toque nele para abrir a janela na hora. Funciona com Picture-in-picture ativado.
+# context: switch title under Picture-in-picture on the Playback page; on, when a reel ends in the small picture-in-picture window, the next reel plays there
+Next reel in the window	Próximo reel na janela
+# context: summary of that switch; "the window" is the small picture-in-picture window
+When a reel in the picture-in-picture window ends, the next reel from Reels plays in the window instead of the same one again. Works with Picture-in-picture on.	Quando um reel na janela de Picture-in-picture termina, o próximo reel do Reels toca na janela em vez do mesmo de novo. Funciona com Picture-in-picture ativado.
 # context: switch title under Playback; on, a video you started keeps its sound after you leave Facebook; also the label of a headphones button in the picture-in-picture window
 Keep playing in the background	Continuar tocando em segundo plano
 Next reel in the background	Próximo reel em segundo plano
@@ -1869,8 +1875,8 @@ Hides the stacked reaction icons in the corner of a comment. The space stays, so
 Hides the number next to the reaction icons on a comment. The icons stay, and a tap on them still opens the list of reactions.	Oculta o número ao lado dos ícones de reação de um comentário. Os ícones continuam lá, e tocar neles ainda abre a lista de reações.
 # context: switch title under Downloads; "Download" is the post menu row "Download to phone" and "post menus" are the three-dot menus under posts
 Download first in post menus	Baixar primeiro nos menus de publicações
-# context: summary of that switch; "Download to phone" and "Save photo" are the menu rows, translate them as elsewhere; "More options" is the title of Facebook's own page, use Facebook's wording
-Moves Download to phone and Save photo from the end of a post's three-dot menu to the start of its options list. Facebook's own top rows stay above them (on photo posts the list is the More options page). A post with nothing to save gets neither.	Move Baixar no celular e Salvar foto do final do menu de três pontos de uma publicação para o início da lista de opções. As linhas do topo do Facebook continuam acima delas (em publicações com fotos, a lista é a página Mais opções). Uma publicação sem nada para salvar não recebe nenhum dos dois.
+# context: summary of that switch; "Download to phone", "Save photo" and "Playback speed" are the menu rows, translate them as elsewhere; "More options" is the title of Facebook's own page, use Facebook's wording
+Moves Download to phone and Save photo out of More options onto the first page of a post's three-dot menu, above Playback speed. A post with nothing to save gets neither.	Move Baixar no celular e Salvar foto de Mais opções para a primeira página do menu de três pontos de uma publicação, acima de Velocidade de reprodução. Uma publicação sem nada para salvar não recebe nenhum dos dois.
 # context: row title under Menu; opens a list of the Menu's tiles to hide, such as Marketplace and Gaming
 Menu tiles to hide	Blocos do menu para ocultar
 # context: title of the list of Menu tiles to hide
@@ -1989,6 +1995,10 @@ A saved video that ends stays on screen instead of opening the next one. Swipe u
 Show saved posts in the row	Mostrar publicações salvas na sequência
 # context: summary of that switch
 A saved post in the row stays on screen instead of being skipped. Swipe up past its end for the next saved video, or down past its top for the one before.	Uma publicação salva na sequência fica na tela em vez de ser pulada. Deslize para cima no fim dela para o próximo vídeo salvo, ou para baixo no topo para o anterior.
+# context: switch title under Reels and Watch; on, a reel opened from a Reels row in the news feed (the strip of reels you scroll sideways) goes on to the next reel in that row instead of a suggested reel
+Play the feed's Reels row in order	Reproduzir em ordem a fileira de reels do feed
+# context: summary of that switch; the feed is Facebook's News Feed, so use Facebook's name for it in your language if you know it
+A reel you open from a Reels row in your feed goes on to the next one in that row when it ends or when you swipe up, instead of a suggested reel. Swipe down to go back one.	Um reel que você abre de uma fileira de reels no seu feed passa para o próximo dessa fileira quando termina ou quando você desliza para cima, em vez de um reel sugerido. Deslize para baixo para voltar ao anterior.
 # context: switch title under Reels and Watch; on, Facebook stops pausing reels and videos to ask "Are you still watching?", which is Facebook's own prompt, so use the wording Facebook shows in this language
 Skip "Are you still watching?"	Pular "Você ainda está assistindo?"
 # context: summary of that switch; reels and videos go on to the next one by themselves
@@ -2030,6 +2040,9 @@ Hides the For you searches Facebook suggests when you open search. Your recent s
 Hide "People you may know" in search	Ocultar “Pessoas que você talvez conheça” na pesquisa
 # context: summary of that switch; recent searches are the user's own past searches, and the suggestions as you type are the ones under the search box while typing
 Hides the People you may know row Facebook shows when you open search. Your recent searches and the suggestions as you type stay.	Oculta a linha de Pessoas que você talvez conheça que o Facebook mostra quando você abre a pesquisa. Suas pesquisas recentes e as sugestões enquanto você digita continuam.
+# context: switch title under News feed; People you may know is the list of friend suggestions Facebook shows in its Friends tab below your friend requests, as in Hide "People you may know"
+Hide "People you may know" in the Friends tab	Ocultar “Pessoas que você talvez conheça” na aba Amigos
+Hides the People you may know list in the Friends tab. Your friend requests stay.	Oculta a lista de Pessoas que você talvez conheça na aba Amigos. Suas solicitações de amizade continuam.
 # context: switch title under Search; on, what the user searches for isn't added to their Facebook search history
 Don't save search history	Não salvar o histórico de pesquisa
 # context: summary of that switch; searches already in the history are the user's own past searches, which stay until the user deletes them
@@ -2287,6 +2300,9 @@ If your patched Facebook includes Badge and logo colors, badges will be Facebook
 If your patched Facebook includes Badge and logo colors, the logo will be Facebook's blue.	Se o seu Facebook com patches incluir Cores dos selos e do logo, o logo ficará no azul do Facebook.
 # context: import preview sentence: the file sets the Badge color row; %1$s is a color code like #2ECC71; "Badge and logo colors" is the patch's name, keep it as translated for that patch
 If your patched Facebook includes Badge and logo colors, badges will be %1$s.	Se o seu Facebook com patches incluir Cores dos selos e do logo, os selos ficarão %1$s.
+If your patched Facebook includes Chat background, chats will keep Facebook's own background.	Se o seu Facebook com patches incluir Fundo das conversas, as conversas manterão o fundo do próprio Facebook.
+If your patched Facebook includes Chat background, chats will show %1$s behind the messages.	Se o seu Facebook com patches incluir Fundo das conversas, as conversas mostrarão %1$s atrás das mensagens.
+If your patched Facebook includes Chat background, chats will fade from %1$s at the top to %2$s at the bottom.	Se o seu Facebook com patches incluir Fundo das conversas, as conversas passarão de %1$s no topo para %2$s embaixo.
 # context: import preview sentence: the file sets the Logo color row; %1$s is a color code like #2ECC71; "Badge and logo colors" is the patch's name, keep it as translated for that patch
 If your patched Facebook includes Badge and logo colors, the logo will be %1$s.	Se o seu Facebook com patches incluir Cores dos selos e do logo, o logo ficará %1$s.
 # context: title of the row that holds a color code for the selected tab's icon and the line over it in the tab bar
@@ -2573,6 +2589,34 @@ Digits only, up to 10. Your own profile shows this number on this phone. Leave i
 Facebook's real number shows. Type digits to show your own.	O número real do Facebook aparece. Digite números para mostrar o seu.
 # context: summary of that row; %1$s is the number typed, already grouped for the language
 Your profile shows %1$s on this phone.	Seu perfil mostra %1$s neste celular.
+# context: switch title under News feed; on, your own Facebook friends list is kept on this phone each time you scroll it to the end, so you can see who is no longer on it
+Keep track of your friends list	Acompanhar sua lista de amigos
+# context: summary of that switch; Profile > Friends > All friends is the path to the list in Facebook, so use Facebook's own names for those screens in your language
+Each time you scroll your own Profile > Friends > All friends list to its end, keeps a copy on this phone and tells you who's no longer on it since the time before. Someone who unfriended you, someone you unfriended and a closed account all show the same way. Nothing leaves your phone.	Sempre que você rola sua própria lista em Perfil > Amigos > Todos os amigos até o fim, uma cópia fica guardada neste celular e você fica sabendo quem não está mais nela desde a vez anterior. Alguém que desfez a amizade com você, alguém com quem você desfez e uma conta encerrada aparecem do mesmo jeito. Nada sai do seu celular.
+# context: row title and list title; the people who were on your Facebook friends list and aren't any more
+Friends no longer on your list	Amigos que não estão mais na sua lista
+# context: summary of that row
+People who were on your friends list one time you scrolled it to the end and weren't the next. Tap one to open their profile.	Pessoas que estavam na sua lista de amigos numa vez em que você a rolou até o fim e não estavam na seguinte. Toque em uma para abrir o perfil dela.
+# context: toast the first time your friends list is kept; %1$d is how many friends are on it
+Hushfacebook kept a copy of your %1$d friends. Next time you scroll the list to its end, it tells you who's no longer on it.	O Hushfacebook guardou uma cópia dos seus %1$d amigos. Da próxima vez que você rolar a lista até o fim, ele diz quem não está mais nela.
+# context: toast; %1$s is one person's name
+%1$s is no longer on your friends list.	%1$s não está mais na sua lista de amigos.
+# context: toast; %1$s is two or three people's names separated by commas
+No longer on your friends list: %1$s.	Não estão mais na sua lista de amigos: %1$s.
+# context: toast; %1$s is three people's names separated by commas, %2$d how many other people
+No longer on your friends list: %1$s and %2$d more.	Não estão mais na sua lista de amigos: %1$s e mais %2$d.
+# context: toast when tapping a person in that list doesn't open their profile
+Their profile can't open here.	O perfil não pode ser aberto aqui.
+# context: shown in place of a person's name when Facebook gave none
+Someone without a name	Alguém sem nome
+# context: second line of a person in that list; %1$s is the date they were last seen on your list, %2$s the date they were first missing
+Gone between %1$s and %2$s	Saiu entre %1$s e %2$s
+# context: line above that list before your friends list was ever kept
+No copy of your friends list yet.	Ainda não há uma cópia da sua lista de amigos.
+# context: line above that list; %1$s is a date, %2$d how many friends were on the list then
+Your list was last read to its end on %1$s, with %2$d friends.	Sua lista foi lida até o fim pela última vez em %1$s, com %2$d amigos.
+# context: shown while that list is empty; Keep track of your friends list is the switch's title
+Nobody yet. With Keep track of your friends list on, scroll Profile > Friends > All friends to its end now and then. Anyone who drops off between two of those reads shows up here.	Ninguém ainda. Com Acompanhar sua lista de amigos ativado, role de vez em quando Perfil > Amigos > Todos os amigos até o fim. Quem sumir entre duas dessas leituras aparece aqui.
 # context: switch title under Stories; the stories row at the top of Home shown as round pictures
 Round stories tray	Bandeja de stories redonda
 # context: summary of that switch
@@ -2593,6 +2637,8 @@ Couldn't open Block for this person.	Não foi possível abrir Bloquear para esta
 this person	essa pessoa
 Most viewed on profile Reels	Mais vistos nos Reels do perfil
 A profile's Reels tab lists its most viewed reels first instead of the newest. Off keeps Facebook's order. Only the reels the tab has loaded are sorted, and a reel with no view count stays after the rest.	A aba Reels de um perfil mostra primeiro os reels mais vistos em vez dos mais recentes. Desativado mantém a ordem do Facebook. Só os reels que a aba já carregou são ordenados, e um reel sem número de visualizações fica depois dos demais.
+Sort buttons on profile Reels	Botões de ordem nos Reels do perfil
+A profile's Reels tab gets Facebook's own Latest, Most popular and Oldest buttons above its reels, so you can change the order right there. Facebook sorts all of the profile's reels, not only the ones loaded.	A aba Reels de um perfil ganha os botões do próprio Facebook Mais recentes, Populares e Mais antigos acima dos reels, para você mudar a ordem ali mesmo. O Facebook ordena todos os reels do perfil, não só os carregados.
 Not in this build, so dark mode stays Facebook's dark gray. Morphe Manager doesn't pick it by default. Turn on Expert mode in Manager, choose the %1$s patch and patch again.	Não faz parte desta versão, então o modo escuro continua no cinza-escuro do Facebook. O Morphe Manager não o escolhe por padrão. Ative o modo especialista no Manager, escolha o patch %1$s e aplique os patches novamente.
 Cast button on reels	Botão de transmitir nos reels
 Adds a cast button to reels, under Download. It hands the reel to a casting app you have, such as Web Video Caster, which sends it to your TV.	Adiciona um botão de transmitir aos reels, abaixo de Baixar. Ele entrega o reel a um app de transmissão que você tenha, como o Web Video Caster, que o envia para sua TV.
@@ -2643,6 +2689,10 @@ Switches that are on	Chaves ativadas
 Every switch you have on, in one list. Turn one off here and it's off everywhere.	Todas as chaves que você ativou, em uma lista. Desative uma aqui e ela fica desativada em todos os lugares.
 No switches are on yet.	Ainda não há chaves ativadas.
 Turned off lately	Desativadas há pouco
+# context: one of three order choices above the Switches that are on list; lists the switches in the order the settings page has them (the other two are A to Z and Newest)
+Page order	Como na página
+# context: the second order choice there; lists the switches alphabetically by their titles
+A to Z	De A a Z
 Emoji after the logo	Emoji depois do logotipo
 An emoji drawn right after the Facebook logo at the top of Home, in its own colors. Leave it blank for none.	Um emoji logo depois do logotipo do Facebook no topo do Início, com as próprias cores. Deixe em branco para não ter nenhum.
 No emoji after the logo. Type one to show it there.	Nenhum emoji depois do logotipo. Digite um para mostrá-lo ali.
@@ -2694,7 +2744,7 @@ Takes the Follow button off the top of a story from someone you don't follow. Ap
 # context: switch title on the Stories page; the reply bar is the row under someone else's story with the repost button, the Send message box and the quick reactions
 Hide the reply bar	Ocultar a barra de resposta
 # context: description of that switch; Send message is the text box Facebook shows in that row
-Takes the bar off the bottom of other people's stories, with the repost button, the Send message box and the quick reactions. Applies from the next story you open.	Tira a barra da parte de baixo dos stories de outras pessoas, com o botão de repostar, a caixa Enviar mensagem e as reações rápidas. Vale a partir do próximo story que você abrir.
+Takes the bar off the bottom of other people's stories, with the repost button, the Send message box and the quick reactions. Swiping up doesn't open the reply sheet either. Applies from the next story you open.	Tira a barra da parte de baixo dos stories de outras pessoas, com o botão de repostar, a caixa Enviar mensagem e as reações rápidas. Deslizar para cima também não abre mais o painel de resposta. Vale a partir do próximo story que você abrir.
 # context: switch title on the Stories page; Up next is the card Facebook shows over the next stories while it counts down before they play
 Hide the Up next card	Ocultar o cartão A seguir
 Starts the next stories right away, without the Up next card that counts down over the first one. Applies the next time you open stories.	Começa os próximos stories na hora, sem o cartão A seguir que faz uma contagem regressiva sobre o primeiro. Vale a partir da próxima vez que você abrir os stories.
@@ -2754,12 +2804,26 @@ Bar opacity	Opacidade das barras
 How much of their color the see-through bars keep, in percent, from %1$s to %2$s. Lower lets more of the feed and its blur show. Leave it blank for %3$s, or %4$s over the blur.	Quanto da cor as barras transparentes mantêm, em porcentagem, de %1$s a %2$s. Um valor menor deixa aparecer mais do feed e do desfoque. Deixe em branco para usar %3$s, ou %4$s sobre o desfoque.
 The bars keep %1$s percent of their color, or %2$s percent over the blur. Type a number to change it.	As barras mantêm %1$s por cento da cor, ou %2$s por cento sobre o desfoque. Digite um número para mudar.
 The see-through bars keep %1$s percent of their color.	As barras transparentes mantêm %1$s por cento da cor.
+# context: row title under Appearance, right under Bar opacity; picks how strongly the see-through top bar and tab bar blur the feed behind them
+Blur strength	Intensidade do desfoque
+# context: message of that row's number box; %1$s is 0 (no blur), %2$s the most, %3$s the usual amount
+How much the see-through bars blur the feed behind them, in percent of the usual blur, from %1$s, no blur, to %2$s. Leave it blank for %3$s. The blur needs Android 12 or newer.	Quanto as barras transparentes desfocam o feed atrás delas, em porcentagem do desfoque normal, de %1$s, sem desfoque, a %2$s. Deixe em branco para usar %3$s. O desfoque precisa do Android 12 ou mais recente.
+# context: summary of that row while it's blank
+The see-through bars blur the feed behind them the usual amount. Type a number to change it.	As barras transparentes desfocam o feed atrás delas no nível normal. Digite um número para mudar.
+# context: summary of that row when it's 0
+The see-through bars show the feed behind them sharp, with no blur.	As barras transparentes mostram o feed atrás delas nítido, sem desfoque.
+# context: summary of that row; %1$s is the number typed
+The see-through bars blur the feed behind them %1$s percent of the usual amount.	As barras transparentes desfocam o feed atrás delas %1$s por cento do normal.
 Tab bar width	Largura da barra de abas
 Percent of the screen's width, from %1$s to %2$s. The icons grow and shrink with it. Leave it blank for %3$s.	Porcentagem da largura da tela, de %1$s a %2$s. Os ícones crescem e encolhem junto. Deixe em branco para usar %3$s.
 The rounded tab bar is %1$s percent of the screen wide.	A barra de abas arredondada ocupa %1$s por cento da largura da tela.
 Tab bar height	Altura da barra de abas
 Percent of its full height the rounded tab bar keeps, from %1$s to %2$s, trimmed above and below the icons. Over 100 makes it taller, mostly toward the bottom of the screen. Leave it blank for %3$s.	Porcentagem da altura total que a barra de abas arredondada mantém, de %1$s a %2$s, cortada acima e abaixo dos ícones. Acima de 100 ela fica mais alta, principalmente em direção à parte de baixo da tela. Deixe em branco para usar %3$s.
 The rounded tab bar keeps %1$s percent of its height.	A barra de abas arredondada mantém %1$s por cento da altura.
+# context: switch title under Appearance, right under Tab bar height; gives the rounded tab bar a glass look
+Glass tab bar	Barra de abas de vidro
+# context: description of that switch; Rounded tab bar is the switch a few rows above it, the pill is that rounded tab bar, and the highlight is the faint pill behind the selected tab's icon
+With Rounded tab bar on, the pill gets a light glass edge and a soft shadow, and the highlight behind the tab you're on slides over when you pick another tab.	Com Barra de abas arredondada ligada, a barra ganha uma borda de vidro clara e uma sombra suave, e o destaque atrás da aba em que você está desliza até a aba que você escolher.
 # context: title of a row under About that picks how long a dot marks settings an update added
 Mark new settings	Marcar configurações novas
 # context: choice in that row; the dot goes once the page holding the setting is left
@@ -3053,8 +3117,8 @@ Adds Facebook chats to Android's share menu. A photo or video you share there is
 Share to Facebook chats is off.	Compartilhar nas conversas do Facebook está desligado.
 Nothing in it to send.	Nada para enviar.
 Couldn't save it to your gallery.	Não deu para salvar na galeria.
-Copied and saved. Pick a chat.	Copiado e salvo. Escolha uma conversa.
-In your gallery now. Pick a chat.	Já está na galeria. Escolha uma conversa.
+Copied and saved. Paste and attach in a chat.	Copiado e salvo. Cole e anexe em uma conversa.
+Saved to your gallery. Attach it in a chat.	Salvo na galeria. Anexe em uma conversa.
 Copied. Pick a chat and paste it.	Copiado. Escolha uma conversa e cole.
 Open your chats to pick one.	Abra suas conversas para escolher uma.
 Post date after the caption	Data da publicação depois da legenda
@@ -3071,3 +3135,97 @@ Open a chat, then come back here to give it a color of its own.	Abra uma convers
 %1$s, the last chat you opened, takes the chat background above. Type a color code to give it its own.	%1$s, a última conversa que você abriu, usa o fundo das conversas acima. Digite um código de cor para dar a ela uma cor própria.
 %1$s, the last chat you opened, is %2$s.	%1$s, a última conversa que você abriu, está %2$s.
 Type one color code, or two for a fade from top to bottom.	Digite um código de cor, ou dois para uma transição de cima para baixo.
+Hide the AI content label on reels	Ocultar o rótulo de conteúdo de IA nos reels
+Takes the "AI content" or "AI info" label off reels Facebook marks as made with AI. A change shows from the next reel.	Tira o rótulo "Conteúdo de IA" ou "Informações de IA" dos reels que o Facebook marca como feitos com IA. A mudança aparece a partir do próximo reel.
+The %1$s row will be set to %2$s.	A linha %1$s será %2$s.
+The %1$s row will go back to its default.	A linha %1$s voltará ao padrão.
+Save files to Downloads	Salvar arquivos em Downloads
+A PDF, document or other file you download from a post goes to your phone's Downloads folder, where a file manager can open it. Off, Facebook keeps it where no file manager can reach it.	Um PDF, documento ou outro arquivo que você baixar de uma publicação vai para a pasta Downloads do celular, onde um gerenciador de arquivos pode abrir o arquivo. Desativado, o Facebook guarda o arquivo onde nenhum gerenciador de arquivos alcança.
+Hide hashtags in reel captions	Ocultar as hashtags nas legendas dos reels
+Takes the hashtags off reel captions, like the block of tags at the end. A hashtag that's part of a sentence stays. A change shows from the next reel.	Tira as hashtags das legendas dos reels, como o bloco de tags no final. Uma hashtag que faz parte de uma frase continua. A mudança aparece a partir do próximo reel.
+Keep the keyboard closed when comments open	Manter o teclado fechado ao abrir os comentários
+Comments open without the keyboard popping up, even on a post with no comments yet. Tap the comment box when you want to write.	Os comentários abrem sem o teclado aparecer, mesmo num post que ainda não tem comentários. Toque na caixa de comentário quando quiser escrever.
+Post text doesn't open comments	O texto do post não abre os comentários
+A tap on a post's text no longer opens its comments. The Comment button still does.	Tocar no texto de um post não abre mais os comentários dele. O botão Comentar continua abrindo.
+Settings language	Idioma das configurações
+Same as Facebook	Igual ao Facebook
+Show feed reels uncropped	Mostrar os reels do feed sem corte
+Reels in your feed show the whole picture at their own shape, instead of cut down to Facebook's frame. Reels drawn after a change pick it up.	Os reels do seu feed mostram a imagem inteira no formato deles, em vez de serem cortados para caber no quadro do Facebook. Os reels que aparecem depois de uma mudança já seguem a nova opção.
+Remix this reel	Fazer remix deste reel
+Hold the profile tab for Activity log	Segure a aba do perfil para o Registro de atividades
+Press and hold the profile tab to open your Activity log instead of switching accounts. On accounts with a Menu tab in its place, that tab does it. You can still switch accounts from the Menu.	Segure a aba do perfil para abrir seu Registro de atividades em vez de trocar de conta. Em contas que têm a aba Menu no lugar dela, é essa aba que faz isso. Você ainda pode trocar de conta pelo Menu.
+React to this comment?	Reagir a este comentário?
+Hide reactions on a held comment	Ocultar as reações ao segurar um comentário
+Hide Reply on a held comment	Ocultar Responder ao segurar um comentário
+Hide Copy on a held comment	Ocultar Copiar ao segurar um comentário
+Hide Report on a held comment	Ocultar Denunciar ao segurar um comentário
+Hide the Hide comment option	Ocultar a opção Ocultar comentário
+Holding a comment no longer shows the row of reactions above it. Like under the comment still works.	Segurar um comentário não mostra mais a fileira de reações acima dele. Curtir embaixo do comentário continua funcionando.
+Holding a comment no longer offers Reply. The Reply under the comment stays.	Segurar um comentário não oferece mais Responder. O Responder embaixo do comentário continua.
+Holding a comment no longer offers Copy.	Segurar um comentário não oferece mais Copiar.
+Holding a comment no longer offers Report comment or Report to group admins.	Segurar um comentário não oferece mais Denunciar comentário nem Denunciar aos administradores do grupo.
+Holding a comment no longer offers Hide comment. A held comment left with nothing to offer does nothing at all.	Segurar um comentário não oferece mais Ocultar comentário. Se não sobrar nada para oferecer, segurar o comentário não faz nada.
+Hide Send message under posts	Ocultar Enviar mensagem abaixo das publicações
+The Messenger Send message bar some posts get after a moment, under the post and over its reactions, goes away. Like, Comment, Share and Send stay.	Some a barra Enviar mensagem do Messenger que algumas publicações mostram depois de um instante, abaixo da publicação e acima das reações. Curtir, Comentar, Compartilhar e Enviar continuam.
+App icon	Ícone do app
+Facebook's own	O do Facebook
+Hushfacebook white on black	Hushfacebook branco no preto
+Hushfacebook black on white	Hushfacebook preto no branco
+White on black	Branco no preto
+Black on white	Preto no branco
+As patched	Como ao aplicar os patches
+The icon Morphe drew when you patched. Another pick shows once you leave Facebook.	O ícone que o Morphe desenhou ao aplicar os patches. Outra escolha aparece assim que você sai do Facebook.
+%1$s. It shows once you leave Facebook, and you may need to add it to your home screen again from the app drawer.	%1$s. Ele aparece assim que você sai do Facebook, e talvez seja preciso adicioná-lo de novo à tela inicial pela gaveta de apps.
+Pick the app icon	Escolher o ícone do app
+Hide stories from people	Ocultar Stories de pessoas
+Shows only the stories of Pages you follow in the Stories tray, without people's stories. Your own story stays. Applies when Facebook next loads the tray.	Mostra só stories das Páginas que você segue na bandeja de stories, sem os stories de pessoas. O seu próprio story continua. Vale quando o Facebook carregar a bandeja de novo.
+Times on the story seek bar	Tempos na barra de progresso dos stories
+With Seek bar on stories on, the time so far and the story's length show at the right end of the bar, like 0:03 / 0:15.	Com Barra de progresso nos stories ativada, o tempo decorrido e a duração do story aparecem na ponta direita da barra, como 0:03 / 0:15.
+Hide posts older than	Ocultar publicações mais antigas que
+12 hours	12 horas
+1 week	1 semana
+Posts stay however old they are.	As publicações ficam, não importa quão antigas sejam.
+Hides posts older than %1$s, going by when each one was posted. Ads stay.	Oculta publicações com mais de %1$s, conforme quando cada uma foi publicada. Os anúncios ficam.
+The feed won't hide posts for how old they are.	O feed não vai ocultar publicações pela idade.
+The feed will hide posts older than %1$s.	O feed vai ocultar publicações com mais de %1$s.
+Open the full post menu	Abrir o menu completo da publicação
+A post's 3-dot menu shows all its rows on the first tap, with no extra step to reach the rest.	O menu de três pontos de uma publicação mostra todos os itens no primeiro toque, sem uma etapa extra para chegar ao resto.
+Ask before adding or following from a profile	Perguntar antes de adicionar ou seguir a partir de um perfil
+A tap on Add friend, Follow or Like at the top of a profile or Page asks first, and only Continue goes ahead.	Tocar em Adicionar amigo, Seguir ou Curtir no topo de um perfil ou Página pergunta antes, e só Continuar segue em frente.
+Send a friend request?	Enviar solicitação de amizade?
+Like or unlike this Page?	Curtir ou descurtir esta Página?
+# context: switch title under News feed; Meta Verified is Meta's paid subscription, keep its name; the profile menu is the one behind the three dots on your own profile
+Hide Meta Verified in your profile menu	Ocultar o Meta Verified no menu do seu perfil
+# context: summary of that switch; Show your profile is verified is the row Facebook shows in that menu, use Facebook's own words for it in this language
+Takes Show your profile is verified, Meta Verified's offer, out of the menu behind the three dots on your own profile.	Tira "Mostre que seu perfil é verificado", a oferta do Meta Verified, do menu dos três pontos do seu próprio perfil.
+# context: switch title under News feed; professional mode is Facebook's mode for creators, use Facebook's own name for it in this language
+Hide professional mode in your profile menu	Ocultar o modo profissional no menu do seu perfil
+# context: summary of that switch; Turn on professional mode and Turn off professional mode are rows Facebook shows in that menu, use Facebook's own words for them in this language
+Takes Turn on professional mode out of the menu behind the three dots on your own profile. Turn off professional mode stays.	Tira "Ativar o modo profissional" do menu dos três pontos do seu próprio perfil. "Desativar o modo profissional" continua lá.
+Search inside profiles and Pages	Pesquisar dentro de perfis e Páginas
+The search button at the top of a profile or Page searches only that profile or Page, so you can find its older posts without scrolling.	O botão de pesquisa no topo de um perfil ou Página pesquisa só nesse perfil ou Página, para você achar as publicações mais antigas sem rolar a tela.
+Plain emoji in comments	Emojis comuns nos comentários
+The sticker button in the comment box opens plain emoji in place of Facebook's stickers. A tap types the emoji into your comment, and nothing is sent until you tap Send.	O botão de figurinhas da caixa de comentário abre emojis comuns no lugar das figurinhas do Facebook. Um toque digita o emoji no seu comentário, e nada é enviado até você tocar em Enviar.
+Hide stickers in comments	Ocultar figurinhas nos comentários
+The comment box loses its sticker and avatar buttons, and the panel its GIF button opens has no stickers in it, so a stray tap can't post one. With Plain emoji in comments on, the sticker button stays and opens the emoji.	A caixa de comentário perde os botões de figurinhas e de avatar, e o painel que o botão de GIF abre fica sem figurinhas, então um toque sem querer não publica nenhuma. Com Emojis comuns nos comentários ativado, o botão de figurinhas fica e abre os emojis.
+Facebook was closed. Import the file again.	O Facebook foi fechado. Importe o arquivo de novo.
+Hide suggested groups in Discover	Ocultar grupos sugeridos em Descobrir
+Leaves the Groups tab's Discover page empty, so there's no suggested group to tap by mistake.	Deixa vazia a página Descobrir da aba Grupos, assim não há grupo sugerido para tocar sem querer.
+No dot or count on this tab, or by the arrow next to your name at the top of Menu. Menu still shows what's new when you open it.	Sem ponto ou número nesta aba, nem ao lado da seta perto do seu nome no topo do Menu. O Menu ainda mostra as novidades quando você abre.
+Hide Message on profiles	Ocultar Mensagem nos perfis
+Takes the Message button off the top of profiles and Pages, Send a message included. Applies the next time you open a profile.	Tira o botão Mensagem do topo dos perfis e das Páginas, incluindo Enviar mensagem. Vale a partir da próxima vez que você abrir um perfil.
+Hide Add friend on profiles	Ocultar Adicionar amigo nos perfis
+Takes Add friend off the top of profiles of people you can send a request to. Friends, Requested and Respond stay. Applies the next time you open a profile.	Tira Adicionar amigo do topo dos perfis de pessoas para quem você pode enviar uma solicitação. Amigos, Solicitação enviada e Responder continuam. Vale a partir da próxima vez que você abrir um perfil.
+Hide Follow on profiles and Pages	Ocultar Seguir nos perfis e nas Páginas
+Takes the Follow button off the top of profiles and Pages, Following included. A Page's Like stays. Applies the next time you open a profile.	Tira o botão Seguir do topo dos perfis e das Páginas, incluindo Seguindo. O Curtir de uma Página continua. Vale a partir da próxima vez que você abrir um perfil.
+# context: number row title under News feed, right under Hide profile pictures on posts; sets how big the picture at the top of posts is
+Picture size on posts	Tamanho da foto nas publicações
+The profile picture at the top of posts, in dp, from %1$s to %2$s. Facebook draws it at one of its own sizes, so a size in between goes to the nearest one. Leave it blank for %3$s.	A foto do perfil no topo das publicações, em dp, de %1$s a %2$s. O Facebook desenha a foto em um dos tamanhos dele, então um tamanho intermediário vai para o mais próximo. Deixe em branco para %3$s.
+Pictures on posts show at %1$s dp.	As fotos nas publicações aparecem com %1$s dp.
+# context: switch title under News feed, right under Picture size on posts; draws profile pictures as rounded squares
+Square profile pictures	Fotos do perfil quadradas
+Draws the profile pictures on posts and comments as rounded squares, the shape Facebook gives a Page's picture. A change shows on the posts and comments drawn after it.	Desenha as fotos do perfil das publicações e comentários como quadrados arredondados, o formato que o Facebook dá à foto de uma Página. Uma mudança aparece nas publicações e comentários carregados depois.
+# context: number row title under Comments and writing, right under Hide profile pictures in comments; sets how big the picture beside comments is
+Picture size on comments	Tamanho da foto nos comentários
+The profile picture beside comments, in dp, from %1$s to %2$s. Facebook draws it at one of its own sizes, so a size in between goes to the nearest one, and replies' pictures follow in proportion. Leave it blank for %3$s.	A foto do perfil ao lado dos comentários, em dp, de %1$s a %2$s. O Facebook desenha a foto em um dos tamanhos dele, então um tamanho intermediário vai para o mais próximo, e as fotos das respostas acompanham na mesma proporção. Deixe em branco para %3$s.
+Pictures beside comments show at %1$s dp.	As fotos ao lado dos comentários aparecem com %1$s dp.

@@ -21,6 +21,8 @@ public final class FamilyNames {
      * guard's reads from the profile section's. Not a patch name: PatchFamily lists the patch once.
      */
     public static final String SUGGESTED_POSTS_PROFILE = "Hide suggested and promoted posts (your profile)";
+    /** The Hook status row of the same patch's hook in the Friends tab (#600). Not a patch name either. */
+    public static final String SUGGESTED_POSTS_FRIENDS_TAB = "Hide suggested and promoted posts (Friends tab)";
     public static final String AI_DETECTED_POSTS = "Hide AI-detected posts";
     /**
      * The Hook status row of the same patch's Reels and Watch hooks, so the report tells the feed
@@ -58,6 +60,7 @@ public final class FamilyNames {
     public static final String SPONSORED_PROFILE_POSTS = "Hide sponsored profile posts";
     public static final String PROFILE_NOTES = "Hide profile notes";
     public static final String LOCAL_PROFILE_COUNTS = "Local profile counts";
+    public static final String FRIEND_LIST = "Friends no longer on your list";
     public static final String POST_ACTION_BUTTONS = "Post action buttons";
     public static final String SPONSORED_MARKETPLACE = "Hide sponsored Marketplace listings";
     public static final String AFFILIATE_LINKS = "Hide affiliate product links";
@@ -95,6 +98,7 @@ public final class FamilyNames {
     public static final String CARRIER_BANNERS = "Hide carrier data banners";
     public static final String SCREEN_TRANSITIONS = "Turn off screen transitions";
     public static final String HEADER_TEXT = "Home header text";
+    public static final String APP_ICON = "Pick the app icon";
     public static final String EXTERNAL_BROWSER = "Open links in external browser";
     public static final String SANITIZE_SHARING_LINKS = "Sanitize sharing links";
     public static final String UPDATE_PROMPTS = "Stop update prompts";
@@ -102,6 +106,7 @@ public final class FamilyNames {
     public static final String REEL_DOWNLOAD = "Download any reel";
     public static final String VIDEO_DOWNLOAD = "Download any video";
     public static final String PHOTO_DOWNLOAD = "Download any photo";
+    public static final String FILE_DOWNLOADS = "Save files to Downloads";
     public static final String START_TAB = "Open on a chosen tab";
     public static final String FOLLOWING_HOME = "Following feed on Home";
     public static final String MARKETPLACE_ONLY = "Marketplace only";
@@ -125,6 +130,7 @@ public final class FamilyNames {
     public static final String SEARCH_DATE_RANGE = "Search date range";
     public static final String SEARCH_POSTS_TAB = "Search posts tab";
     public static final String SEARCH_SAVED_BUTTON = "Saved button in search";
+    public static final String SEARCH_INSIDE_PROFILES = "Search inside profiles";
     public static final String PROMO_NOTIFICATIONS = "Block promotional notifications";
     public static final String AD_PREFETCH = "Block background ad prefetch";
     public static final String AD_TELEMETRY = "Block ad telemetry";

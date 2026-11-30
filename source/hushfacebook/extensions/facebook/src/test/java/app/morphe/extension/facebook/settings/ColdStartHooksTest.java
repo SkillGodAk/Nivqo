@@ -16,6 +16,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.facebook.graphql.model.GraphQLComment;
@@ -53,6 +54,7 @@ import app.morphe.extension.facebook.download.ClipboardLinkForTests;
 import app.morphe.extension.facebook.download.CommentGifForTests;
 import app.morphe.extension.facebook.download.CommentPhotoForTests;
 import app.morphe.extension.facebook.download.CommentVideoForTests;
+import app.morphe.extension.facebook.download.FileDownloadsForTests;
 import app.morphe.extension.facebook.download.MediaDownload;
 import app.morphe.extension.facebook.download.PhotoMenuItemForTests;
 import app.morphe.extension.facebook.download.PlayerSourcesForTests;
@@ -115,6 +117,7 @@ import app.morphe.extension.facebook.navigation.HiddenTabsForTests;
 import app.morphe.extension.facebook.navigation.ReelsTabForTests;
 import app.morphe.extension.facebook.navigation.StartTabRouteForTests;
 import app.morphe.extension.facebook.notifications.NotificationKindsForTests;
+import app.morphe.extension.facebook.profile.FriendListForTests;
 import app.morphe.extension.facebook.profile.LocalProfileCounts;
 import app.morphe.extension.facebook.profile.ProfileNotesForTests;
 import app.morphe.extension.facebook.reels.DoubleTapLike;
@@ -283,8 +286,14 @@ public class ColdStartHooksTest {
         assertFalse(ReelDownload.showsButton());
         assertFalse("a reel's More sheet built before the context got Copy caption", ReelCaptionForTests.addsTheRow());
         assertNull(ReelDeclutter.filterChips(Arrays.asList(new TypedFeedUnit("XFBFBShortsRemixAttribution"))));
-        assertFalse("a Reels tab audio line drawn before the context came off", ReelDeclutter.hideAudioLine());
+        assertFalse("a Reels tab audio line drawn before the context came off", ReelDeclutter.hideAudioLine(null));
         assertFalse("a Made with Edits line taken before the context came off", ReelDeclutter.hideEditsLabel());
+        assertNull("a reel's AI label taken before the context came off",
+                ReelDeclutter.filterAiLabel(Arrays.asList(new TypedFeedUnit("XFBFBShortsGenAITransparencyAttribution"))));
+        assertEquals("a reel caption's hashtags taken before the context came off", "Drive #a #b",
+                String.valueOf(ReelDeclutter.captionText("Drive #a #b")));
+        assertEquals("a reel caption's label taken before the context came off", "Drive #a #b",
+                String.valueOf(ReelDeclutter.captionLabel("Drive #a #b")));
         assertFalse("a Made with Edits pill taken before the context came off", ReelDeclutter.hideEditsPill());
         assertFalse("a slow connection message posted before the context was held back",
                 ReelDeclutter.hideSlowConnectionMessage());
@@ -416,6 +425,8 @@ public class ColdStartHooksTest {
         assertFalse("a comment sheet built before the context got Save video", CommentVideoForTests.addsARow());
         assertFalse(PlayerSourcesForTests.recordsAVideoPlayer());
         assertFalse("a screen resumed before the context read the clipboard", ClipboardLinkForTests.readsTheClipboard());
+        assertFalse("a file download before the context went to Downloads", FileDownloadsForTests.movesAFile());
+        assertFalse("a friends list read before the context was kept", FriendListForTests.keepsAList());
         assertFalse("a start before the context asked Facebook for a tab", StartTabRouteForTests.routes());
         assertFalse("a tab bar built before the context lost Home", MarketplaceOnlyForTests.hidesHome());
         assertFalse("a feed warm-up before the context was skipped", MarketplaceOnlyForTests.skipsFeedPrefetch());
@@ -454,6 +465,18 @@ public class ColdStartHooksTest {
                 CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS));
         assertFalse("a comment drawn before the context lost its dislike",
                 CommentSheetOptions.holdsCommentDislike());
+        assertTrue("comments opened before the context kept the keyboard closed",
+                CommentSheetOptions.keyboardOnFirstLoad(true));
+        assertFalse("comments opened from a post's text before the context stayed closed",
+                CommentSheetOptions.keepsCommentsClosed(5));
+        assertFalse("a comment box drawn before the context lost its avatar button",
+                CommentSheetOptions.holdsButton(CommentSheetOptions.AVATAR_BUTTON));
+        assertTrue("a comment drawer built before the context lost its stickers' page",
+                CommentSheetOptions.keepsStickerPage(1));
+        CommentSheetOptions.drawerOpensFrom(null);
+        FrameLayout stickerPage = new FrameLayout(app);
+        CommentSheetOptions.plainEmojiPage(stickerPage);
+        assertEquals("a stickers' page made before the context got the plain emoji", 0, stickerPage.getChildCount());
         assertFalse("a comment drawn before the context lost Reply",
                 CommentSheetOptions.holdsCommentReply(CommentSheetOptions.REPLY_PLUGIN));
         assertFalse("a comment drawn before the context lost its commenter's badge",

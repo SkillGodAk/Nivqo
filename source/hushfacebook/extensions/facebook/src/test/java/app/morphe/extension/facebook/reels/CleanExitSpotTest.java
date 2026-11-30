@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import com.facebook.litho.ComponentHost;
@@ -33,6 +34,7 @@ import org.robolectric.annotation.Config;
 
 import java.time.Duration;
 
+import app.morphe.extension.facebook.navigation.ViewLift;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
 import app.morphe.extension.shared.SettingsContextRule;
@@ -127,6 +129,31 @@ public class CleanExitSpotTest {
         assertEquals(-183f, nextExit.getTranslationY(), 0f);
     }
 
+    /**
+     * #606: a way out held in a strip along the page's foot. The whole move would take it out of the
+     * strip, which clips it, so nothing would show. It goes as far up as the strip lets it, and all the
+     * way once the strip stops clipping.
+     */
+    @Test
+    public void theWayOutStaysInsideAStripThatClipsIt() {
+        ReelCleanMode.enterClean(button);
+        sidebar.setVisibility(View.GONE);
+        ComponentHost strip = new ComponentHost(activity);
+        place(top, strip, 0, 1700, 1080, 1880);
+        ComponentHost exit = clickable(new ComponentHost(activity));
+        place(strip, exit, 939, 26, 1063, 150);
+        layOut();
+
+        assertTrue("the strip doesn't clip", strip.getClipChildren());
+        assertEquals(11f, exit.getTranslationX(), 0f);
+        assertEquals("the way out left the strip that clips it", -26f, exit.getTranslationY(), 0f);
+        assertTrue(reported(CleanExitSpot.MOVED + " 1"));
+
+        strip.setClipChildren(false);
+        layOut();
+        assertEquals("a strip that doesn't clip kept the way out from the button's spot", -183f, exit.getTranslationY(), 0f);
+    }
+
     @Test
     public void aPageShowingItsSidebarOrTwoButtonsIsLeftAlone() {
         ReelCleanMode.enterClean(button);
@@ -195,6 +222,35 @@ public class CleanExitSpotTest {
         Settings.REEL_CLEAN_BUTTON.save(false);
         layOut();
         assertEquals("Facebook's own move was lost", 20f, exit.getTranslationY(), 0f);
+    }
+
+    /**
+     * #606 on the S22 (588, 2026-11-29): the way out moved here is also lifted above the tab bar by
+     * Reel details lift, 169px, every frame. Each took the other's move for Facebook's and added its
+     * own again, 352px a frame, so within seconds the host sat tens of thousands of pixels up, and
+     * once Litho handed it on as a reel's top host the video went with it: a black reel at 0:00. Both
+     * moves hold side by side, and each goes back on its own.
+     */
+    @Test
+    public void aLiftAboveTheTabBarAddsToTheMoveOnce() {
+        ReelCleanMode.enterClean(button);
+        View exit = goClean(page, top);
+        ViewTreeObserver.OnPreDrawListener lift = () -> {
+            ViewLift.move(exit, 169);
+            return true;
+        };
+        exit.getViewTreeObserver().addOnPreDrawListener(lift);
+        for (int frame = 0; frame < 5; frame++) layOut();
+        assertEquals("the two moves ran away", -352f, exit.getTranslationY(), 0f);
+        assertEquals(11f, exit.getTranslationX(), 0f);
+
+        Settings.REEL_CLEAN_BUTTON.save(false);
+        layOut();
+        assertEquals("the lift went back with the way out's move", -169f, exit.getTranslationY(), 0f);
+        assertEquals(0f, exit.getTranslationX(), 0f);
+        exit.getViewTreeObserver().removeOnPreDrawListener(lift);
+        ViewLift.move(exit, 0);
+        assertEquals("Facebook's spot", 0f, exit.getTranslationY(), 0f);
     }
 
     @Test

@@ -1,6 +1,10 @@
 package app.hushmessenger.extension;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import java.util.Arrays;
 import java.util.List;
@@ -26,8 +30,11 @@ final class LinkPlayer {
     private static final Pattern YOUTUBE_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
     /** TikTok numbers its videos. */
     private static final Pattern TIKTOK_ID = Pattern.compile("[0-9]{6,25}");
+    /** The same number in base 36 behind an "e", the way Messenger's own preview cards write it (#246). */
+    private static final Pattern TIKTOK_SHORT_ID = Pattern.compile("e[0-9a-z]{4,13}");
     /** Instagram's shortcode, the part of the address after /p/, /reel/ or /tv/. */
     private static final Pattern INSTAGRAM_CODE = Pattern.compile("[A-Za-z0-9_-]{5,30}");
+    private static final List<String> INSTAGRAM_KINDS = Arrays.asList("p", "reel", "reels", "tv");
     /** Facebook numbers its videos too, and its newer share links use a short code instead. */
     private static final Pattern FACEBOOK_ID = Pattern.compile("[0-9]{6,25}");
     private static final Pattern FACEBOOK_SHARE = Pattern.compile("[A-Za-z0-9_-]{5,40}");
@@ -53,13 +60,20 @@ final class LinkPlayer {
         final String fallbackPage;
         /** Hush draws the play, replay and full-screen controls itself. Only YouTube's embed answers to them. */
         final boolean ownControls;
+        /**
+         * The embed plays in a frame on a page of Hush's own rather than being the page itself, the way the sites mean
+         * their embeds to be used. YouTube's is, for its buttons, and Facebook's is, since as the page itself its video
+         * played with sound and no picture on some phones while YouTube's framed one showed (#246).
+         */
+        final boolean framed;
 
-        Embed(String platform, String page, String host, String fallbackPage, boolean ownControls) {
+        Embed(String platform, String page, String host, String fallbackPage, boolean ownControls, boolean framed) {
             this.platform = platform;
             this.page = page;
             this.host = host;
             this.fallbackPage = fallbackPage;
             this.ownControls = ownControls;
+            this.framed = framed;
         }
     }
 
@@ -122,26 +136,41 @@ final class LinkPlayer {
         if (!matches(YOUTUBE_ID, id)) return null;
         // No related videos at the end, no keyboard controls, and the frame's own buttons off since Hush draws them.
         String tail = "/embed/" + id + "?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&fs=0&disablekb=1";
-        return new Embed(YOUTUBE, YOUTUBE_HOST + tail, YOUTUBE_HOST, YOUTUBE_FALLBACK_HOST + tail, true);
+        return new Embed(YOUTUBE, YOUTUBE_HOST + tail, YOUTUBE_HOST, YOUTUBE_FALLBACK_HOST + tail, true, true);
     }
 
     /** /@someone/video/<number>, and /v/<number>.html as the older shape. */
     private static Embed tiktok(List<String> path) {
         String id = null;
-        if (path.size() >= 3 && path.get(0).startsWith("@") && path.get(1).equals("video")) id = path.get(2);
+        if (path.size() >= 3 && path.get(0).startsWith("@") && path.get(1).equals("video")) id = tiktokNumber(path.get(2));
         else if (path.size() >= 2 && path.get(0).equals("v")) id = path.get(1).replace(".html", "");
         if (!matches(TIKTOK_ID, id)) return null;
         String host = "https://www.tiktok.com";
-        return new Embed(TIKTOK, host + "/embed/v2/" + id, host, null, false);
+        return new Embed(TIKTOK, host + "/embed/v2/" + id, host, null, false, false);
     }
 
-    /** /p/, /reel/, /reels/ and /tv/ each take the embed suffix. A profile or a story doesn't have one. */
+    /** The video's number, from the plain number or from the base 36 one Messenger's cards carry. */
+    private static String tiktokNumber(String id) {
+        if (!matches(TIKTOK_SHORT_ID, id)) return id;
+        try {
+            long number = Long.parseLong(id.substring(1), 36);
+            return number > 0 ? Long.toString(number) : null;
+        } catch (NumberFormatException tooBig) {
+            return null;
+        }
+    }
+
+    /**
+     * /p/, /reel/, /reels/ and /tv/ each take the embed suffix. A profile or a story doesn't have one. Messenger's own
+     * cards put the account first, /someone/reel/<code>/, which is the same post (#246).
+     */
     private static Embed instagram(List<String> path) {
-        if (path.size() < 2 || !Arrays.asList("p", "reel", "reels", "tv").contains(path.get(0))) return null;
+        if (path.size() >= 3 && !INSTAGRAM_KINDS.contains(path.get(0)) && INSTAGRAM_KINDS.contains(path.get(1))) path = path.subList(1, path.size());
+        if (path.size() < 2 || !INSTAGRAM_KINDS.contains(path.get(0))) return null;
         if (!matches(INSTAGRAM_CODE, path.get(1))) return null;
         String kind = path.get(0).equals("reels") ? "reel" : path.get(0);
         String host = "https://www.instagram.com";
-        return new Embed(INSTAGRAM, host + "/" + kind + "/" + path.get(1) + "/embed/", host, null, false);
+        return new Embed(INSTAGRAM, host + "/" + kind + "/" + path.get(1) + "/embed/", host, null, false, false);
     }
 
     /**
@@ -160,7 +189,7 @@ final class LinkPlayer {
         if (!video) return null;
         String host = "https://www.facebook.com";
         String page = host + "/plugins/video.php?href=" + Uri.encode(link.toString()) + "&show_text=false&autoplay=true";
-        return new Embed(FACEBOOK, page, host, null, false);
+        return new Embed(FACEBOOK, page, host, null, false, true);
     }
 
     /**
@@ -171,5 +200,34 @@ final class LinkPlayer {
         Embed embed = embedFor(link);
         if (embed == null) return false;
         return LinkPlayerSheet.show(context, link, embed);
+    }
+
+    /** The apps a link on [link]'s site opens in, best first, or none when it isn't one of the four platforms. */
+    static List<String> appsFor(Uri link) {
+        String host = host(link);
+        if (host.equals("facebook.com") || host.equals("fb.com") || host.equals("fb.watch"))
+            return Arrays.asList("com.facebook.katana");
+        if (host.equals("instagram.com") || host.equals("instagr.am")) return Arrays.asList("com.instagram.android");
+        if (host.equals("tiktok.com") || host.endsWith(".tiktok.com"))
+            return Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill");
+        if (host.equals("youtube.com") || host.equals("youtu.be")) return Arrays.asList("com.google.android.youtube");
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * [open] sent to the first screen of the first of its site's apps that takes it, or null when none on the phone does
+     * (#269). A patched app is signed by whoever patched it, so Android doesn't count it as the site's own and sends a
+     * plain link to the browser, where a friends-only video asks for a login. Facebook also has two screens for a link,
+     * and naming one keeps Android from asking which.
+     */
+    static Intent inApp(PackageManager packages, Intent open) {
+        for (String app : appsFor(open.getData())) {
+            Intent candidate = new Intent(open).setPackage(app);
+            List<ResolveInfo> screens = packages.queryIntentActivities(candidate, PackageManager.MATCH_DEFAULT_ONLY);
+            if (screens == null || screens.isEmpty() || screens.get(0).activityInfo == null) continue;
+            ActivityInfo screen = screens.get(0).activityInfo;
+            return candidate.setClassName(screen.packageName, screen.name);
+        }
+        return null;
     }
 }

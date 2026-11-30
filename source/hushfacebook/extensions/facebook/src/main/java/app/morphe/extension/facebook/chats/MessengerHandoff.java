@@ -4,8 +4,16 @@
  */
 package app.morphe.extension.facebook.chats;
 
+import android.Manifest;
+import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
 
 import androidx.annotation.Nullable;
 
@@ -13,12 +21,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
 
 import app.morphe.extension.facebook.notifications.NotificationKinds;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
+import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.HookStatus;
+import app.morphe.extension.shared.settings.HushfacebookPause;
 
 /**
  * What the Open Messenger from the top bar patch asks before Facebook rings for a call or posts a
@@ -80,9 +91,28 @@ public final class MessengerHandoff {
     /** Counted when Open chats in Messenger was on but Meta's Messenger wasn't there. */
     static final String NO_MESSENGER_FOR_CHATS = "no Messenger, chats stayed in Facebook";
 
+    /** Counted when the chats gate sent a chat to Messenger with only a copy of it installed (#614). */
+    static final String CHATS_LEFT_TO_COPY = "chats opened in a copy of Messenger";
+
+    /** Counted when Facebook's own Messenger launch opened a copy of Messenger instead (#614). */
+    static final String OPENED_IN_COPY = "Messenger launch opened a copy of Messenger";
+
+    /**
+     * Counted when a call started in Facebook's own call screen while the microphone or phone
+     * permission wasn't granted, where Facebook's check could have sent it to Messenger (#568).
+     */
+    static final String CALL_KEPT = "call kept in Facebook with a call permission off";
+
+    /** How many wrappers deep a context is unwrapped looking for its Activity. */
+    private static final int MAX_WRAPPERS = 16;
+
     /** Whether Meta's Messenger was installed and enabled when the gate first asked, or null before then. */
     @Nullable
     private static volatile Boolean metaMessenger;
+
+    /** Whether a copy of Messenger was installed and enabled when the gate first asked, or null before then. */
+    @Nullable
+    private static volatile Boolean messengerCopy;
 
     /**
      * The chat notifications Messenger posts itself, by their kept class names: a new message, a
@@ -139,28 +169,96 @@ public final class MessengerHandoff {
     }
 
     /**
+     * Whether this build carries the hook in Facebook's Messenger launch (#614). The patch answers
+     * true here once it found both of Facebook's launch methods. Only then does the chats gate send
+     * a chat to Messenger with nothing but a copy of it installed: without the hook, Facebook would
+     * try Meta's Messenger, which isn't there, and open its Play Store page instead.
+     */
+    public static boolean copyRouteInBuild() {
+        return false;
+    }
+
+    /**
      * Injection point, first thing in the gate Facebook asks before it opens a chat inside
      * Facebook (#392). True has the gate answer false, which sends the chat to Messenger the way
      * Facebook already does for accounts Meta hasn't moved into its own Chats. True only while the
-     * switch is on and Meta's Messenger, {@code com.facebook.orca}, is installed and enabled: a copy
-     * under another package name isn't one Facebook knows to open. Facebook asks the gate often
-     * (the jewel count, chat pushes), so the lookup is kept for the process, and the switch restarts
-     * Facebook. Never throws.
+     * switch is on and Meta's Messenger, {@code com.facebook.orca}, is installed and enabled, or,
+     * where the build carries the launch hook, a copy of Messenger under another package name is
+     * (#614, HushMessenger installed as a copy), which {@link #openInCopy} then opens. Facebook asks
+     * the gate often (the jewel count, chat pushes), so the lookups are kept for the process, and
+     * the switch restarts Facebook. Never throws.
      */
     public static boolean chatsInMessenger() {
+        return chatsInMessenger(copyRouteInBuild());
+    }
+
+    /** {@link #chatsInMessenger()}, with [copyRoute] saying whether the build can open a copy. */
+    static boolean chatsInMessenger(boolean copyRoute) {
         try {
             HookStatus.invoked(FamilyNames.MESSENGER_ICON);
             if (!Utils.settingsReady() || !Settings.OPEN_CHATS_IN_MESSENGER.get()) return false;
-            if (!metaMessengerInstalled()) {
-                HookStatus.counted(FamilyNames.MESSENGER_ICON, NO_MESSENGER_FOR_CHATS);
-                return false;
+            if (metaMessengerInstalled()) {
+                HookStatus.counted(FamilyNames.MESSENGER_ICON, CHATS_LEFT);
+                return true;
             }
-            HookStatus.counted(FamilyNames.MESSENGER_ICON, CHATS_LEFT);
-            return true;
+            if (copyRoute && messengerCopyInstalled()) {
+                HookStatus.counted(FamilyNames.MESSENGER_ICON, CHATS_LEFT_TO_COPY);
+                return true;
+            }
+            HookStatus.counted(FamilyNames.MESSENGER_ICON, NO_MESSENGER_FOR_CHATS);
+            return false;
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.MESSENGER_ICON, "Messenger chats", failure);
             return false;
         }
+    }
+
+    /**
+     * Injection point, first thing in the question Facebook asks before it starts its own call
+     * screen, from a call button in its chats or a group call link (#568). Facebook answers true,
+     * which sends the call to Messenger, when the context has no Activity or when the microphone or
+     * the phone permission was turned down after Facebook asked for it. A re-signed Facebook never
+     * sees Meta's Messenger as installed (its check wants Facebook's own signing key), so that route
+     * always ends on the Play Store page for Messenger, which shows Google's sign-in on a phone
+     * without a Google account, Messenger installed or not.
+     *
+     * <p>True has the question answer false, so the call starts in Facebook's own call screen. False
+     * leaves Facebook's own answer: while paused, before the settings are ready, with no Activity
+     * behind the context, or on any failure. Never throws.
+     */
+    public static boolean keepCallInFacebook(@Nullable Context context) {
+        try {
+            HookStatus.invoked(FamilyNames.MESSENGER_ICON);
+            if (!Utils.settingsReady() || HushfacebookPause.isPaused()) return false;
+            Activity activity = activityOf(context);
+            if (activity == null) return false;
+            if (callPermissionOff(activity)) HookStatus.counted(FamilyNames.MESSENGER_ICON, CALL_KEPT);
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.MESSENGER_ICON, "calls kept in Facebook", failure);
+            return false;
+        }
+    }
+
+    /** The Activity {@code context} is or wraps, or null. */
+    @Nullable
+    static Activity activityOf(@Nullable Context context) {
+        for (int depth = 0; context != null && depth < MAX_WRAPPERS; depth++) {
+            if (context instanceof Activity) return (Activity) context;
+            if (!(context instanceof ContextWrapper)) return null;
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return null;
+    }
+
+    /**
+     * Whether the microphone, or on Android 12 and newer the phone permission, isn't granted: the
+     * two Facebook's check weighs, as it only asks for the phone one past Android 11.
+     */
+    private static boolean callPermissionOff(Context context) {
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return true;
+        return Build.VERSION.SDK_INT > Build.VERSION_CODES.R
+                && context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED;
     }
 
     /** Meta's Messenger, installed and enabled, looked up on the first call with a context and kept. */
@@ -174,9 +272,90 @@ public final class MessengerHandoff {
         return found;
     }
 
-    /** Drops the kept Messenger answer, as a new Facebook process starts without it. For tests. */
+    /**
+     * Whether a copy of Messenger under another package name was installed and enabled when the
+     * gate first asked, kept like {@link #metaMessengerInstalled}.
+     */
+    private static boolean messengerCopyInstalled() {
+        Boolean known = messengerCopy;
+        if (known != null) return known;
+        Context context = Utils.getContext();
+        if (context == null) return false;
+        boolean found = MessengerIcon.copyLaunch(context.getPackageManager(), context.getPackageName()) != null;
+        messengerCopy = found;
+        return found;
+    }
+
+    /**
+     * Injection point, first thing in Facebook's two Messenger launch methods, which start
+     * whatever its router built for a chat: Meta's Messenger, its Play Store page, or its web
+     * page (#614). True means the chat opened in a copy of Messenger instead and Facebook starts
+     * nothing. That happens only while Open chats in Messenger is on, Meta's Messenger isn't
+     * installed and enabled, and a copy is. The copy gets the chat's link, the one in Facebook's
+     * intent or else the one Facebook passed along as [link], when it has a handler for it, or
+     * else its home screen. None of Facebook's own extras go with it: they carry Facebook's
+     * session, and the copy is another app. False leaves Facebook's own launch, on any failure
+     * too. Never throws.
+     */
+    public static boolean openInCopy(@Nullable Context context, @Nullable Intent intent, @Nullable String link) {
+        try {
+            HookStatus.invoked(FamilyNames.MESSENGER_ICON);
+            if (context == null || !Utils.settingsReady() || HushfacebookPause.isPaused()
+                    || !Settings.OPEN_CHATS_IN_MESSENGER.get()) return false;
+            PackageManager packages = context.getPackageManager();
+            if (MessengerCard.lookUp(packages)) return false;
+            Intent home = MessengerIcon.copyLaunch(packages, context.getPackageName());
+            ComponentName copyHome = home == null ? null : home.getComponent();
+            if (copyHome == null) return false;
+            String copy = copyHome.getPackageName();
+            Intent open = linkInCopy(packages, copy, intent == null ? null : intent.getData());
+            if (open == null && link != null && !link.isEmpty()) open = linkInCopy(packages, copy, Uri.parse(link));
+            String opened = open != null ? "its chat link" : "its home screen";
+            if (open == null) open = home;
+            if (!(context instanceof Activity)) open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            String route = shape(intent);
+            context.startActivity(open);
+            HookStatus.counted(FamilyNames.MESSENGER_ICON, OPENED_IN_COPY);
+            Logger.printDebug(() -> "Messenger launch (" + route + ") opened " + copy + " at " + opened);
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.MESSENGER_ICON, "Messenger launch", failure);
+            return false;
+        }
+    }
+
+    /** A view of [link] in [copy], or null when the copy has no handler for it. */
+    @Nullable
+    private static Intent linkInCopy(PackageManager packages, String copy, @Nullable Uri link) {
+        if (link == null || link.getScheme() == null) return null;
+        Intent view = new Intent(Intent.ACTION_VIEW, link).setPackage(copy);
+        return packages.resolveActivity(view, 0) != null ? view : null;
+    }
+
+    /**
+     * What Facebook's launch intent looked like, for the debug log: its action, the link's scheme
+     * and host, where it was going, and the names of its extras, never their values.
+     */
+    private static String shape(@Nullable Intent intent) {
+        if (intent == null) return "no intent";
+        try {
+            StringBuilder out = new StringBuilder("action ").append(intent.getAction());
+            Uri data = intent.getData();
+            if (data != null) out.append(", link ").append(data.getScheme()).append("://").append(data.getHost());
+            ComponentName target = intent.getComponent();
+            out.append(", for ").append(target != null ? target.flattenToShortString() : intent.getPackage());
+            Bundle extras = intent.getExtras();
+            if (extras != null) out.append(", extras ").append(new TreeSet<>(extras.keySet()));
+            return out.toString();
+        } catch (Throwable unreadable) {
+            return "unreadable intent";
+        }
+    }
+
+    /** Drops the kept Messenger answers, as a new Facebook process starts without them. For tests. */
     static void forgetMessenger() {
         metaMessenger = null;
+        messengerCopy = null;
     }
 
     /**

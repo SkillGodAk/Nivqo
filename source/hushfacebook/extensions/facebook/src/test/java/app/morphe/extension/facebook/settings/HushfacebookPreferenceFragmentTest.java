@@ -43,6 +43,7 @@ import app.morphe.extension.shared.settings.BooleanSetting;
 import app.morphe.extension.shared.settings.FailingStore;
 import app.morphe.extension.shared.settings.HushfacebookPause;
 import app.morphe.extension.shared.settings.PauseForTests;
+import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
 
 import org.junit.After;
 import org.junit.Before;
@@ -1087,11 +1088,16 @@ public class HushfacebookPreferenceFragmentTest {
     public void thePostMenuListSavesItsTicksAndClosesWhenTheViewGoes() {
         PatchFamily.inBuildForTests = EnumSet.noneOf(PatchFamily.class);
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
-            assertEquals("the row showed without the patch", -1, indexOfKey(rowsOf(controller), FeedPages.POST_MENU_ITEMS_ROW));
+            List<Preference> without = rowsOf(controller);
+            assertEquals("the row showed without the patch", -1, indexOfKey(without, FeedPages.POST_MENU_ITEMS_ROW));
+            assertEquals("the switch showed without the patch", -1, indexOfKey(without, Settings.FULL_POST_MENU.key));
         }
         PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.POST_MENU_ITEMS);
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
             List<Preference> rows = rowsOf(controller);
+            // Open the full post menu sits right under the list (#629).
+            assertEquals("Open the full post menu isn't under the list", indexOfKey(rows, FeedPages.POST_MENU_ITEMS_ROW) + 1,
+                    indexOfKey(rows, Settings.FULL_POST_MENU.key));
             Preference items = rows.get(indexOfKey(rows, FeedPages.POST_MENU_ITEMS_ROW));
             assertEquals("3-dot menu items to hide", String.valueOf(items.getTitle()));
             assertEquals("None picked yet.", String.valueOf(items.getSummary()));
@@ -1332,22 +1338,25 @@ public class HushfacebookPreferenceFragmentTest {
             controller.get().getFragmentManager().beginTransaction().add(android.R.id.content, page).commitNow();
             List<Preference> rows = new ArrayList<>();
             collect(page.getPreferenceScreen(), rows);
-            // Right under the status card and the section jump: the heading, the opening pause and
-            // its length, Take breaks and its two lists, the switch, then the list.
+            // Right under the status card, the section jump, Switches that are on and the two backup
+            // rows (#608): the heading, the opening pause and its length, Take breaks and its two
+            // lists, the switch, then the list.
             assertEquals("Jump to a section", String.valueOf(page.getPreferenceScreen().getPreference(1).getTitle()));
             assertEquals("Switches that are on", String.valueOf(page.getPreferenceScreen().getPreference(2).getTitle()));
-            assertEquals("Opening Facebook", String.valueOf(page.getPreferenceScreen().getPreference(3).getTitle()));
-            assertEquals(Settings.OPENING_PAUSE.key, rows.get(3).getKey());
-            assertTrue(rows.get(4) instanceof ValueRows.PauseLengthRow);
-            assertFalse("the length works with the pause off", rows.get(4).isEnabled());
-            assertEquals(Settings.TAKE_BREAKS.key, rows.get(5).getKey());
-            assertEquals(Settings.BREAK_AFTER.key, rows.get(6).getKey());
-            assertEquals(Settings.BREAK_LENGTH.key, rows.get(7).getKey());
-            assertFalse("the break lists work with Take breaks off", rows.get(6).isEnabled() || rows.get(7).isEnabled());
-            assertEquals(Settings.OPEN_ON_CHOSEN_TAB.key, rows.get(8).getKey());
-            assertEquals("Open on a chosen tab", String.valueOf(rows.get(8).getTitle()));
-            assertTrue(rows.get(9) instanceof ValueRows.StartTabRow);
-            ValueRows.StartTabRow start = (ValueRows.StartTabRow) rows.get(9);
+            assertEquals("Export settings", String.valueOf(page.getPreferenceScreen().getPreference(3).getTitle()));
+            assertEquals("Import settings", String.valueOf(page.getPreferenceScreen().getPreference(4).getTitle()));
+            assertEquals("Opening Facebook", String.valueOf(page.getPreferenceScreen().getPreference(5).getTitle()));
+            assertEquals(Settings.OPENING_PAUSE.key, rows.get(5).getKey());
+            assertTrue(rows.get(6) instanceof ValueRows.PauseLengthRow);
+            assertFalse("the length works with the pause off", rows.get(6).isEnabled());
+            assertEquals(Settings.TAKE_BREAKS.key, rows.get(7).getKey());
+            assertEquals(Settings.BREAK_AFTER.key, rows.get(8).getKey());
+            assertEquals(Settings.BREAK_LENGTH.key, rows.get(9).getKey());
+            assertFalse("the break lists work with Take breaks off", rows.get(8).isEnabled() || rows.get(9).isEnabled());
+            assertEquals(Settings.OPEN_ON_CHOSEN_TAB.key, rows.get(10).getKey());
+            assertEquals("Open on a chosen tab", String.valueOf(rows.get(10).getTitle()));
+            assertTrue(rows.get(11) instanceof ValueRows.StartTabRow);
+            ValueRows.StartTabRow start = (ValueRows.StartTabRow) rows.get(11);
             assertEquals(Settings.START_TAB.key, start.getKey());
             assertEquals("Tab to open on", String.valueOf(start.getTitle()));
 
@@ -1406,9 +1415,9 @@ public class HushfacebookPreferenceFragmentTest {
             controller.get().getFragmentManager().beginTransaction().add(android.R.id.content, page).commitNow();
             List<Preference> rows = new ArrayList<>();
             collect(page.getPreferenceScreen(), rows);
-            assertTrue(rows.get(9) instanceof ValueRows.StartTabRow);
-            assertTrue(rows.get(10) instanceof ValueRows.FeedsSubtabRow);
-            ValueRows.FeedsSubtabRow subtab = (ValueRows.FeedsSubtabRow) rows.get(10);
+            assertTrue(rows.get(11) instanceof ValueRows.StartTabRow);
+            assertTrue(rows.get(12) instanceof ValueRows.FeedsSubtabRow);
+            ValueRows.FeedsSubtabRow subtab = (ValueRows.FeedsSubtabRow) rows.get(12);
             assertEquals(Settings.FEEDS_SUBTAB.key, subtab.getKey());
             assertEquals("Feeds opens on", String.valueOf(subtab.getTitle()));
 
@@ -1749,6 +1758,46 @@ public class HushfacebookPreferenceFragmentTest {
             Settings.DEFAULT_PLAYBACK_QUALITY.resetToDefault();
             Settings.PLAYBACK_QUALITY.resetToDefault();
             Settings.STORIES_PLAYBACK_QUALITY.resetToDefault();
+        }
+    }
+
+    /**
+     * Settings language (#582): every build has the row, its list offers the language Facebook runs
+     * in and then English and every table by its own name, and a pick saves, owes a restart and has
+     * Hushfacebook's text come out in it. Going back to Facebook's language owes nothing.
+     */
+    @Test
+    public void aPickedSettingsLanguageSavesOwesARestartAndTheTextFollows() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.SPONSORED_POSTS);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            HushfacebookPreferenceFragment page = new HushfacebookPreferenceFragment();
+            controller.get().getFragmentManager().beginTransaction().add(android.R.id.content, page).commitNow();
+            ListPreference row = (ListPreference) page.findPreference(BaseSettings.SETTINGS_LANGUAGE.key);
+            assertNotNull("no Settings language row", row);
+            assertEquals("Settings language", String.valueOf(row.getTitle()));
+            assertEquals(Arrays.asList("", "en", "ar", "bg", "de", "es", "fr", "in", "it", "ko", "pt-rbr", "ru", "th", "tr",
+                    "vi", "zh-rcn", "zh-rtw"), texts(row.getEntryValues()));
+            List<String> entries = texts(row.getEntries());
+            assertEquals("Same as Facebook", entries.get(0));
+            assertEquals(L10n.isolate("English"), entries.get(1));
+            assertEquals(L10n.isolate("Deutsch"), entries.get(4));
+            assertEquals("Same as Facebook", String.valueOf(row.getSummary()));
+
+            pick(row, "de");
+            assertEquals("de", BaseSettings.SETTINGS_LANGUAGE.savedValue());
+            assertEquals(L10n.isolate("Deutsch"), String.valueOf(row.getSummary()));
+            assertTrue("a pick owes no restart", AbstractPreferenceFragment.restartPending
+                    .contains(BaseSettings.SETTINGS_LANGUAGE.key));
+            assertEquals("Sprache der Einstellungen", L10n.t("Settings language"));
+
+            pick(row, "");
+            assertEquals("", BaseSettings.SETTINGS_LANGUAGE.savedValue());
+            assertEquals("Same as Facebook", String.valueOf(row.getSummary()));
+            assertFalse("going back still owes a restart", AbstractPreferenceFragment.restartPending
+                    .contains(BaseSettings.SETTINGS_LANGUAGE.key));
+            assertEquals("Settings language", L10n.t("Settings language"));
+        } finally {
+            BaseSettings.SETTINGS_LANGUAGE.resetToDefault();
         }
     }
 

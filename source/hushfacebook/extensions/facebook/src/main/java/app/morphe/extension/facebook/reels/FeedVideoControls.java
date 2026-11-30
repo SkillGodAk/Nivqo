@@ -106,6 +106,9 @@ public final class FeedVideoControls {
      * puts its line where Progress bar at the bottom draws, and its gap from the card's sides (#386).
      */
     static final int STORY_BAR_DP = 28, STORY_ABOVE_DP = 7, STORY_SIDE_DP = 8;
+
+    /** How many video surfaces of one story's player count when picking the one that stands for it (#563). */
+    private static final int STORY_SURFACES = 4;
     private static final long TICK_MS = 250;
     /** Facebook's link handler, which opens a watch link in its own video player. */
     static final String URI_HANDLER = "com.facebook.katana.IntentUriHandler";
@@ -138,6 +141,9 @@ public final class FeedVideoControls {
     private static boolean leaving;
     /** The seek bar last put on a story, which Progress bar at the bottom makes way for while it shows. */
     private static volatile WeakReference<Scrub> storyBar = new WeakReference<>(null);
+
+    /** The last {@link #storyLayout} line, so each layout is said once. */
+    @Nullable private static volatile String lastStoryLayout;
 
     interface Players {
         ViewGroup view(Object player);
@@ -381,6 +387,11 @@ public final class FeedVideoControls {
 
     private static boolean storyFadeOn() {
         return storySeekOn() && Settings.STORY_SEEK_BAR_FADE.get();
+    }
+
+    /** A story's bar shows the time so far and the story's length at its right end (#563). */
+    private static boolean storyTimesOn() {
+        return storySeekOn() && Settings.STORY_SEEK_BAR_TIMES.get();
     }
 
     /** Whether [player] plays a story, which gets the seek bar and none of the feed's buttons. */
@@ -722,10 +733,11 @@ public final class FeedVideoControls {
         if (!(content instanceof FrameLayout) || !descendant(container, content)) return miss(control, "outside the screen's content");
         View card = StoryProgressBar.cardOf(container);
         if (card == null || !descendant(card, content)) return miss(control, "no story card");
-        List<View> surfaces = new ArrayList<>(2);
-        surfaces(container, surfaces);
-        if (surfaces.size() > 1) return miss(control, "more than one video surface");
-        View surface = surfaces.isEmpty() ? container : surfaces.get(0);
+        // One story's player can hold two video surfaces, as a Page's video story on 588 did, and
+        // the one showing most stands for the story (#563).
+        List<View> surfaces = new ArrayList<>(STORY_SURFACES);
+        surfaces(container, surfaces, STORY_SURFACES);
+        View surface = surfaces.isEmpty() ? container : mostShown(surfaces);
         Rect visible = new Rect();
         Rect clip = new Rect();
         Rect shown = new Rect();
@@ -737,6 +749,7 @@ public final class FeedVideoControls {
         if (visible.width() < card.getWidth() - 1) return miss(control, "its card is moving");
         // The feed's row of stories plays narrow previews. A wide video in the viewer is short but spans the card.
         if (shown.width() * 2 < visible.width()) return miss(control, "too small for the story viewer");
+        storyLayout(id, container, surface, card);
         float density = container.getResources().getDisplayMetrics().density;
         boolean live = access.live(params);
         Rect bar = live ? noBar(control, "a live story has no end to seek to", null)
@@ -748,6 +761,40 @@ public final class FeedVideoControls {
         if (bar != null) bar.offset(-at[0], -at[1]);
         control.missed = null;
         return new Target(params, id, surface, (FrameLayout) content, 0, 0, 0, 0, 0, bar, live, null, false);
+    }
+
+    /**
+     * Debug logging only: how a story's player and its video surface sit in the story's card, once
+     * each time that changes. A wide video a Page shares to its story shows cropped to the card, and
+     * this says whether the surface hangs over the card or a TextureView's transform crops it (#563).
+     */
+    private static void storyLayout(String id, View container, View surface, View card) {
+        if (!BaseSettings.DEBUG.get()) return;
+        StringBuilder line = new StringBuilder("Story seek bar: story ").append(id)
+                .append(" card ").append(card.getWidth()).append('x').append(card.getHeight());
+        placed(line.append(", player "), container, card);
+        if (surface != container) placed(line.append(", surface ").append(surface.getClass().getSimpleName()).append(' '), surface, card);
+        if (surface instanceof TextureView) {
+            float[] values = new float[9];
+            ((TextureView) surface).getTransform(null).getValues(values);
+            line.append(", transform ").append(values[0]).append(" by ").append(values[4])
+                    .append(" moved ").append(values[2]).append(',').append(values[5]);
+        }
+        String said = line.toString();
+        if (said.equals(lastStoryLayout)) return;
+        lastStoryLayout = said;
+        Logger.printDebug(() -> said);
+    }
+
+    /** [view]'s size, where it sits against [card] in the window, and its own scale, for {@link #storyLayout}. */
+    private static void placed(StringBuilder line, View view, View card) {
+        int[] at = new int[2];
+        int[] corner = new int[2];
+        view.getLocationInWindow(at);
+        card.getLocationInWindow(corner);
+        line.append(view.getWidth()).append('x').append(view.getHeight())
+                .append(" at ").append(at[0] - corner[0]).append(',').append(at[1] - corner[1]);
+        if (view.getScaleX() != 1f || view.getScaleY() != 1f) line.append(" scaled ").append(view.getScaleX()).append(" by ").append(view.getScaleY());
     }
 
     /** Whether [view] shows in Facebook's full screen video player, by its activity's kept name. */
@@ -1054,14 +1101,35 @@ public final class FeedVideoControls {
     }
 
     private static void surfaces(View view, List<View> found) {
-        if (found.size() > 1 || !view.isAttachedToWindow() || !view.isShown() || view.getAlpha() <= 0f) return;
+        surfaces(view, found, 2);
+    }
+
+    /** The video surfaces showing under [view], up to [most] of them. */
+    private static void surfaces(View view, List<View> found, int most) {
+        if (found.size() >= most || !view.isAttachedToWindow() || !view.isShown() || view.getAlpha() <= 0f) return;
         if (view instanceof TextureView || view instanceof SurfaceView) {
             Rect visible = new Rect();
             if (view.getGlobalVisibleRect(visible) && !visible.isEmpty()) found.add(view);
         } else if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount() && found.size() < 2; i++) surfaces(group.getChildAt(i), found);
+            for (int i = 0; i < group.getChildCount() && found.size() < most; i++) surfaces(group.getChildAt(i), found, most);
         }
+    }
+
+    /** Which of [surfaces] shows the most of itself on screen, the first of them on a tie. */
+    private static View mostShown(List<View> surfaces) {
+        View best = surfaces.get(0);
+        long most = -1;
+        Rect visible = new Rect();
+        for (View surface : surfaces) {
+            if (!surface.getGlobalVisibleRect(visible)) continue;
+            long area = (long) visible.width() * visible.height();
+            if (area > most) {
+                most = area;
+                best = surface;
+            }
+        }
+        return best;
     }
 
     private static boolean descendant(View view, View ancestor) {
@@ -1539,6 +1607,8 @@ public final class FeedVideoControls {
         boolean flat;
         /** A drag on a story's bar paused it, and the let go plays it again. */
         boolean held;
+        /** A story's bar shows "0:03 / 0:15" at its right end (#563). */
+        boolean storyTimes;
         int landing = -1;
         long landingUntil;
         Scrub(Control control, Target target) {
@@ -1593,6 +1663,11 @@ public final class FeedVideoControls {
             // The thin line still runs the whole width, its times sitting just above its ends (#487).
             boolean shown = !control.story && timesOn();
             times(shown, shown && lengthOn());
+            boolean story = control.story && storyTimesOn();
+            if (story != storyTimes) {
+                storyTimes = story;
+                invalidate();
+            }
             int position = Math.max(0, Math.min(length, access.position(player)));
             // The player reports the old spot until a seek lands, which would spring the bar back.
             if (landing >= 0 && Math.abs(position - landing) > LANDED_WITHIN_MS && SystemClock.uptimeMillis() < landingUntil) return;
@@ -1686,6 +1761,8 @@ public final class FeedVideoControls {
                 if (thin) drawTimesAbove(canvas, y - radius, density);
                 else drawTimes(canvas, y, density);
             }
+            // A drag's own pill shows where the let go lands, so the story's times make way for it.
+            if (storyTimes && !dragging && getMax() > 0) drawStoryTimes(canvas, y - radius - 2 * density, density);
             if (dragging) drawTime(canvas, x, y - radius - 2 * density, density);
         }
         /**
@@ -1704,7 +1781,29 @@ public final class FeedVideoControls {
             paint.setTextAlign(Paint.Align.CENTER);
             paint.clearShadowLayer();
         }
-        /** A flat drag's time, where a let go would land and the whole length, in the middle above the line, ending at [bottom] (#539). */
+        /**
+         * A story's time so far and its length, "0:03 / 0:15", at the right end above the line on a
+         * dark pill, ending at [bottom] (#563). Facebook writes a Page's name along a story's bottom
+         * left, across the middle of the bar, and white times there ran into it.
+         */
+        private void drawStoryTimes(Canvas canvas, float bottom, float density) {
+            String time = ProgressBar.time(getProgress()) + " / " + ProgressBar.time(getMax());
+            paint.setTextSize(timeSize());
+            float right = getWidth();
+            float left = Math.max(0, right - paint.measureText(time) - 12 * density);
+            float top = Math.max(0, bottom - paint.getFontSpacing());
+            rect.set(left, top, right, bottom);
+            paint.setColor(0x99000000);
+            canvas.drawRoundRect(rect, 4 * density, 4 * density, paint);
+            paint.setColor(0xFFFFFFFF);
+            paint.setTextAlign(Paint.Align.RIGHT);
+            canvas.drawText(time, right - 6 * density, (top + bottom - paint.ascent() - paint.descent()) / 2, paint);
+            paint.setTextAlign(Paint.Align.CENTER);
+        }
+        /**
+         * A flat drag's time, where a let go would land and the whole length, in the middle above the
+         * line, ending at [bottom] (#539).
+         */
         private void drawMiddleTime(Canvas canvas, float bottom, float density) {
             paint.setColor(0xFFFFFFFF);
             paint.setTextSize(timeSize());
@@ -2092,6 +2191,7 @@ public final class FeedVideoControls {
         }
         access = PATCHED;
         storyBar = new WeakReference<>(null);
+        lastStoryLayout = null;
         inBuildForTests = null;
         videoPatchInBuildForTests = null;
         speedInBuildForTests = null;

@@ -506,6 +506,8 @@ public class ChatJumpTest {
         assertSame(activity.findViewById(android.R.id.content), jump.bar.bar.getParent());
         idle(3 * ChatJump.TICK_MS);
         assertTrue(jump.bar.status.getText().toString().startsWith("Loading older messages"));
+        assertEquals("#191: listed in Invisible buttons by its words", jump.bar.cancel.getText().toString(),
+            InvisibleButtons.nameOf(jump.bar.cancel));
         idle(30 * ChatJump.TICK_MS);
         assertTrue(jump.done());
         assertNull(ChatJump.running);
@@ -692,6 +694,8 @@ public class ChatJumpTest {
         assertSame(content(), arrow.pageDown.getParent());
         assertEquals("Page up", arrow.pageUp.getContentDescription());
         assertEquals("Page down", arrow.pageDown.getContentDescription());
+        assertTrue("#191: Invisible buttons lists them with HushMessenger's own", InvisibleButtons.isOwn(arrow.button)
+            && InvisibleButtons.isOwn(arrow.pageUp) && InvisibleButtons.isOwn(arrow.pageDown));
         assertTrue(((ChatJump.Chevron) arrow.pageUp.getDrawable()).up);
         assertFalse(((ChatJump.Chevron) arrow.pageDown.getDrawable()).up);
         // At the newest message there's older to go back to and nothing newer.
@@ -810,13 +814,25 @@ public class ChatJumpTest {
         openChat();
         list.older = 1000;
         hold(name);
-        // The bar reads the Light theme switch, so with no preferences its show() throws.
+        // The bar reads the Light theme switch, so a store that can't answer for it makes its show() throw.
         android.content.SharedPreferences prefs = Settings.preferences;
-        Settings.preferences = null;
+        Settings.preferences = (android.content.SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class<?>[] {android.content.SharedPreferences.class}, (proxy, method, args) -> {
+                if (method.getName().equals("getBoolean")
+                    && (SettingsTheme.LIGHT.equals(args[0]) || SettingsTheme.FOLLOW_PHONE.equals(args[0]))) {
+                    throw new IllegalStateException("unreadable " + args[0]);
+                }
+                try {
+                    return method.invoke(prefs, args);
+                } catch (java.lang.reflect.InvocationTargetException failed) {
+                    throw failed.getCause();
+                }
+            });
         try {
             asked.get(0).jump(0);
-            fail("the bar showed without preferences");
-        } catch (NullPointerException expected) {
+            fail("the bar showed without its theme");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().startsWith("unreadable "));
         } finally {
             Settings.preferences = prefs;
         }

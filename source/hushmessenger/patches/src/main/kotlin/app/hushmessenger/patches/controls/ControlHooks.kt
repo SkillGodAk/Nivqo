@@ -128,7 +128,7 @@ internal fun Method.hookId() = "$definingClass->$name(${parameterTypes.joinToStr
  * instead of once per finder. A finder called outside [findControls] walks on its own and finds the same methods.
  */
 private fun sharedChecks(): List<WalkCheck> = listOf(
-    chatPreviewBuilders, chatPreviewReaders, storyFinishedLoggers, blockedListBuilders, phoneIdRequesters, phoneIdSenders,
+    chatPreviewBuilders, chatPreviewReaders, chatBarMenuReaders, storyFinishedLoggers, blockedListBuilders, phoneIdRequesters, phoneIdSenders,
     nearbyScanSites, wifiIdentitySites, markReadBars, markIconSetters, voiceDownloads, menuTaps, saveVideoRows, moreSheets,
     audioCasters, trayInsertBuilders, trayPluginClasses, landscapeFlagReaders, mediaOrientationClasses, fontSites,
     searchBarBuilders, searchScreenHintShapes, carBundleWriters, carExtensionSteps, ringDeciders, menuItemsBuilders,
@@ -137,11 +137,11 @@ private fun sharedChecks(): List<WalkCheck> = listOf(
     inboundCopies, tempFolderChecks, configHolders, playoutSwitches, playoutWriters, recordHandovers, recentMediaDetectors,
     attributionUploads, instantCaptures, pinLimitLoaders, sharedFlagReaders, aiMentionShapes, imagineYourselfReaders, headerRenders, logBars,
     ringMountClasses, roundingPrinterClasses, legacyRoundings, tileShapeFlags, messageDebugStrings,
-    profileMenuBuilders, profileCallRows, recoveryCodeRows, noteLimitMethods,
+    profileMenuBuilders, profileCallRows, recoveryCodeRows, noteLimitMethods, contactMenuRows, contactDeleteCallbacks, unsendFailures, unsendChecks,
     searchResultSources, searchSectionTypes, aiChatLaunchers,
     storyTrayBuilders,
-    pinnedBarLoaders,
     messageSoundPickers,
+    rawSoundPlayers,
 )
 
 /** Match semantics first, then require the exact set the build's profile records. */
@@ -217,6 +217,7 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(FACEBOOK_BADGE).addAll(findFacebookBadge(classes))
     found.getValue(FACEBOOK_PROFILE_HEADER).addAll(findProfileHeader(classes))
     found.getValue(TAB_CONFIG).addAll(findTabConfig(classes))
+    found.getValue(TAB_MENU_FLAG).addAll(findMenuTabFlag(classes))
     found.getValue(TAB_LABELS).addAll(findTabLabels(classes))
     found.getValue(TAB_ICONS).addAll(findTabIcons(classes))
     found.getValue(AI_MENTIONS).addAll(findAiMentions(classes))
@@ -228,6 +229,7 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(AI_SUMMARY).addAll(findAiSummary(classes))
     found.getValue(XHE_AUDIO).addAll(findXheAudio(classes))
     found.getValue(DISAPPEARING_SWIPE).addAll(findDisappearingSwipe(classes))
+    found.getValue("allow_screenshot").addAll(findScreenRecordingSites(classes))
     found.getValue(RECENT_MEDIA).addAll(findRecentMedia(classes))
     found.getValue(INSTANTS_BUTTON).addAll(findInstantsButton(classes))
     found.getValue(SAVE_VOICE).addAll(findSaveVoice(classes))
@@ -247,15 +249,16 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(CHAT_MENU_ITEMS).addAll(chatMenuRows(hiddenChats))
     val profileMenus = findProfileMenuItems(classes)
     found.getValue(PROFILE_MENU_ITEMS).addAll(profileMenus)
+    found.getValue(REMOVE_CONTACT).addAll(findRemoveContact(classes))
     found.getValue(PROFILE_MENU_CALL).addAll(findProfileMenuCalls(classes, profileMenus, stringTables))
     found.getValue(REACTION_READ).addAll(findReactionRead(classes, stringTables))
     found.getValue(SEARCH_SECTIONS).addAll(findSearchSections(classes))
     found.getValue(SEARCH_ITEMS).addAll(findSearchItems(classes))
     found.getValue(AI_CHAT_OPEN).addAll(findAiChatOpen(classes))
     found.getValue(STORY_CREATE_TILE).addAll(findStoryCreateTile(classes))
-    pinnedBarLoader = resolvePinnedBarLoader(classes)
-    found.getValue(PINNED_BAR).addAll(findPinnedBar(classes, pinnedBarLoader))
+    pinnedBarRecipe = resolvePinnedBar(classes, found.getValue(PINNED_BAR).singleOrNull())
     found.getValue(OPEN_CHAT_SOUND).addAll(findOpenChatSound(classes))
+    found.getValue(OWN_CHAT_SOUNDS).addAll(findOwnChatSounds(classes))
     found.getValue(NEARBY_SCANS).addAll(patchStage("Find nearby scans") { findNearbyScans(classes) })
     found.getValue(WIFI_IDENTITY).addAll(patchStage("Find Wi-Fi identity reads") { findWifiIdentityReads(classes) })
     found.getValue(PHONE_ID_SYNC).addAll(findPhoneIdSync(classes))
@@ -264,8 +267,15 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(STORY_HOLD).addAll(findStoryHold(classes))
     found.getValue(CHAT_PREVIEW).addAll(findChatPreview(classes))
     found.getValue(CHAT_PREVIEW_SIZE).addAll(findChatPreviewSize(classes))
+    found.getValue(CHAT_BAR_PLUS_MENU).addAll(findChatBarPlusMenu(classes))
     found.getValue(INBOX_TYPING).addAll(findInboxTyping(classes))
     found.getValue(MEDIA_CAPTION).addAll(findMediaCaption(classes))
+    found.getValue(MEDIA_CAPTION_EDITOR).addAll(findMediaCaptionEditor(classes, found.getValue(MEDIA_CAPTION)))
+    found.getValue(MEDIA_CAPTION_CHAT).addAll(findMediaCaptionChat(classes, found.getValue(MEDIA_CAPTION_EDITOR)))
+    found.getValue(MEDIA_CAPTION_DIRECT).addAll(findMediaCaptionDirect(classes))
+    found.getValue(MEDIA_CAPTION_RESULT).addAll(findMediaCaptionResult(classes, found.getValue(MEDIA_CAPTION_EDITOR)))
+    found.getValue(MEDIA_CAPTION_CHIP).addAll(findMediaCaptionChip(classes))
+    found.getValue(MEDIA_CAPTION_CHIP_SEND).addAll(findMediaCaptionChipSend(classes, found.getValue(MEDIA_CAPTION_CHIP)))
     found.getValue(LANDSCAPE_LOCK).addAll(findPortraitLock(classes))
     found.getValue(LANDSCAPE_MEDIA).addAll(findMediaOrientation(classes))
     found.getValue(BLOCKED_LIST_PICTURES).addAll(findBlockedListPictures(classes))
@@ -276,6 +286,7 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(TAB_BAR_OVERLAY).addAll(findTabBarOverlay(classes))
     found.getValue(TAB_BAR_SCROLL_AWAY).addAll(findTabBarScrollAway(classes))
     found.getValue(TAB_SWIPE).addAll(findTabSwipe(classes))
+    found.getValue(FLOATING_PILL).addAll(findFloatingPill(classes))
     found.getValue(AVATAR_SHAPE).addAll(findAvatarShape(classes))
     found.getValue(STORY_RING).addAll(findStoryRing(classes))
     found.getValue(QUIET_CALL_RING).addAll(findQuietCallRing(classes))
@@ -291,17 +302,23 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(AUTO_REPLY).addAll(findMessageLogHook(classes))
     found.getValue(UNSENT_RECALL).addAll(findUnsentRecall(classes))
     found.getValue(UNSENT_CLEAR).addAll(findUnsentClear(classes))
+    found.getValue(MESSAGE_LOG_MEDIA).addAll(findMessageLogMedia(classes))
+    found.getValue(MESSAGE_LOG_LOOKUP).addAll(findMessageLogLookup(classes))
+    found.getValue(MESSAGE_LOG_PREFETCH).addAll(findMessageLogPrefetch(classes))
     found.getValue(QUIET_LOG_CHECK).addAll(findQuietLogCheck(classes))
     found.getValue(QUIET_LOG_DROP).addAll(findQuietLogDrop(classes))
     found.getValue(CHAT_CHANNEL_KEEP).addAll(findChatChannelKeep(classes))
     found.getValue(CHAT_CHANNEL_RAISE).addAll(findChatChannelRaise(classes))
     found.getValue(CHAT_HEAD_VIDEO).addAll(findChatHeadVideo(classes))
+    found.getValue(GROOT_TEXTURE).addAll(findGrootTexture(classes))
     val callButtonBuilders = findCallButtonBuilt(classes, stringTables)
     found.getValue(CALL_BUTTON_BUILT).addAll(callButtonBuilders)
     found.getValue(HIDE_CALL_LISTS).addAll(findCallButtonLists(classes, callButtonBuilders))
     autoReplyPictureRecipe = resolveAutoReplyPictureRecipe(classes)
+    scheduledSendRecipe = resolveScheduledSendRecipe(classes)
     messageLogContract = resolveMessageLogContract(classes)
     quietChatContract = resolveQuietChatContract(classes, messageLogContract)
+    found.getValue(UNSEND_MORE).addAll(findUnsendMore(classes, messageLogContract))
     readReceiptThreadFields = resolveReadReceiptThreadFields(classes)
     val (markReadBar, markReadClick) = findMarkReadButton(classes)
     found.getValue(MARK_READ_BAR).addAll(markReadBar)
@@ -322,6 +339,16 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(PASTE_PHOTO).addAll(findPastePhoto(classes))
     for ((hook, methods) in findCustomFont(classes)) found.getValue(hook).addAll(methods)
     found.getValue(REFRESH_RATE).addAll(findRefreshRate(classes))
+    found.getValue(STORY_ROW_SIZE).addAll(findStoryRowSize(classes))
+    found.getValue(MARK_READ_LOCALLY).addAll(findMarkReadLocally(classes))
+    found.getValue(UNREAD_BADGE).addAll(findUnreadBadge(classes))
+    found.getValue(CONFIRM_STRANGERS).addAll(findConfirmStrangers(classes))
+    found.getValue(HIDE_CALL_GAMES).addAll(findCallGames(classes))
+    found.getValue(BUBBLE_KEYBOARD).addAll(findBubbleKeyboard(classes))
+    val (selectState, selectBar, selectClick) = findSelectAllChats(classes)
+    found.getValue(SELECT_ALL_STATE).addAll(selectState)
+    found.getValue(SELECT_ALL_BAR).addAll(selectBar)
+    found.getValue(SELECT_ALL_CLICK).addAll(selectClick)
     return found
 }
 
@@ -473,6 +500,7 @@ private class ControlScan(
     val drawerRefresh = StringMatch(DRAWER_REFRESH)
     val notesTip = StringMatch(NOTES_TIP_SHEET)
     val reportUserStatus = StringMatch(REPORT_USER_STATUS)
+    val updateAppState = StringMatch(UPDATE_APP_STATE)
     val foregroundAvailability = StringMatch(FOREGROUND_AVAILABILITY)
 
     fun visit(cls: ClassDef, original: String?, method: Method) {
@@ -567,9 +595,13 @@ private class ControlScan(
             !AccessFlags.STATIC.isSet(method.accessFlags) &&
             instructions.any { (it as? NarrowLiteralInstruction)?.narrowLiteral == FLAG_SECURE } &&
             refs.any { it.toString() == "Landroid/view/Window;->addFlags(I)V" }) add("allow_screenshot")
-        // Our own active status, reported in two places: the msys self-report and each MQTT client-settings publisher.
+        // Our own active status: the msys self-report, the msys app-state report, the gateway stream's write request
+        // (#243) and each MQTT client-settings publisher.
         if (cls.type == PRESENCE_MANAGER && ret == "V" && params == listOf("Z") &&
             !AccessFlags.STATIC.isSet(method.accessFlags) && refs.any { reportUserStatus.matches(it) }) add(APPEAR_OFFLINE)
+        if (ret == "V" && params == listOf("Z") && !AccessFlags.STATIC.isSet(method.accessFlags) &&
+            refs.any { updateAppState.matches(it) } && MSYS_PRESENCE_UPDATE in strings) add(APPEAR_OFFLINE)
+        if (cls.type == PRESENCE_WRITE_REQUEST && method.name == "<init>" && params == PRESENCE_WRITE_PARAMETERS) add(APPEAR_OFFLINE)
         if (ret == "V" && params.size == 2 && params[0] == FB_SHARED_PREFERENCES &&
             !AccessFlags.STATIC.isSet(method.accessFlags) && refs.any { foregroundAvailability.matches(it) } &&
             CLIENT_SETTINGS_TOPIC in strings) add(AVAILABILITY_SETTING)
@@ -645,14 +677,15 @@ private class ControlScan(
             if (original == CHAT_FRAGMENT_NAME) add("chat_fragment")
             if (original == "M4TabNavigationFragment") add("chat_inbox")
         }
-        // Five controls open at the chat's own view handover: the jump menu, the screenshot block, the dimmer, the
-        // translucent bars and the chat bar's + menu.
+        // Six controls open at the chat's own view handover: the jump menu, the screenshot block, the dimmer, the
+        // translucent bars, the chat bar's + menu and the pinned message bar.
         if (original == CHAT_FRAGMENT_NAME && method.isChatJumpView()) {
             add(CHAT_JUMP)
             add(SECURE_CHAT)
             add(INVISIBLE_BUTTONS)
             add(IOS_BARS)
             add(CHAT_BAR_PLUS)
+            add(PINNED_BAR)
         }
         // Chats on Messenger's older route open in this fragment, which loads its own animation.
         if (original == "ThreadViewFragment" && method.name == "onCreateAnimation" &&
@@ -702,22 +735,32 @@ internal fun MutableMethod.injectFeatureSwitch(key: String) {
 internal fun MutableMethod.injectPluginGate(key: String) {
     validatePluginGate()
     val code = implementation!!.instructions
-    val owner = (code.first() as TwoRegisterInstruction).registerB
-    val cache = (code.first() as ReferenceInstruction).reference
+    val self = implementation!!.registerCount - 1
+    val cache = (code.elementAt(pluginGateHead()) as ReferenceInstruction).reference
     val disabled = (code[code.size - 4] as ReferenceInstruction).reference
+    // Past v15 iget-object and iput-object can't name this, so a wide gate reads it through v0 and v1 the way its own head does.
+    val (read, write) = if (self < 16) "iget-object v0, v$self, $cache" to "iput-object v0, v$self, $cache"
+    else "move-object/from16 v0, v$self\niget-object v0, v0, $cache" to "move-object/from16 v1, v$self\niput-object v0, v1, $cache"
     addInstructionsWithLabels(0, """
-        iget-object v0, v$owner, $cache
+        $read
         if-nez v0, :stock_behavior
         const-string v0, "$key"
         invoke-static {v0}, $SETTINGS->enabled(Ljava/lang/String;)Z
         move-result v0
         if-eqz v0, :stock_behavior
         sget-object v0, $disabled
-        iput-object v0, v$owner, $cache
+        $write
         const/4 v0, 0x0
         return v0
     """.trimIndent(), ExternalLabel("stock_behavior", getInstruction(0)))
 }
+
+/**
+ * Where a plugin gate's cache read is: first, or second after a gate with more than 16 registers copies this into v0
+ * with `move-object/from16` (588's thread settings composites, whose Customize gates take 22).
+ */
+private fun MutableMethod.pluginGateHead(): Int =
+    if (implementation!!.instructions.firstOrNull()?.opcode == Opcode.MOVE_OBJECT_FROM16) 1 else 0
 
 /** The notes tip launcher: an instance suspend call whose result is whether it showed a sheet. */
 internal fun MutableMethod.validateNotesTips() {
@@ -746,26 +789,32 @@ internal fun MutableMethod.injectNotesTips() {
 internal fun MutableMethod.validatePluginGate() {
     validateScratch()
     val code = implementation!!.instructions
-    val first = code.firstOrNull() as? TwoRegisterInstruction
-    val enabled = code.getOrNull(1)
-    val disabled = code.getOrNull(2)
+    val self = implementation!!.registerCount - 1
+    val head = pluginGateHead()
+    // A wide gate's copy of this: v0 from this, and nothing but the tail's sentinel load or a rethrow handler writes v0.
+    val copy = code.firstOrNull() as? TwoRegisterInstruction
+    val rethrown = rethrowOnlyWrites(code, implementation!!.tryBlocks)
+    val handlers = rethrown.flatMap { start -> start..(start + 1 until code.size).first { code[it].opcode == Opcode.THROW } }.toSet()
+    val first = code.getOrNull(head) as? TwoRegisterInstruction
+    val enabled = code.getOrNull(head + 1)
+    val disabled = code.getOrNull(head + 2)
     val enabledRegister = (enabled as? OneRegisterInstruction)?.registerA
     val disabledRegister = (disabled as? OneRegisterInstruction)?.registerA
     val tail = code.takeLast(5)
     val cache = tail.getOrNull(0) as? TwoRegisterInstruction
     val compare = tail.getOrNull(2) as? TwoRegisterInstruction
-    if (code.firstOrNull()?.opcode != Opcode.IGET_OBJECT || first?.registerA != 0 ||
-        first.registerB != implementation!!.registerCount - 1 ||
+    if ((head == 1 && (copy?.registerA != 0 || copy.registerB != self || first?.registerB != 0 || first.registerA != 1 ||
+            (1 until code.size - 5).any { it !in handlers && code[it].writesEither(0, null) })) ||
+        (head == 0 && (first?.registerA != 0 || first.registerB != self)) ||
+        code.elementAtOrNull(head)?.opcode != Opcode.IGET_OBJECT || first == null ||
         enabled?.opcode != Opcode.CONST_4 || (enabled as? WideLiteralInstruction)?.wideLiteral != 1L ||
         disabled?.opcode != Opcode.CONST_4 || (disabled as? WideLiteralInstruction)?.wideLiteral != 0L ||
-        enabledRegister !in 2 until implementation!!.registerCount - 1 ||
-        disabledRegister !in 2 until implementation!!.registerCount - 1 || enabledRegister == disabledRegister ||
-        rethrowOnlyWrites(code, implementation!!.tryBlocks).let { rethrown ->
-            code.withIndex().drop(3).any { (index, instruction) -> index !in rethrown && instruction.writesEither(enabledRegister, disabledRegister) }
-        } ||
+        enabledRegister !in 2 until self ||
+        disabledRegister !in 2 until self || enabledRegister == disabledRegister ||
+        code.withIndex().drop(head + 3).any { (index, instruction) -> index !in rethrown && instruction.writesEither(enabledRegister, disabledRegister) } ||
         tail.map { it.opcode } != listOf(Opcode.IGET_OBJECT, Opcode.SGET_OBJECT, Opcode.IF_EQ, Opcode.RETURN, Opcode.RETURN) ||
         cache?.registerA != 1 || cache.registerB != first.registerB ||
-        (tail[0] as? ReferenceInstruction)?.reference != (code[0] as? ReferenceInstruction)?.reference ||
+        (tail[0] as? ReferenceInstruction)?.reference != (code[head] as? ReferenceInstruction)?.reference ||
         (tail[1] as? ReferenceInstruction)?.reference.toString() != activeProfile.pluginSentinel ||
         (tail[1] as? OneRegisterInstruction)?.registerA != 0 || compare?.registerA != 1 || compare.registerB != 0 ||
         (tail[2] as? OffsetInstruction)?.codeOffset != 3 ||

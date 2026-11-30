@@ -1458,4 +1458,826 @@ final class Menus {
         }
         return audio.size() == 1 && video.size() == 1 ? List.of(audio.get(0), video.get(0)) : List.of();
     }
+
+    static final String CONTACT_ROWS_NAME = "getContactMenuItem";
+    static final String CONTACT_TAP_NAME = "onContactMenuItemSelected";
+    static final String CONTACT_HIDE_ROW = "messaging.graph.contactinfomenu.hidecontactmenuitem.HideContactMenuItemImplementation";
+    static final String CONTACT_BLOCK_ROW = "messaging.graph.contactinfomenu.blockcontactmenuitem.BlockContactMenuItemImplementation";
+    static final String CONTACT_DELETE_MISSING = "Unable to fetch contact for deletion.";
+    static final String CONTACT_DELETE_PARAMS = "Lcom/facebook/contacts/server/DeleteContactParams;";
+    static final String CONTACT_SINGLE_SET = "Lcom/google/common/collect/SingletonImmutableSet;";
+    static final String CONTACT_FUNCTION = "Lcom/google/common/base/Function;";
+    static final String CONTACT_FUTURE = "Lcom/google/common/util/concurrent/ListenableFuture;";
+    static final String CONTACT_OBJECT = "Ljava/lang/Object;";
+    static final Set<Opcode> CONTACT_SWITCHES = EnumSet.of(Opcode.PACKED_SWITCH, Opcode.SPARSE_SWITCH);
+    static final Set<Opcode> CONTACT_EXITS = EnumSet.of(Opcode.RETURN_VOID, Opcode.RETURN, Opcode.RETURN_OBJECT, Opcode.RETURN_WIDE, Opcode.THROW,
+        Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32, Opcode.PACKED_SWITCH, Opcode.SPARSE_SWITCH);
+
+    static boolean contactLoads(Method m, String value) {
+        for (var i : instructions(m)) if (value.equals(menuString(i))) return true;
+        return false;
+    }
+
+    static boolean contactRows(Method m) {
+        if (AccessFlags.STATIC.isSet(m.getAccessFlags()) || !"Ljava/util/ArrayList;".equals(m.getReturnType()) || !m.getParameterTypes().isEmpty()) return false;
+        return contactLoads(m, CONTACT_ROWS_NAME) && (contactLoads(m, CONTACT_HIDE_ROW) || contactLoads(m, CONTACT_BLOCK_ROW));
+    }
+
+    static boolean contactTap(Method m) {
+        return !AccessFlags.STATIC.isSet(m.getAccessFlags()) && "V".equals(m.getReturnType()) && params(m).equals(List.of("I")) && contactLoads(m, CONTACT_TAP_NAME);
+    }
+
+    static int[] contactAddresses(List<Instruction> code) {
+        var addresses = new int[code.size() + 1];
+        for (int k = 0; k < code.size(); k++) addresses[k + 1] = addresses[k] + code.get(k).getCodeUnits();
+        return addresses;
+    }
+
+    /** ControlHooks.kt's jumpTargets: indexes a branch, a switch case or a catch handler lands on. */
+    static Set<Integer> contactJumpTargets(Method m) {
+        var code = instructions(m);
+        var addresses = contactAddresses(code);
+        var indexAt = new HashMap<Integer, Integer>();
+        for (int k = 0; k < code.size(); k++) indexAt.put(addresses[k], k);
+        var targets = new HashSet<Integer>();
+        for (int k = 0; k < code.size(); k++) {
+            if (!(code.get(k) instanceof OffsetInstruction o)) continue;
+            int landing = addresses[k] + o.getCodeOffset();
+            if (CONTACT_SWITCHES.contains(code.get(k).getOpcode())) {
+                var at = indexAt.get(landing);
+                if (at != null && code.get(at) instanceof SwitchPayload payload)
+                    for (var e : payload.getSwitchElements()) { var t = indexAt.get(addresses[k] + e.getOffset()); if (t != null) targets.add(t); }
+            } else if (indexAt.get(landing) != null) targets.add(indexAt.get(landing));
+        }
+        for (var block : m.getImplementation().getTryBlocks())
+            for (var handler : block.getExceptionHandlers()) { var t = indexAt.get(handler.getHandlerCodeAddress()); if (t != null) targets.add(t); }
+        return targets;
+    }
+
+    /** RemoveContact.kt's contactRowsSite: one return-object nothing jumps onto or covers, and p0 never written. */
+    static boolean contactRowsSite(Method m) {
+        if (!contactRows(m) || m.getImplementation() == null) return false;
+        var code = instructions(m);
+        int at = -1;
+        for (int k = 0; k < code.size(); k++) if (code.get(k).getOpcode() == Opcode.RETURN_OBJECT) {
+            if (at >= 0) return false;
+            at = k;
+        }
+        if (at < 0) return false;
+        int list = register(code.get(at)), self = m.getImplementation().getRegisterCount() - 1;
+        if (self > 15 || list > 15 || list == self) return false;
+        for (var i : code) if (writes(i, self)) return false;
+        if (contactJumpTargets(m).contains(at)) return false;
+        int address = contactAddresses(code)[at];
+        for (var block : m.getImplementation().getTryBlocks())
+            if (address >= block.getStartCodeAddress() && address < block.getStartCodeAddress() + block.getCodeUnitCount()) return false;
+        return true;
+    }
+
+    /** RemoveContact.kt's contactTapFirst: a local, nothing jumping onto the start, and no merged dispatch. */
+    static boolean contactTapSite(Method m) {
+        if (!contactTap(m) || m.getImplementation() == null) return false;
+        if (m.getImplementation().getRegisterCount() - 2 < 1 || contactJumpTargets(m).contains(0)) return false;
+        var code = instructions(m);
+        for (int k = 0; k < code.size(); k++) {
+            if (!CONTACT_SWITCHES.contains(code.get(k).getOpcode())) continue;
+            int on = register(code.get(k));
+            for (int j = 0; j < k; j++) {
+                var f = menuField(code.get(j));
+                if (code.get(j).getOpcode() == Opcode.IGET && f != null && f.getDefiningClass().equals(m.getDefiningClass()) && writes(code.get(j), on)) return false;
+            }
+        }
+        return true;
+    }
+
+    static int contactWriter(List<Instruction> code, int at, int register) {
+        for (int k = at - 1; k >= 0; k--) if (writes(code.get(k), register)) return k;
+        return -1;
+    }
+
+    static Integer contactLiteral(Instruction i) {
+        var op = i.getOpcode();
+        return op == Opcode.CONST_4 || op == Opcode.CONST_16 || op == Opcode.CONST ? ((NarrowLiteralInstruction) i).getNarrowLiteral() : null;
+    }
+
+    static String contactType(Instruction i) {
+        return i instanceof ReferenceInstruction ri && ri.getReference() instanceof TypeReference t ? t.getType() : null;
+    }
+
+    /** RemoveContact.kt's deletesContactIn: the case's block makes DeleteContactParams before anything leaves it. */
+    static boolean contactDeletes(Method callback, int which) {
+        var code = instructions(callback);
+        var addresses = contactAddresses(code);
+        var indexAt = new HashMap<Integer, Integer>();
+        for (int k = 0; k < code.size(); k++) indexAt.put(addresses[k], k);
+        int sw = -1;
+        for (int k = 0; k < code.size() && sw < 0; k++) if (CONTACT_SWITCHES.contains(code.get(k).getOpcode())) sw = k;
+        if (sw < 0) return false;
+        int read = contactWriter(code, sw, register(code.get(sw)));
+        if (read < 0 || code.get(read).getOpcode() != Opcode.IGET || !callback.getDefiningClass().equals(menuField(code.get(read)).getDefiningClass())) return false;
+        var payloadAt = indexAt.get(addresses[sw] + ((OffsetInstruction) code.get(sw)).getCodeOffset());
+        if (payloadAt == null || !(code.get(payloadAt) instanceof SwitchPayload payload)) return false;
+        int start = sw + 1;
+        for (var e : payload.getSwitchElements()) if (e.getKey() == which) {
+            var t = indexAt.get(addresses[sw] + e.getOffset());
+            if (t == null) return false;
+            start = t;
+        }
+        for (int k = start; k < code.size(); k++) {
+            if (code.get(k).getOpcode() == Opcode.NEW_INSTANCE && CONTACT_DELETE_PARAMS.equals(contactType(code.get(k)))) return true;
+            if (CONTACT_EXITS.contains(code.get(k).getOpcode())) return false;
+        }
+        return false;
+    }
+
+    static boolean contactOpenStaticField(Map<String, ClassDef> byType, FieldReference field, boolean isStatic) {
+        if (!menuOpenClass(byType, field.getDefiningClass())) return false;
+        for (var f : byType.get(field.getDefiningClass()).getFields())
+            if (f.getName().equals(field.getName()) && f.getType().equals(field.getType()) && AccessFlags.PUBLIC.isSet(f.getAccessFlags()) &&
+                AccessFlags.STATIC.isSet(f.getAccessFlags()) == isStatic) return true;
+        return false;
+    }
+
+    /**
+     * RemoveContact.kt's removalStart plus its access checks: the one branch-free method that makes the delete callback
+     * with its case and four kept values, read by which instruction last wrote each register. Its case and whether every
+     * piece the extension's stub names is public (1) or not (0), or null.
+     */
+    static int[] contactRemovalStart(Method m, String callbackType, String callbackInit, Map<String, ClassDef> byType) {
+        if (m.getImplementation() == null || !m.getImplementation().getTryBlocks().isEmpty()) return null;
+        var code = instructions(m);
+        for (var i : code) if (i instanceof OffsetInstruction) return null;
+        int made = -1;
+        for (int k = 0; k < code.size(); k++) if (code.get(k).getOpcode() == Opcode.INVOKE_DIRECT_RANGE && callbackInit.equals(ref(code.get(k)))) {
+            if (made >= 0) return null;
+            made = k;
+        }
+        if (made < 0) return null;
+        var args = callArgs(code.get(made));
+        if (args.size() != 6) return null;
+        int callbackMade = contactWriter(code, made, args.get(0));
+        if (callbackMade < 0 || code.get(callbackMade).getOpcode() != Opcode.NEW_INSTANCE || !callbackType.equals(contactType(code.get(callbackMade)))) return null;
+        int caseAt = contactWriter(code, made, args.get(1));
+        Integer which = caseAt < 0 ? null : contactLiteral(code.get(caseAt));
+        if (which == null) return null;
+
+        String helper = null;
+        int helperWrite = -1, settableAt = -1;
+        var roles = new HashSet<String>();
+        for (int s = 2; s < 6; s++) {
+            int at = contactWriter(code, made, args.get(s));
+            if (at < 0) return null;
+            var wrote = code.get(at);
+            var f = menuField(wrote);
+            String role;
+            if (wrote.getOpcode() == Opcode.IGET_OBJECT && f != null && "Landroid/content/Context;".equals(f.getType())) role = "context";
+            else if (wrote.getOpcode() == Opcode.IGET_OBJECT && f != null && MENU_SESSION.equals(f.getType())) role = "session";
+            else if (wrote.getOpcode() == Opcode.CHECK_CAST) { role = "helper"; helper = contactType(wrote); helperWrite = at; }
+            else if (wrote.getOpcode() == Opcode.MOVE_RESULT_OBJECT && at > 0 && code.get(at - 1).getOpcode() == Opcode.INVOKE_STATIC && menuCall(code.get(at - 1)) != null &&
+                "Lcom/google/common/util/concurrent/SettableFuture;".equals(menuCall(code.get(at - 1)).getReturnType()) && menuCall(code.get(at - 1)).getParameterTypes().isEmpty()) {
+                role = "settable";
+                settableAt = at - 1;
+            } else return null;
+            roles.add(role);
+        }
+        if (roles.size() != 4 || helper == null || settableAt < 0) return null;
+
+        int keyCall = -1;
+        for (int k = 0; k < code.size(); k++) {
+            var c = menuCall(code.get(k));
+            if (code.get(k).getOpcode() == Opcode.INVOKE_STATIC && c != null && "Lcom/facebook/user/model/UserKey;".equals(c.getReturnType()) && refParams(c).equals(List.of("Ljava/lang/String;"))) {
+                if (keyCall >= 0) return null;
+                keyCall = k;
+            }
+        }
+        if (keyCall < 0 || keyCall + 1 >= code.size() || code.get(keyCall + 1).getOpcode() != Opcode.MOVE_RESULT_OBJECT) return null;
+        int setMade = -1;
+        for (int k = 0; k < code.size(); k++) if (code.get(k).getOpcode() == Opcode.INVOKE_DIRECT && (CONTACT_SINGLE_SET + "-><init>(" + CONTACT_OBJECT + ")V").equals(ref(code.get(k)))) {
+            if (setMade >= 0) return null;
+            setMade = k;
+        }
+        if (setMade < 0) return null;
+        var setArgs = callArgs(code.get(setMade));
+        if (setArgs.size() != 2 || contactWriter(code, setMade, setArgs.get(1)) != keyCall + 1) return null;
+
+        int fetchAt = -1;
+        for (int k = 0; k < code.size(); k++) {
+            var c = menuCall(code.get(k));
+            if (code.get(k).getOpcode() != Opcode.INVOKE_STATIC || c == null) continue;
+            var p = refParams(c);
+            if (p.size() == 5 && "Lcom/facebook/common/callercontext/CallerContext;".equals(p.get(0)) && "Lcom/google/common/collect/ImmutableSet;".equals(p.get(3)) && "Z".equals(p.get(4))) {
+                if (fetchAt >= 0) return null;
+                fetchAt = k;
+            }
+        }
+        if (fetchAt < 0) return null;
+        var fetch = menuCall(code.get(fetchAt));
+        var fetchArgs = callArgs(code.get(fetchAt));
+        int callerAt = contactWriter(code, fetchAt, fetchArgs.get(0)), fetcherAt = contactWriter(code, fetchAt, fetchArgs.get(1));
+        int modeAt = contactWriter(code, fetchAt, fetchArgs.get(2)), flagAt = contactWriter(code, fetchAt, fetchArgs.get(4));
+        if (callerAt < 0 || fetcherAt < 0 || modeAt < 0 || flagAt < 0 || contactLiteral(code.get(flagAt)) == null) return null;
+        var callerField = menuField(code.get(callerAt));
+        var fetcherField = menuField(code.get(fetcherAt));
+        var modeField = menuField(code.get(modeAt));
+        if (code.get(callerAt).getOpcode() != Opcode.SGET_OBJECT || callerField == null || !"Lcom/facebook/common/callercontext/CallerContext;".equals(callerField.getType())) return null;
+        if (code.get(fetcherAt).getOpcode() != Opcode.IGET_OBJECT || fetcherField == null || !helper.equals(fetcherField.getDefiningClass()) ||
+            !refParams(fetch).get(1).equals(fetcherField.getType()) || contactWriter(code, fetcherAt, ((TwoRegisterInstruction) code.get(fetcherAt)).getRegisterB()) != helperWrite) return null;
+        if (code.get(modeAt).getOpcode() != Opcode.SGET_OBJECT || modeField == null || !refParams(fetch).get(2).equals(modeField.getType())) return null;
+        int setNew = contactWriter(code, setMade, setArgs.get(0));
+        if (setNew < 0 || contactWriter(code, fetchAt, fetchArgs.get(3)) != setNew || !CONTACT_SINGLE_SET.equals(contactType(code.get(setNew)))) return null;
+        if (fetchAt + 1 >= code.size() || code.get(fetchAt + 1).getOpcode() != Opcode.MOVE_RESULT_OBJECT) return null;
+
+        int transformAt = -1;
+        for (int k = 0; k < code.size(); k++) {
+            var c = menuCall(code.get(k));
+            if (code.get(k).getOpcode() == Opcode.INVOKE_DIRECT && c != null && c.getName().equals("<init>") && refParams(c).equals(List.of(CONTACT_FUNCTION, CONTACT_FUTURE))) {
+                if (transformAt >= 0) return null;
+                transformAt = k;
+            }
+        }
+        if (transformAt < 0) return null;
+        var transformArgs = callArgs(code.get(transformAt));
+        var transform = menuCall(code.get(transformAt)).getDefiningClass();
+        int transformMade = contactWriter(code, transformAt, transformArgs.get(0)), functionAt = contactWriter(code, transformAt, transformArgs.get(1));
+        if (transformMade < 0 || functionAt < 0 || contactWriter(code, transformAt, transformArgs.get(2)) != fetchAt + 1 ||
+            code.get(transformMade).getOpcode() != Opcode.NEW_INSTANCE || !transform.equals(contactType(code.get(transformMade))) ||
+            code.get(functionAt).getOpcode() != Opcode.SGET_OBJECT) return null;
+
+        int registerAt = -1;
+        for (int k = 0; k < code.size(); k++) {
+            var c = menuCall(code.get(k));
+            if (code.get(k).getOpcode() != Opcode.INVOKE_STATIC || c == null || callArgs(code.get(k)).size() != 3 || !"V".equals(c.getReturnType())) continue;
+            var p = refParams(c);
+            if (p.subList(1, p.size()).equals(List.of(CONTACT_FUTURE, "Ljava/util/concurrent/Executor;"))) {
+                if (registerAt >= 0) return null;
+                registerAt = k;
+            }
+        }
+        if (registerAt < 0 || registerAt < made) return null;
+        var registerArgs = callArgs(code.get(registerAt));
+        if (contactWriter(code, registerAt, registerArgs.get(0)) != callbackMade || contactWriter(code, registerAt, registerArgs.get(1)) != transformMade) return null;
+        int executorAt = contactWriter(code, registerAt, registerArgs.get(2));
+        if (executorAt < 0) return null;
+        var executorField = menuField(code.get(executorAt));
+        if (code.get(executorAt).getOpcode() != Opcode.IGET_OBJECT || executorField == null || !helper.equals(executorField.getDefiningClass()) ||
+            !Set.of("Ljava/util/concurrent/Executor;", "Ljava/util/concurrent/ExecutorService;").contains(executorField.getType()) ||
+            contactWriter(code, executorAt, ((TwoRegisterInstruction) code.get(executorAt)).getRegisterB()) != helperWrite) return null;
+
+        // Everything the stub names, reachable from the extension. Checked after the start is known to be the only one.
+        boolean open = menuOpenConstructor(byType, helper, List.of()) && menuOpenConstructor(byType, transform, List.of(CONTACT_FUNCTION, CONTACT_FUTURE)) &&
+            menuOpenConstructor(byType, CONTACT_SINGLE_SET, List.of(CONTACT_OBJECT));
+        for (var at : List.of(settableAt, keyCall, fetchAt, registerAt)) open &= menuOpenMethod(byType, menuCall(code.get(at)), true);
+        open &= contactOpenStaticField(byType, fetcherField, false) && contactOpenStaticField(byType, executorField, false) &&
+            contactOpenStaticField(byType, modeField, true) && contactOpenStaticField(byType, callerField, true) &&
+            contactOpenStaticField(byType, menuField(code.get(functionAt)), true);
+        return new int[] {which, open ? 1 : 0};
+    }
+
+    /**
+     * remove_contact: each contact menu socket's rows and tap methods, taken only when every socket reads as one and
+     * Messenger's removal start resolves with every piece the extension's stub names public. Mirrors RemoveContact.kt.
+     */
+    static List<Method> removeContact(List<ClassDef> classes) {
+        var byType = new HashMap<String, ClassDef>();
+        for (var c : classes) byType.put(c.getType(), c);
+        var sites = new ArrayList<Method>();
+        for (var cls : classes) {
+            boolean socket = false;
+            for (var m : cls.getMethods()) socket |= contactRows(m);
+            if (!socket) continue;
+            if (cls.getInterfaces().size() != 1) return List.of();
+            Method rows = null, tap = null;
+            int rowsCount = 0, tapCount = 0;
+            for (var m : cls.getMethods()) {
+                if (contactRows(m)) { rows = m; rowsCount++; }
+                if (contactTap(m)) { tap = m; tapCount++; }
+            }
+            if (rowsCount != 1 || tapCount != 1) return List.of();
+            for (var type : List.of("Lcom/facebook/user/model/User;", "Landroid/content/Context;", MENU_SESSION)) {
+                int held = 0;
+                for (var f : cls.getFields()) if (!AccessFlags.STATIC.isSet(f.getAccessFlags()) && type.equals(f.getType())) held++;
+                if (held != 1) return List.of();
+            }
+            if (!contactRowsSite(rows) || !contactTapSite(tap)) return List.of();
+            sites.add(rows);
+            sites.add(tap);
+        }
+        if (sites.isEmpty()) return List.of();
+
+        Method callback = null;
+        for (var cls : classes) for (var m : cls.getMethods()) {
+            if (!m.getName().equals("onSuccess") || !params(m).equals(List.of(CONTACT_OBJECT)) || !contactLoads(m, CONTACT_DELETE_MISSING)) continue;
+            if (callback != null) return List.of();
+            callback = m;
+        }
+        if (callback == null) return List.of();
+        var callbackType = callback.getDefiningClass();
+        var callbackInit = callbackType + "-><init>(I" + CONTACT_OBJECT.repeat(4) + ")V";
+        if (!menuOpenConstructor(byType, callbackType, List.of("I", CONTACT_OBJECT, CONTACT_OBJECT, CONTACT_OBJECT, CONTACT_OBJECT))) return List.of();
+        int[] start = null;
+        for (var cls : classes) for (var m : cls.getMethods()) {
+            var found = contactRemovalStart(m, callbackType, callbackInit, byType);
+            if (found == null || !contactDeletes(callback, found[0])) continue;
+            if (start != null) return List.of();
+            start = found;
+        }
+        return start != null && start[1] == 1 ? sites : List.of();
+    }
+
+    // unsend_more: Unsend several messages. Mirrors UnsendMore.kt.
+    static final String UM_DIALOG = "Lcom/facebook/messaging/deletemessage/ui/UnsendMessageDialogFragment;";
+    static final String UM_CONFIRM = "Lcom/facebook/messaging/dialog/ConfirmActionDialogFragment;";
+    static final String UM_PARAMS = "Lcom/facebook/messaging/dialog/ConfirmActionParams;";
+    static final String UM_FAILURE = "UnsendMessageUIController::unsendMessage::onFailure";
+    static final String UM_CUTOVER = "isCutoverThread";
+    static final String UM_MESSAGE = "Lcom/facebook/messaging/model/messages/Message;";
+    static final String UM_ALLOWED = "can_unsend";
+    static final String UM_SERVER_ID = "mid.";
+    static final String UM_STRING = "Ljava/lang/String;";
+    static final String UM_BUNDLE = "Landroid/os/Bundle;";
+    static final String UM_SESSION = "Lcom/facebook/auth/usersession/FbUserSession;";
+    static final String UM_THREAD_SUMMARY = "Lcom/facebook/messaging/model/threads/ThreadSummary;";
+    static final String UM_PARTICIPANT = "Lcom/facebook/messaging/model/messages/ParticipantInfo;";
+    static final String UM_USER_KEY = "Lcom/facebook/user/model/UserKey;";
+    static final String UM_GET_BOOLEAN = "Landroid/os/BaseBundle;->getBoolean(Ljava/lang/String;Z)Z";
+    /** The params' constructor: two button kinds of any type, five strings and the flag. The middle label is the fifth. */
+    static final List<String> UM_TAKES = Arrays.asList(null, null, UM_STRING, UM_STRING, UM_STRING, UM_STRING, UM_STRING, "Z");
+    static final int UM_MIDDLE_LABEL = 5;
+    /** The most a sender id helper holds: a null check, the two reads, the return and its null return. */
+    static final int UM_ID_HELPER_SIZE = 6;
+
+    static FieldReference umField(Instruction i) {
+        return i instanceof ReferenceInstruction r && r.getReference() instanceof FieldReference f ? f : null;
+    }
+
+    static MethodReference umCall(Instruction i) {
+        return i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference m ? m : null;
+    }
+
+    static String umString(Instruction i) {
+        return i instanceof ReferenceInstruction r && r.getReference() instanceof StringReference s ? s.getString() : null;
+    }
+
+    static List<String> umParams(MethodReference m) {
+        var out = new ArrayList<String>();
+        for (var t : m.getParameterTypes()) out.add(t.toString());
+        return out;
+    }
+
+    static List<Integer> umArgs(Instruction i) {
+        var out = new ArrayList<Integer>();
+        if (i instanceof FiveRegisterInstruction f) {
+            int[] all = {f.getRegisterC(), f.getRegisterD(), f.getRegisterE(), f.getRegisterF(), f.getRegisterG()};
+            for (int k = 0; k < f.getRegisterCount(); k++) out.add(all[k]);
+        } else if (i instanceof RegisterRangeInstruction r) {
+            for (int k = 0; k < r.getRegisterCount(); k++) out.add(r.getStartRegister() + k);
+        }
+        return out;
+    }
+
+    /** The last instruction before at that writes the register, or -1. */
+    static int umWriter(List<Instruction> code, int at, int register) {
+        for (int k = at - 1; k >= 0; k--) if (writes(code.get(k), register)) return k;
+        return -1;
+    }
+
+    static Integer umLiteral(Instruction i) {
+        var op = i.getOpcode();
+        return (op == Opcode.CONST_4 || op == Opcode.CONST_16 || op == Opcode.CONST) ? ((NarrowLiteralInstruction) i).getNarrowLiteral() : null;
+    }
+
+    static int umLocals(Method m) {
+        int words = AccessFlags.STATIC.isSet(m.getAccessFlags()) ? 0 : 1;
+        for (var p : m.getParameterTypes()) words += "J".contentEquals(p) || "D".contentEquals(p) ? 2 : 1;
+        return (m.getImplementation() == null ? 0 : m.getImplementation().getRegisterCount()) - words;
+    }
+
+    static boolean umInstance(Method m) {
+        return !AccessFlags.STATIC.isSet(m.getAccessFlags()) && !AccessFlags.ABSTRACT.isSet(m.getAccessFlags()) && m.getImplementation() != null;
+    }
+
+    static boolean umTakes(List<String> types) {
+        if (types.size() != UM_TAKES.size()) return false;
+        for (int k = 0; k < types.size(); k++) if (UM_TAKES.get(k) != null && !UM_TAKES.get(k).equals(types.get(k))) return false;
+        return true;
+    }
+
+    /** The dialog's onCreate: one range call makes the params, its sixth register is below v256 and nothing jumps onto it. */
+    static boolean umLabelSite(Method m) {
+        if (!UM_DIALOG.equals(m.getDefiningClass()) || !"onCreate".equals(m.getName()) || !params(m).equals(List.of(UM_BUNDLE)) ||
+            !"V".equals(m.getReturnType()) || !umInstance(m)) return false;
+        var code = instructions(m);
+        int at = -1, calls = 0;
+        for (int k = 0; k < code.size(); k++) {
+            var c = umCall(code.get(k));
+            if (c != null && UM_PARAMS.equals(c.getDefiningClass()) && "<init>".equals(c.getName())) { at = k; calls++; }
+        }
+        if (calls != 1) return false;
+        var call = code.get(at);
+        if (call.getOpcode() != Opcode.INVOKE_DIRECT_RANGE || !umTakes(umParams(umCall(call)))) return false;
+        int label = umArgs(call).get(UM_MIDDLE_LABEL);
+        return label <= 255 && !mediaTargets(m, true).contains(at);
+    }
+
+    static boolean umPick(Method m) {
+        return UM_CONFIRM.equals(m.getDefiningClass()) && !"<init>".equals(m.getName()) && "V".equals(m.getReturnType()) &&
+            m.getParameterTypes().isEmpty() && umInstance(m) && umLocals(m) >= 1;
+    }
+
+    static boolean umSuccess(Method m) {
+        return "onSuccess".equals(m.getName()) && "V".equals(m.getReturnType()) && m.getParameterTypes().isEmpty() && umInstance(m) && umLocals(m) >= 2;
+    }
+
+    static boolean umFailure(Method m) {
+        return "V".equals(m.getReturnType()) && params(m).equals(List.of(UM_STRING, "Z")) && umInstance(m) && umLocals(m) >= 2 &&
+            stringsOf(m).contains(UM_FAILURE);
+    }
+
+    /** Messenger's own unsend: a range call of an instance (Context, account, Message, Z, Z)V. */
+    static boolean umUnsendCall(Instruction i) {
+        var c = umCall(i);
+        return i.getOpcode() == Opcode.INVOKE_VIRTUAL_RANGE && c != null && "V".equals(c.getReturnType()) &&
+            umParams(c).equals(List.of("Landroid/content/Context;", UM_SESSION, UM_MESSAGE, "Z", "Z"));
+    }
+
+    /**
+     * The listener type and case a button call's listener register holds, as unsendListenerCase in UnsendMore.kt: made in
+     * place by new-instance and its (Object, I) constructor, or by the listener's own static (Object, I) factory.
+     */
+    static Map.Entry<String, Integer> umListenerCase(List<Instruction> code, int button, int listener, Map<String, ClassDef> byType) {
+        int madeAt = umWriter(code, button, listener);
+        if (madeAt < 0) return null;
+        var made = code.get(madeAt);
+        if (made.getOpcode() == Opcode.NEW_INSTANCE) {
+            String type = typeOf(made);
+            if (type == null) return null;
+            int init = -1, inits = 0;
+            for (int k = madeAt + 1; k < button; k++) {
+                var c = umCall(code.get(k));
+                if (code.get(k).getOpcode() == Opcode.INVOKE_DIRECT && c != null && (type + "-><init>(Ljava/lang/Object;I)V").equals(c.toString()) &&
+                    umArgs(code.get(k)).get(0) == listener) { init = k; inits++; }
+            }
+            if (inits != 1) return null;
+            int caseAt = umWriter(code, init, umArgs(code.get(init)).get(2));
+            Integer which = caseAt < 0 ? null : umLiteral(code.get(caseAt));
+            return which == null ? null : Map.entry(type, which);
+        }
+        if (made.getOpcode() != Opcode.MOVE_RESULT_OBJECT || madeAt == 0) return null;
+        var factoryCall = code.get(madeAt - 1);
+        var call = umCall(factoryCall);
+        if (factoryCall.getOpcode() != Opcode.INVOKE_STATIC || call == null || !call.getDefiningClass().equals(call.getReturnType()) ||
+            !umParams(call).equals(List.of("Ljava/lang/Object;", "I"))) return null;
+        var owner = byType.get(call.getDefiningClass());
+        if (owner == null) return null;
+        Method factory = null;
+        int factories = 0;
+        for (var m : owner.getMethods()) if (hookId(m).equals(call.toString())) { factory = m; factories++; }
+        if (factories != 1 || !umListenerFactory(factory)) return null;
+        int caseAt = umWriter(code, madeAt - 1, umArgs(factoryCall).get(1));
+        Integer which = caseAt < 0 ? null : umLiteral(code.get(caseAt));
+        return which == null ? null : Map.entry(call.getDefiningClass(), which);
+    }
+
+    /** A static (Object, I) factory whose whole body makes its own class with both arguments and returns it. */
+    static boolean umListenerFactory(Method m) {
+        if (!AccessFlags.STATIC.isSet(m.getAccessFlags()) || m.getImplementation() == null) return false;
+        var code = instructions(m);
+        String type = m.getDefiningClass();
+        if (code.size() != 3 || code.get(0).getOpcode() != Opcode.NEW_INSTANCE || !type.equals(typeOf(code.get(0)))) return false;
+        int made = register(code.get(0));
+        int first = parameterRegister(m, 0);
+        var init = umCall(code.get(1));
+        return code.get(1).getOpcode() == Opcode.INVOKE_DIRECT && init != null && (type + "-><init>(Ljava/lang/Object;I)V").equals(init.toString()) &&
+            umArgs(code.get(1)).equals(List.of(made, first, first + 1)) &&
+            code.get(2).getOpcode() == Opcode.RETURN_OBJECT && register(code.get(2)) == made;
+    }
+
+    /** The confirm dialog ()V method the listener's onClick calls for the case, as unsendCaseCall in UnsendMore.kt. */
+    static String umCaseCall(Method m, int key) {
+        var code = instructions(m);
+        var addresses = new int[code.size() + 1];
+        for (int k = 0; k < code.size(); k++) addresses[k + 1] = addresses[k] + code.get(k).getCodeUnits();
+        var indexAt = new HashMap<Integer, Integer>();
+        for (int k = 0; k < code.size(); k++) indexAt.put(addresses[k], k);
+        int sw = -1, switches = 0;
+        for (int k = 0; k < code.size(); k++)
+            if (code.get(k).getOpcode() == Opcode.PACKED_SWITCH || code.get(k).getOpcode() == Opcode.SPARSE_SWITCH) { sw = k; switches++; }
+        if (switches != 1) return null;
+        int readAt = umWriter(code, sw, register(code.get(sw)));
+        if (readAt < 0) return null;
+        var read = code.get(readAt);
+        var readField = umField(read);
+        if (read.getOpcode() != Opcode.IGET || readField == null || !m.getDefiningClass().equals(readField.getDefiningClass())) return null;
+        Integer payloadAt = indexAt.get(addresses[sw] + ((OffsetInstruction) code.get(sw)).getCodeOffset());
+        if (payloadAt == null || !(code.get(payloadAt) instanceof SwitchPayload payload)) return null;
+        Integer start = null;
+        for (var e : payload.getSwitchElements()) if (e.getKey() == key) { start = indexAt.get(addresses[sw] + e.getOffset()); break; }
+        if (start == null) return null;
+        for (int k = start; k < Math.min(code.size(), start + 4); k++) {
+            if (code.get(k).getOpcode() == Opcode.CHECK_CAST && UM_CONFIRM.equals(typeOf(code.get(k)))) {
+                if (k + 1 >= code.size() || code.get(k + 1).getOpcode() != Opcode.INVOKE_VIRTUAL) return null;
+                var call = umCall(code.get(k + 1));
+                if (call == null || !UM_CONFIRM.equals(call.getDefiningClass()) || !call.getParameterTypes().isEmpty() || !"V".equals(call.getReturnType()))
+                    return null;
+                return call.getName();
+            }
+            if (!code.get(k).getOpcode().canContinue() || code.get(k) instanceof OffsetInstruction) return null;
+        }
+        return null;
+    }
+
+    /**
+     * What Messenger's can-unsend check reads off the message: the refusing (Message)Z call, the String compared with
+     * can_unsend, the id checked for mid., the preferred and fallback ParticipantInfo, its UserKey and that one's id.
+     */
+    static List<String> umSenderRead(Method m, Map<String, ClassDef> byType) {
+        if (!AccessFlags.STATIC.isSet(m.getAccessFlags()) || !"Z".equals(m.getReturnType()) || m.getImplementation() == null) return null;
+        var takes = params(m);
+        if (takes.size() != 4 || !UM_SESSION.equals(takes.get(0)) || !UM_MESSAGE.equals(takes.get(2)) || !UM_THREAD_SUMMARY.equals(takes.get(3))) return null;
+        var code = instructions(m);
+        int message = parameterRegister(m, 2);
+        java.util.function.BiPredicate<Instruction, String> readsMessage = (i, type) -> {
+            var f = umField(i);
+            return i.getOpcode() == Opcode.IGET_OBJECT && ((TwoRegisterInstruction) i).getRegisterB() == message && f != null &&
+                UM_MESSAGE.equals(f.getDefiningClass()) && type.equals(f.getType());
+        };
+        java.util.function.Function<String, String> readBefore = constant -> {
+            int at = -1, loads = 0;
+            for (int k = 0; k < code.size(); k++) if (constant.equals(umString(code.get(k)))) { at = k; loads++; }
+            if (loads != 1) return null;
+            for (int k = at - 1; k >= 0; k--) if (readsMessage.test(code.get(k), UM_STRING)) return fieldId(umField(code.get(k)));
+            return null;
+        };
+        var refused = new LinkedHashSet<String>();
+        for (var i : code) {
+            var c = umCall(i);
+            if (i.getOpcode() == Opcode.INVOKE_STATIC && umArgs(i).equals(List.of(message)) && c != null && "Z".equals(c.getReturnType()) &&
+                umParams(c).equals(List.of(UM_MESSAGE))) refused.add(c.toString());
+        }
+        if (refused.size() != 1) return null;
+        String allowed = readBefore.apply(UM_ALLOWED), serverId = readBefore.apply(UM_SERVER_ID);
+        if (allowed == null || serverId == null || allowed.equals(serverId)) return null;
+        var senders = new ArrayList<Integer>();
+        for (int k = 0; k < code.size(); k++) if (readsMessage.test(code.get(k), UM_PARTICIPANT)) senders.add(k);
+        if (senders.size() != 2) return null;
+        var first = code.get(senders.get(0));
+        var skip = senders.get(0) + 1 < code.size() ? code.get(senders.get(0) + 1) : null;
+        if (skip == null || skip.getOpcode() != Opcode.IF_NEZ || register(skip) != register(first)) return null;
+        String preferred = fieldId(umField(first)), fallback = fieldId(umField(code.get(senders.get(1))));
+        if (preferred.equals(fallback)) return null;
+        var readCode = new ArrayList<Instruction>(code);
+        boolean ownKey = false;
+        for (var i : code) {
+            var f = umField(i);
+            ownKey |= i.getOpcode() == Opcode.IGET_OBJECT && f != null && UM_PARTICIPANT.equals(f.getDefiningClass()) && UM_USER_KEY.equals(f.getType());
+        }
+        if (!ownKey) {
+            // 497's builds read the sender's id in a static (ParticipantInfo)String helper called on the sender.
+            int sender = register(first);
+            var helpers = new LinkedHashSet<String>();
+            for (var i : code) {
+                var c = umCall(i);
+                if (i.getOpcode() == Opcode.INVOKE_STATIC && umArgs(i).equals(List.of(sender)) && c != null && UM_STRING.equals(c.getReturnType()) &&
+                    umParams(c).equals(List.of(UM_PARTICIPANT))) helpers.add(c.toString());
+            }
+            if (helpers.size() != 1) return null;
+            String helperId = helpers.iterator().next();
+            var owner = byType.get(helperId.substring(0, helperId.indexOf("->")));
+            if (owner == null) return null;
+            Method helper = null;
+            int found = 0;
+            for (var h : owner.getMethods()) if (hookId(h).equals(helperId)) { helper = h; found++; }
+            if (found != 1 || !AccessFlags.STATIC.isSet(helper.getAccessFlags()) || helper.getImplementation() == null) return null;
+            var helperCode = instructions(helper);
+            if (helperCode.isEmpty() || helperCode.size() > UM_ID_HELPER_SIZE) return null;
+            readCode.addAll(helperCode);
+        }
+        var userKeys = new LinkedHashSet<String>();
+        var userIds = new LinkedHashSet<String>();
+        for (var i : readCode) {
+            var f = umField(i);
+            if (i.getOpcode() != Opcode.IGET_OBJECT || f == null) continue;
+            if (UM_PARTICIPANT.equals(f.getDefiningClass()) && UM_USER_KEY.equals(f.getType())) userKeys.add(fieldId(f));
+            if (UM_USER_KEY.equals(f.getDefiningClass()) && UM_STRING.equals(f.getType())) userIds.add(fieldId(f));
+        }
+        if (userKeys.size() != 1 || userIds.size() != 1) return null;
+        return List.of(refused.iterator().next(), allowed, serverId, preferred, fallback, userKeys.iterator().next(), userIds.iterator().next());
+    }
+
+    /** The message log's text fields, when its whole contract resolves as resolveMessageLogContract has it: body, then secret. */
+    static List<String> umTextFields(List<ClassDef> classes) {
+        if (messageIdField(classes) == null || hiddenTextField(classes) == null) return null;
+        ClassDef message = null, secret = null, notification = null;
+        for (var cls : classes) {
+            if (message == null && UM_MESSAGE.equals(cls.getType())) message = cls;
+            if (secret == null && SECRET_STRING.equals(cls.getType())) secret = cls;
+            if (notification == null && NEW_MESSAGE_NOTIFICATION.equals(cls.getType())) notification = cls;
+        }
+        if (message == null || secret == null || notification == null) return null;
+        var ctors = new ArrayList<Method>();
+        for (var m : notification.getMethods()) {
+            var p = m.getParameterTypes();
+            if ("<init>".equals(m.getName()) && "V".equals(m.getReturnType()) && p.size() >= 3 && MESSENGER_ACCOUNT_TYPE.contentEquals(p.get(0)) &&
+                UM_MESSAGE.contentEquals(p.get(1)) && UM_THREAD_SUMMARY.contentEquals(p.get(2)) && m.getImplementation() != null) ctors.add(m);
+        }
+        if (ctors.size() != 1 || !messageLogContract(classes, ctors.get(0))) return null;
+        var bodies = new LinkedHashSet<String>();
+        for (var m : message.getMethods())
+            if (SECRET_STRING.equals(m.getReturnType()) && m.getImplementation() != null && stringsOf(m).contains("text"))
+                bodies.addAll(objectReads(m, UM_MESSAGE, SECRET_STRING));
+        String text = secretTextField(secret);
+        return bodies.size() == 1 && text != null ? List.of(bodies.iterator().next(), text) : null;
+    }
+
+    /**
+     * unsend_more: the dialog's onCreate, the confirm dialog's middle button handler and the unsend callback's success and
+     * failure methods, taken only when the whole recipe resolves with every piece the extension's stubs name public.
+     * Mirrors resolveUnsendMore in UnsendMore.kt.
+     */
+    static List<Method> unsendMore(List<ClassDef> classes) {
+        var byType = new HashMap<String, ClassDef>();
+        for (var c : classes) byType.put(c.getType(), c);
+        var dialog = byType.get(UM_DIALOG);
+        var confirm = byType.get(UM_CONFIRM);
+        var paramsClass = byType.get(UM_PARAMS);
+        if (dialog == null || !UM_CONFIRM.equals(dialog.getSuperclass()) || confirm == null || paramsClass == null) return List.of();
+
+        // The params' constructor keeps its fifth string in the middle label's field.
+        Method made = null;
+        int madeCount = 0;
+        for (var m : paramsClass.getMethods()) if ("<init>".equals(m.getName()) && m.getParameterTypes().size() == UM_TAKES.size()) { made = m; madeCount++; }
+        if (madeCount != 1 || !umTakes(params(made)) || made.getImplementation() == null) return List.of();
+        int labelRegister = parameterRegister(made, UM_MIDDLE_LABEL);
+        var labelFields = new ArrayList<String>();
+        for (var i : instructions(made)) {
+            var f = umField(i);
+            if (i.getOpcode() == Opcode.IPUT_OBJECT && ((TwoRegisterInstruction) i).getRegisterA() == labelRegister && f != null &&
+                UM_PARAMS.equals(f.getDefiningClass())) labelFields.add(fieldId(f));
+        }
+        if (labelFields.size() != 1) return List.of();
+        String labelField = labelFields.get(0);
+
+        // The dialog builder hands that label to a button call with a listener made for one case.
+        Method builder = null;
+        int builders = 0;
+        for (var m : confirm.getMethods())
+            if ("Landroid/app/Dialog;".equals(m.getReturnType()) && params(m).equals(List.of(UM_BUNDLE)) && umInstance(m)) { builder = m; builders++; }
+        if (builders != 1) return List.of();
+        var code = instructions(builder);
+        int read = -1, reads = 0;
+        for (int k = 0; k < code.size(); k++) {
+            var f = umField(code.get(k));
+            if (code.get(k).getOpcode() == Opcode.IGET_OBJECT && f != null && labelField.equals(fieldId(f))) { read = k; reads++; }
+        }
+        if (reads != 1) return List.of();
+        int text = register(code.get(read));
+        int button = -1, buttons = 0;
+        for (int k = read + 1; k < code.size(); k++) {
+            var c = umCall(code.get(k));
+            var args = umArgs(code.get(k));
+            if (c != null && "V".equals(c.getReturnType()) && umParams(c).equals(List.of("Landroid/content/DialogInterface$OnClickListener;", "Ljava/lang/CharSequence;")) &&
+                args.size() > 2 && args.get(2) == text && umWriter(code, k, text) == read) { button = k; buttons++; }
+        }
+        if (buttons != 1) return List.of();
+        var listenerCase = umListenerCase(code, button, umArgs(code.get(button)).get(1), byType);
+        if (listenerCase == null) return List.of();
+        String listenerType = listenerCase.getKey();
+        int which = listenerCase.getValue();
+        if (byType.get(listenerType) == null) return List.of();
+        Method onClick = null;
+        int clicks = 0;
+        for (var m : byType.get(listenerType).getMethods())
+            if ("onClick".equals(m.getName()) && params(m).equals(List.of("Landroid/content/DialogInterface;", "I"))) { onClick = m; clicks++; }
+        if (clicks != 1) return List.of();
+        String handlerName = umCaseCall(onClick, which);
+        if (handlerName == null) return List.of();
+        Method pick = null;
+        int picks = 0;
+        for (var m : confirm.getMethods())
+            if (handlerName.equals(m.getName()) && m.getParameterTypes().isEmpty() && "V".equals(m.getReturnType())) { pick = m; picks++; }
+        if (picks != 1 || !umPick(pick)) return List.of();
+        for (var m : dialog.getMethods()) if (handlerName.equals(m.getName()) && m.getParameterTypes().isEmpty()) return List.of();
+
+        Method label = null;
+        int labels = 0;
+        for (var m : dialog.getMethods()) if (umLabelSite(m)) { label = m; labels++; }
+        if (labels != 1) return List.of();
+
+        // The dialog's confirm: Messenger's unsend with the context, account, message and two flags it reads off the dialog.
+        Method confirmMethod = null;
+        int unsendAt = -1, confirms = 0;
+        for (var m : dialog.getMethods()) {
+            var body = instructions(m);
+            int at = -1, calls = 0;
+            for (int k = 0; k < body.size(); k++) if (umUnsendCall(body.get(k))) { at = k; calls++; }
+            if (calls == 1) { confirmMethod = m; unsendAt = at; confirms++; }
+        }
+        if (confirms != 1) return List.of();
+        var confirmCode = instructions(confirmMethod);
+        var unsend = umCall(confirmCode.get(unsendAt));
+        var unsendArgs = umArgs(confirmCode.get(unsendAt));
+        String controller = unsend.getDefiningClass();
+        int controllerAt = umWriter(confirmCode, unsendAt, unsendArgs.get(0));
+        if (controllerAt < 0 || confirmCode.get(controllerAt).getOpcode() != Opcode.IGET_OBJECT) return List.of();
+        var controllerField = umField(confirmCode.get(controllerAt));
+        if (controllerField == null || !controller.equals(controllerField.getType())) return List.of();
+        var holders = new LinkedHashSet<String>();
+        var sessions = new LinkedHashSet<String>();
+        var arguments = new LinkedHashSet<FieldReference>();
+        for (var i : confirmCode) {
+            var f = umField(i);
+            if (i.getOpcode() != Opcode.IGET_OBJECT || f == null) continue;
+            if (UM_DIALOG.equals(f.getDefiningClass()) && controllerField.getDefiningClass().equals(f.getType())) holders.add(fieldId(f));
+            if (UM_DIALOG.equals(f.getDefiningClass()) && UM_SESSION.equals(f.getType())) sessions.add(fieldId(f));
+            if (UM_BUNDLE.equals(f.getType())) arguments.add(f);
+        }
+        if (holders.size() != 1 || sessions.size() != 1) return List.of();
+        int flagAt = umWriter(confirmCode, unsendAt, unsendArgs.get(5));
+        if (flagAt < 0 || confirmCode.get(flagAt).getOpcode() != Opcode.IGET_BOOLEAN) return List.of();
+        var flagField = umField(confirmCode.get(flagAt));
+        if (flagField == null || !UM_DIALOG.equals(flagField.getDefiningClass())) return List.of();
+        var argumentIds = new LinkedHashSet<String>();
+        for (var f : arguments) argumentIds.add(fieldId(f));
+        if (argumentIds.size() != 1 || !arguments.iterator().next().getDefiningClass().equals("Landroidx/fragment/app/Fragment;")) return List.of();
+        boolean cutover = false, getBoolean = false;
+        for (var i : confirmCode) {
+            cutover |= UM_CUTOVER.equals(umString(i));
+            var c = umCall(i);
+            getBoolean |= c != null && UM_GET_BOOLEAN.equals(c.toString());
+        }
+        if (!cutover || !getBoolean) return List.of();
+
+        // The unsend reads the message's id first, off the message it's handed.
+        var controllerClass = byType.get(controller);
+        if (controllerClass == null) return List.of();
+        Method unsendMethod = null;
+        int unsends = 0;
+        for (var m : controllerClass.getMethods()) if (hookId(m).equals(unsend.toString())) { unsendMethod = m; unsends++; }
+        if (unsends != 1 || unsendMethod.getImplementation() == null) return List.of();
+        int messageRegister = parameterRegister(unsendMethod, 3);
+        String idField = null;
+        for (var i : instructions(unsendMethod)) {
+            var f = umField(i);
+            if (i.getOpcode() == Opcode.IGET_OBJECT && ((TwoRegisterInstruction) i).getRegisterB() == messageRegister && f != null &&
+                UM_MESSAGE.equals(f.getDefiningClass())) {
+                idField = UM_STRING.equals(f.getType()) ? fieldId(f) : null;
+                break;
+            }
+        }
+        if (idField == null) return List.of();
+
+        // The callback the unsend hands its answer to: the class whose failure method logs the controller's failure.
+        Method failure = null;
+        int failures = 0;
+        for (var cls : classes) for (var m : cls.getMethods())
+            if (m.getImplementation() != null && umFailure(m)) { failure = m; failures++; }
+        if (failures != 1) return List.of();
+        var callback = byType.get(failure.getDefiningClass());
+        if (callback == null) return List.of();
+        Method success = null;
+        int successes = 0;
+        for (var m : callback.getMethods()) if (umSuccess(m)) { success = m; successes++; }
+        if (successes != 1) return List.of();
+        boolean madeCallback = false;
+        for (var i : instructions(unsendMethod)) madeCallback |= i.getOpcode() == Opcode.NEW_INSTANCE && callback.getType().equals(typeOf(i));
+        if (!madeCallback) return List.of();
+
+        var textFields = umTextFields(classes);
+        if (textFields == null) return List.of();
+        List<String> sender = null;
+        int checks = 0;
+        for (var cls : classes) for (var m : cls.getMethods()) {
+            if (m.getImplementation() == null || !stringsOf(m).contains(UM_ALLOWED)) continue;
+            var readOff = umSenderRead(m, byType);
+            if (readOff != null) { sender = readOff; checks++; }
+        }
+        if (checks != 1) return List.of();
+
+        // Everything the stubs name, reachable from the extension.
+        java.util.function.Predicate<String> openClass = type -> byType.get(type) != null && AccessFlags.PUBLIC.isSet(byType.get(type).getAccessFlags());
+        java.util.function.Predicate<String> openField = id -> {
+            String owner = id.substring(0, id.indexOf("->"));
+            String rest = id.substring(id.indexOf("->") + 2);
+            String name = rest.substring(0, rest.indexOf(':')), type = rest.substring(rest.indexOf(':') + 1);
+            if (!openClass.test(owner)) return false;
+            for (var f : byType.get(owner).getFields())
+                if (name.equals(f.getName()) && type.equals(f.getType()) && AccessFlags.PUBLIC.isSet(f.getAccessFlags()) &&
+                    !AccessFlags.STATIC.isSet(f.getAccessFlags())) return true;
+            return false;
+        };
+        String refused = sender.get(0);
+        String refusedOwner = refused.substring(0, refused.indexOf("->"));
+        boolean refusedOpen = false;
+        if (openClass.test(refusedOwner))
+            for (var m : byType.get(refusedOwner).getMethods())
+                refusedOpen |= hookId(m).equals(refused) && AccessFlags.PUBLIC.isSet(m.getAccessFlags()) && AccessFlags.STATIC.isSet(m.getAccessFlags());
+        if (!openClass.test(UM_DIALOG) || !openClass.test(UM_MESSAGE) || !openClass.test(controller) ||
+            !AccessFlags.PUBLIC.isSet(unsendMethod.getAccessFlags()) || !refusedOpen) return List.of();
+        var fields = new ArrayList<String>(List.of(holders.iterator().next(), fieldId(controllerField), sessions.iterator().next(), fieldId(flagField),
+            argumentIds.iterator().next(), idField));
+        fields.addAll(textFields);
+        fields.addAll(sender.subList(1, sender.size()));
+        for (var id : fields) if (!openField.test(id)) return List.of();
+        return List.of(label, pick, success, failure);
+    }
 }

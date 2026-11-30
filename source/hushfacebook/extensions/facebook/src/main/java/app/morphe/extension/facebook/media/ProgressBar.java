@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -27,6 +28,8 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import app.morphe.extension.facebook.comments.OpenSheets;
+import app.morphe.extension.facebook.navigation.TranslucentBars;
 import app.morphe.extension.facebook.reels.CaptionRoom;
 import app.morphe.extension.facebook.reels.SeekPreviewRoom;
 import app.morphe.extension.facebook.settings.FamilyNames;
@@ -50,7 +53,8 @@ import app.morphe.extension.shared.settings.HushfacebookPause;
  * the bar and its time instead of leaving the last reel's stopped there, until a reel takes the
  * scrubber ({@link #mounts}). When the switch changes with Reels open, {@link #looksAgain} has the
  * scrubber's next progress update give the bar the look the switch now asks for, and turned on, it
- * lifts a playing reel's caption above the bar ({@link #liftFooters}). Older builds' viewer used a bottom bar
+ * lifts a playing reel's caption above the bar ({@link #liftFooters}). While a comment sheet shows, the
+ * kept bar and its time step aside ({@link #stepsAsideForSheet}). Older builds' viewer used a bottom bar
  * (FbShortsViewerBottomSeekBarPlugin), which has two sizes. Facebook
  * makes it full size, with the thumb showing and the bar taking drags, when it shows a reel's
  * controls or while you scrub, and shrinks it to a line 2 dp high with the thumb hidden and drags
@@ -103,6 +107,24 @@ public final class ProgressBar {
 
     /** Counted each time the kept bar's next move is set by {@link #barWaitMs} instead of Facebook's wait. */
     static final String BAR_SMOOTHED = "Reel bar moved smoothly";
+
+    /** Counted each time the kept bar and its time step aside for a comment sheet ({@link #stepsAsideForSheet}). */
+    static final String BAR_UNDER_SHEET = "Reel bar hidden under comments";
+
+    /**
+     * How long after a reel's window loses or gets back its focus the kept bar looks at the comment
+     * sheets again, in ms: once as the sheet starts to slide, once after it has.
+     */
+    static final long[] SHEET_LOOK_MS = {120, 600};
+
+    /** The kept bars hidden for a comment sheet, each with how it and its time label were. */
+    private static final Map<View, SheetHold> sheetHolds = new WeakHashMap<>();
+
+    /** Every bar a progress update has drawn, with its time label, for the windows' focus to look at. */
+    private static final Map<View, WeakReference<ViewGroup>> sheetBars = new WeakHashMap<>();
+
+    /** The reel windows watched for a comment sheet's window opening or closing over them. */
+    private static final Set<ViewTreeObserver> sheetWindows = Collections.newSetFromMap(new WeakHashMap<>());
 
     /**
      * The kept bar's shortest wait between moves, in ms, so it moves at most 30 times a second.
@@ -171,6 +193,23 @@ public final class ProgressBar {
 
     /** How long a hand-over with no scrubber waits for one to load. The S22 saw 3 to 210 ms. */
     static final long MISSED_HAND_OVER_MS = 1000;
+
+    /** Counted each time the registry stops short of a hand-over because the reel's player isn't made yet. */
+    static final String REGISTRY_NO_PLAYER = "Reel bar hand-over stopped by Facebook's registry for a reel with no player yet";
+
+    /** Counted each time the registry stops short of a hand-over because the reel has no id. */
+    static final String REGISTRY_NO_ID = "Reel bar hand-over stopped by Facebook's registry for a reel with no id";
+
+    /** Counted each time a hand-over stopped for want of the reel's player runs again. */
+    static final String NO_PLAYER_AGAIN = "Reel bar handed over again once the reel's player could be made";
+
+    /**
+     * How long a hand-over stopped for want of the reel's player waits before it runs again, and how
+     * many times it does. The S22 saw Facebook ask again 450 ms later on its own; the phone in #505
+     * never asked again, and the bar stayed on the first video.
+     */
+    static final long NO_PLAYER_MS = 250;
+    static final int NO_PLAYER_TRIES = 8;
 
     /** Counted each time an older scrubber unloading leaves the registry's default holder with the scrubber that loaded after it. */
     static final String DEFAULT_HOLDER_KEPT = "Reel bar's scrubber kept in the registry past an older one's unload";
@@ -429,6 +468,18 @@ public final class ProgressBar {
     @Nullable
     private static Runnable missedHandOver;
 
+    /** The registry call running now, from {@link #asksHandOver} until it hides, finds no scrubber or ends. */
+    @Nullable
+    private static Runnable currentAsk;
+
+    /** The hand-over {@link #registryNoPlayer} runs again, and how many times it has. */
+    @Nullable
+    private static Runnable noPlayerAsk;
+    private static int noPlayerTries;
+
+    /** Whether the registry runs now because {@link #registryNoPlayer} ran its hand-over again. */
+    private static boolean askingAgain;
+
     /** The label of the hand-over running now, between {@link #handsOver} and {@link #leftOnLastReel}. */
     @Nullable
     private static WeakReference<View> handingOver;
@@ -484,6 +535,10 @@ public final class ProgressBar {
         lastBarInfo = null;
         barLengthMs = 0;
         missedHandOver = null;
+        currentAsk = null;
+        noPlayerAsk = null;
+        noPlayerTries = 0;
+        askingAgain = false;
     }
 
     private ProgressBar() {
@@ -658,6 +713,7 @@ public final class ProgressBar {
      */
     public static void registryAsks(boolean hidesAll, @Nullable Integer reel) {
         try {
+            if (hidesAll) currentAsk = null;
             HookStatus.invoked(FAMILY);
             if (!Utils.settingsReady() || !Settings.KEEP_PROGRESS_BAR.get()) return;
             HookStatus.bound(FAMILY, "reel registry");
@@ -678,6 +734,7 @@ public final class ProgressBar {
      */
     public static void noScrubber() {
         try {
+            currentAsk = null;
             HookStatus.invoked(FAMILY);
             if (!Utils.settingsReady() || !Settings.KEEP_PROGRESS_BAR.get()) return;
             HookStatus.bound(FAMILY, "reel registry");
@@ -731,6 +788,98 @@ public final class ProgressBar {
             Utils.runOnMainThreadDelayed(() -> {
                 if (missedHandOver == again) missedHandOver = null;
             }, MISSED_HAND_OVER_MS);
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "reel registry", failure);
+        }
+    }
+
+    /**
+     * The hook in the registry, right ahead of {@link #registryAsks}, with every argument of the call
+     * as Facebook got it. Kept as the hand-over to run again until the call hides every bar, finds no
+     * scrubber or ends, so {@link #registryNoPlayer} can run it once the reel's player can be made.
+     */
+    public static void asksHandOver(@Nullable Object registry, @Nullable Object context, @Nullable Object session,
+                                    @Nullable Object reel, @Nullable Object host, @Nullable Object surface,
+                                    @Nullable Object origin, @Nullable Integer key, int index) {
+        try {
+            currentAsk = null;
+            if (!askingAgain) {
+                noPlayerAsk = null;
+                noPlayerTries = 0;
+            }
+            if (!Utils.settingsReady() || !Settings.KEEP_PROGRESS_BAR.get()) return;
+            currentAsk = () -> {
+                HandOverAgain forced = handOverAgainForTests;
+                if (forced != null) {
+                    forced.handOver(registry, context, session, reel, host, surface, origin, key, index);
+                } else {
+                    handOverAgain(registry, context, session, reel, host, surface, origin, key, index);
+                }
+            };
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "reel registry", failure);
+        }
+    }
+
+    /**
+     * The hook where the registry's hand-over stops short because the reel's player isn't made yet,
+     * right before it returns. Facebook asks again on its own on most phones, about half a second
+     * later on the S22. One that never asks leaves the scrubber on the first video, its bar and time
+     * stuck there over every video after it (#505). While the bar is kept this runs the hand-over
+     * again {@link #NO_PLAYER_MS} later, up to {@link #NO_PLAYER_TRIES} times, unless Facebook asks
+     * the registry anything first.
+     */
+    public static void registryNoPlayer() {
+        try {
+            Runnable ask = currentAsk;
+            currentAsk = null;
+            HookStatus.invoked(FAMILY);
+            if (!Utils.settingsReady() || !Settings.KEEP_PROGRESS_BAR.get()) return;
+            HookStatus.bound(FAMILY, "reel registry");
+            HookStatus.counted(FAMILY, REGISTRY_NO_PLAYER);
+            if (ask == null) return;
+            if (noPlayerTries >= NO_PLAYER_TRIES) {
+                noPlayerAsk = null;
+                Logger.printDebug(() -> "Reel bar: the reel's player still wasn't made after " + NO_PLAYER_TRIES
+                        + " more hand-overs, so the bar is left as Facebook has it");
+                return;
+            }
+            int tries = ++noPlayerTries;
+            noPlayerAsk = ask;
+            Logger.printDebug(() -> "Reel bar: Facebook's registry stopped short, the reel's player isn't made yet, so its hand-over runs again in "
+                    + NO_PLAYER_MS + " ms (" + tries + " of " + NO_PLAYER_TRIES + ")");
+            Utils.runOnMainThreadDelayed(() -> handOverForPlayer(ask), NO_PLAYER_MS);
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "reel registry", failure);
+        }
+    }
+
+    /** Runs [ask], the hand-over {@link #registryNoPlayer} kept, unless Facebook asked the registry anything since. */
+    private static void handOverForPlayer(Runnable ask) {
+        try {
+            if (noPlayerAsk != ask) return;
+            noPlayerAsk = null;
+            if (!Utils.settingsReady() || !Settings.KEEP_PROGRESS_BAR.get()) return;
+            HookStatus.counted(FAMILY, NO_PLAYER_AGAIN);
+            askingAgain = true;
+            try {
+                ask.run();
+            } finally {
+                askingAgain = false;
+            }
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "reel hand-over again", failure);
+        }
+    }
+
+    /** The hook where the registry's hand-over stops short for a reel with no id, right before it returns. */
+    public static void registryNoId() {
+        try {
+            HookStatus.invoked(FAMILY);
+            if (!Utils.settingsReady() || !Settings.KEEP_PROGRESS_BAR.get()) return;
+            HookStatus.bound(FAMILY, "reel registry");
+            HookStatus.counted(FAMILY, REGISTRY_NO_ID);
+            Logger.printDebug(() -> "Reel bar: Facebook's registry stopped short, the reel on screen has no id");
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "reel registry", failure);
         }
@@ -863,6 +1012,7 @@ public final class ProgressBar {
             if (label == null) return;
             CaptionRoom.mounted(label);
             ReelBarFollow.mounted(label);
+            TranslucentBars.controlsMounted();
             SeekPreviewRoom.updated(label);
             HandOver over = handOvers.remove(label);
             watch(label, scrubber, over == null ? null : over.shown);
@@ -885,6 +1035,7 @@ public final class ProgressBar {
     public static void loads(@Nullable ViewGroup label, @Nullable Object scrubber, @Nullable String reel) {
         try {
             if (label == null) return;
+            TranslucentBars.controlsMounted();
             HandOver over = handOvers.remove(label);
             watch(label, scrubber, reel);
             boolean back = over != null && showBarAgain(over);
@@ -1226,6 +1377,7 @@ public final class ProgressBar {
      */
     public static void leftOnLastReel() {
         try {
+            currentAsk = null;
             WeakReference<View> current = handingOver;
             handingOver = null;
             View label = current == null ? null : current.get();
@@ -1429,6 +1581,11 @@ public final class ProgressBar {
             if (watch != null && watch.runs > 0) {
                 Logger.printDebug(() -> "Reel bar: " + reelName(watch.reel) + " drew after its update ran again " + watch.runs + " time(s)");
             }
+            if (bar != null) {
+                sheetBars.put(bar, new WeakReference<>(label));
+                watchSheets(bar);
+                if (stepsAsideForSheet(label, bar)) return false;
+            }
             if (!showsTime()) return false;
             HandOver over = handOvers.get(label);
             if (over != null && over.hidden) return false;
@@ -1445,6 +1602,87 @@ public final class ProgressBar {
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "reel time", failure);
             return false;
+        }
+    }
+
+    /**
+     * Hides the kept bar and its time while a comment sheet shows, and puts both back as they were once
+     * none does, unless Facebook changed them since. A comment sheet is a window of its own, and it can
+     * end above a three-button navigation bar: the kept bar, along the bottom of the reel behind it,
+     * showed in the strip between the two and moved as the reel played, right where a tap meant for the
+     * sheet or the back button lands (#535). Asked on every progress update, and by {@link #watchSheets}
+     * as a sheet opens or closes, since a reel paused under its comments has no updates. A bar a
+     * hand-over hid ({@link #leftOnLastReel}) is the hand-over's. True while the bar is hidden.
+     */
+    static boolean stepsAsideForSheet(ViewGroup label, View bar) {
+        HandOver over = handOvers.get(label);
+        if (over != null && over.hidden) {
+            sheetHolds.remove(bar);
+            return false;
+        }
+        boolean aside = Utils.settingsReady() && Settings.KEEP_PROGRESS_BAR.get() && OpenSheets.anyShown();
+        SheetHold hold = sheetHolds.get(bar);
+        if (aside) {
+            if (hold == null) {
+                sheetHolds.put(bar, new SheetHold(bar.getVisibility(), label.getVisibility()));
+                HookStatus.counted(FAMILY, BAR_UNDER_SHEET);
+                Logger.printDebug(() -> "Reel bar: hidden while a comment sheet shows");
+            }
+            // Facebook's looks can show either again while the sheet is up.
+            if (bar.getVisibility() == View.VISIBLE) bar.setVisibility(View.INVISIBLE);
+            if (label.getVisibility() == View.VISIBLE) label.setVisibility(View.INVISIBLE);
+            return true;
+        }
+        if (hold == null) return false;
+        sheetHolds.remove(bar);
+        if (bar.getVisibility() == View.INVISIBLE) bar.setVisibility(hold.barWas);
+        if (label.getVisibility() == View.INVISIBLE) label.setVisibility(hold.labelWas);
+        Logger.printDebug(() -> "Reel bar: back, no comment sheet shows");
+        return false;
+    }
+
+    /**
+     * Has [bar]'s window look at the comment sheets {@link #SHEET_LOOK_MS} after it loses or gets
+     * back its focus, which a comment sheet's own window takes as it opens and gives back as it
+     * closes. One watch per window, for every bar drawn in it.
+     */
+    private static void watchSheets(View bar) {
+        if (!bar.isAttachedToWindow()) return;
+        ViewTreeObserver window = bar.getViewTreeObserver();
+        if (!window.isAlive() || !sheetWindows.add(window)) return;
+        window.addOnWindowFocusChangeListener(focused -> {
+            for (long delay : SHEET_LOOK_MS) Utils.runOnMainThreadDelayed(ProgressBar::lookAtSheets, delay);
+        });
+    }
+
+    /** Asks {@link #stepsAsideForSheet} about every bar drawn, for a sheet that opened or closed. */
+    static void lookAtSheets() {
+        try {
+            for (Map.Entry<View, WeakReference<ViewGroup>> drawn : new ArrayList<>(sheetBars.entrySet())) {
+                View bar = drawn.getKey();
+                ViewGroup label = drawn.getValue().get();
+                if (bar != null && label != null) stepsAsideForSheet(label, bar);
+            }
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "reel bar under comments", failure);
+        }
+    }
+
+    /** Forgets the bars hidden for a sheet and the windows watched. For tests. */
+    static void forgetSheetsForTests() {
+        sheetHolds.clear();
+        sheetBars.clear();
+        sheetWindows.clear();
+    }
+
+    /** How a kept bar and its time label were before a comment sheet hid them. */
+    private static final class SheetHold {
+        final int barWas;
+        final int labelWas;
+
+        SheetHold(int barWas, int labelWas) {
+            this.barWas = barWas;
+            this.labelWas = labelWas;
         }
     }
 
