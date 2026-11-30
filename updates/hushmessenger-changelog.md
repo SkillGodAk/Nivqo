@@ -1,3 +1,8 @@
+# 0.32.0-nivqo.1 (2026-12-01)
+
+* **Messenger:** 繁體中文：同步正式 HushMessenger 0.32.0（145 項補丁、133 個控制項鍵值），適用 Messenger 588.1.0.66.98 原版。增加排程訊息、聊天室操作、外觀與隱私設定，保留 Nivqo 繁體中文與原 Ed25519 簽章。
+* **Messenger:** English: HushMessenger 0.32.0, 145 patches and 133 control keys for stock Messenger 588.1.0.66.98. Includes scheduled messages, chat organization and UI/privacy options. Retains Nivqo localization and the original Ed25519 signing identity.
+
 # 0.31.0-nivqo.1 (2026-11-27)
 
 * **Messenger:** 繁體中文：同步正式 HushMessenger 0.31.0（129 個補丁、117 個控制項鍵值），適用 Messenger 588.1.0.66.98 相容原版。新增 Instants 分頁、自訂聊天音效、置頂訊息列、離線狀態控制、安靜模式與更多聊天室外觀及隱私選項。保留 Nivqo 繁體中文與原 Ed25519 簽章。

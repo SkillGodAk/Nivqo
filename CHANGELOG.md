@@ -1,3 +1,12 @@
+## 1.6.0 (2026-12-01)
+
+* **Manager:** Nivqo Manager 2.9.0 / Morphe Patcher 2.7.0, with Nivqo-only update notifications, original APK signing identity, Traditional Chinese localization and existing Messenger-button routing preserved.
+* **Facebook:** HushFacebook 0.26.0, 132 patches for stock Facebook 588.0.0.42.55. Includes profile/Page search, hiding older feed posts and suggested Groups, app-icon selection, story seek-bar refinements and Reels layout fixes.
+* **Messenger:** HushMessenger 0.32.0, 145 patches for stock Messenger 588.1.0.66.98. Adds scheduling and chat organization/privacy controls; preserves Nivqo locale and original bundle signing.
+* **Nivqo:** Combined 277 patches (132 Facebook + 145 Messenger), three Ed25519-signed MPPs, and updated offline cores bundled in Manager. The intermittent Facebook screen flash is not yet confirmed fixed.
+
+* **English:** Nivqo Manager 2.9.0 / Patcher 2.7.0; HushFacebook 0.26.0 (132 patches) and HushMessenger 0.32.0 (145 patches), combined as Nivqo Patches 1.6.0 (277 patches). Preserves Nivqo-only OTA, Traditional Chinese, Messenger-button routing, and existing signing identities.
+
 ## 1.5.0 (2026-11-27)
 
 * **Manager:** Nivqo Manager 2.8.0、Morphe Patcher 2.6.0。新增修補進度與批次操作資訊、下載中斷等待網路後恢復、Android 15 以上啟動效能改善。僅保留 Nivqo 自家更新來源，不套用 Morphe API 更新備援。

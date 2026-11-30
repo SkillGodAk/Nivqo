@@ -1,3 +1,8 @@
+# 0.26.0-nivqo.1 (2026-12-01)
+
+* **Facebook:** 繁體中文：同步正式 HushFacebook 0.26.0（132 項），適用 Facebook 588.0.0.42.55 原版。加入個人檔案與粉專內搜尋、隱藏過舊貼文與社團建議、切換圖示、限時動態進度控制及 Reels 版面改善。保留 Nivqo 繁中、Messenger 頂部路由及原本 Ed25519 簽章。偶發滑動閃爍尚未經實機證實修復。
+* **Facebook:** English: HushFacebook 0.26.0, 132 patches for stock Facebook 588.0.0.42.55. Adds profile/Page search, feed age filters, suggested-Group hiding, icon choices, story seek-bar updates and Reels layout fixes. Preserves Nivqo localization, Messenger routing and signing.
+
 # 0.25.0-nivqo.1 (2026-11-27)
 
 * **Facebook:** 繁體中文：同步正式 HushFacebook 0.25.0（128 個補丁），沿用 Facebook 588.0.0.42.55 原版。新增自訂內建聊天室背景、從 Android 分享至 Facebook 聊天室、隱藏社團貼文、長影片側邊按鈕與通知一鍵已讀，修正 Reels、影片電池耗電及部分介面問題。保留 Nivqo 繁中、Messenger 按鈕路由與原簽章。

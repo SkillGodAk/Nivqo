@@ -2398,9 +2398,9 @@ return availableUpdates(remoteBundles.filter { isNivqoUpdateNotificationSource(i
         internal const val HUSHMESSENGER_SOURCE_UID = -1_260_439_702
 
         internal const val HUSHFACEBOOK_BUNDLED_ASSET =
-            "morphe-hush/hushfacebook-0.25.0.mpp"
+            "morphe-hush/hushfacebook-0.26.0.mpp"
         internal const val HUSHMESSENGER_BUNDLED_ASSET =
-            "morphe-hush/hushmessenger-0.31.0.mpp"
+            "morphe-hush/hushmessenger-0.32.0.mpp"
 
         internal const val HUSHFACEBOOK_UPDATE_ENDPOINT =
             "https://raw.githubusercontent.com/SkillGodAk/Nivqo/main/updates/hushfacebook.json"
