@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">পেচ বান্ডেলটো ডাউনলোড কৰিব পৰা নগ\'ল। উৎস URL টো ভুল হ\'ব পাৰে বা ফাইলটো বিদ্যমান নাই</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">পাচ বান্ডিলটো ডাউনলোড কৰিব পৰা নগ’ল। উৎস URL টো ভুল হ’ব পাৰে বা ফাইলটো বিদ্যমান নাই। ইয়াৰ পৰিবৰ্তন কৰিবলৈ টেপ কৰক</string>
     <string name="sources_management_outdated_manager_badge">Morphe আপডেট কৰক</string>
-    <string name="sources_management_outdated_manager_hint">এই উৎসটো পেচৰ %1$s ৰ বাবে নিৰ্মিত, কিন্তু Morphe %2$s ত পেচৰ %3$s অন্তৰ্ভুক্ত আছে। ইয়াক ব্যৱহাৰ কৰিবলৈ Morphe আপডেট কৰক</string>
+    <string name="sources_management_outdated_manager_hint">এই উৎসটো পেচৰ %1$s ৰ বাবে নিৰ্মিত, কিন্তু Nivqo %2$s ত পেচৰ %3$s অন্তৰ্ভুক্ত আছে। ইয়াক ব্যৱহাৰ কৰিবলৈ Nivqo আপডেট কৰক</string>
     <string name="sources_management_held_back_badge">ক্ৰাশ কৰিছে</string>
     <string name="sources_management_held_back_hint">এই উৎসটো লোড কৰাৰ সময়ত Morphe ক্ৰাশ কৰিছে, সেয়েহে ইয়াক বাদ দিয়া হৈছে। পুনৰ চেষ্টা কৰিবলৈ ইয়াক আপডেট বা ৰি-ইমপৰ্ট কৰক</string>
     <string name="sources_management_signed_by">স্বাক্ষৰ কৰা</string>

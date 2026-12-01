@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Patch-pakken kunne ikke lastes ned. Kilde-URL-en kan være feil eller filen finnes ikke</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Patch-pakken kunne ikke lastes ned. Kilde-URL-en kan være feil, eller filen eksisterer ikke. Trykk for å endre den</string>
     <string name="sources_management_outdated_manager_badge">Oppdater Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Denne kilden er bygget for patcher %1$s, men Morphe %2$s inkluderer patcher %3$s. Oppdater Morphe for å bruke den</string>
+    <string name="sources_management_outdated_manager_hint">Denne kilden er bygget for patcher %1$s, men Nivqo %2$s inkluderer patcher %3$s. Oppdater Nivqo for å bruke den</string>
     <string name="sources_management_held_back_badge">Krasjet</string>
     <string name="sources_management_held_back_hint">Denne kilden fikk Morphe til å krasje under innlasting, så den blir hoppet over. Oppdater eller importer den på nytt for å prøve igjen</string>
     <string name="sources_management_signed_by">Signert av</string>

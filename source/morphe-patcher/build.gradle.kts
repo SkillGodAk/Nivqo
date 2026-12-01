@@ -13,7 +13,11 @@ group = "app.morphe"
 
 tasks {
     processResources {
-        expand("projectVersion" to project.version)
+        // Expansion depends on the project version, not just the resource template.
+        // Without this input Gradle may reuse version.properties from an older Patcher
+        // even after libs.versions.toml and gradle.properties have advanced.
+        inputs.property("patcherVersion", project.version.toString())
+        expand("projectVersion" to project.version.toString())
     }
 
     withType<Jar> {

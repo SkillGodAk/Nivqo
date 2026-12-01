@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">पैच बंडल डाउनलोड नहीं किया जा सका। स्रोत URL गलत हो सकता है या फ़ाइल मौजूद नहीं है</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">पैच बंडल डाउनलोड नहीं किया जा सका। स्रोत URL गलत हो सकता है या फ़ाइल मौजूद नहीं है। इसे बदलने के लिए टैप करें</string>
     <string name="sources_management_outdated_manager_badge">Nivqo को अपडेट करें</string>
-    <string name="sources_management_outdated_manager_hint">यह स्रोत पैचर %1$s के लिए बनाया गया है, लेकिन Morphe %2$s में पैचर %3$s शामिल है। इसका उपयोग करने के लिए Morphe को अपडेट करें</string>
+    <string name="sources_management_outdated_manager_hint">यह स्रोत पैचर %1$s के लिए बनाया गया है, लेकिन Nivqo %2$s में पैचर %3$s शामिल है। इसका उपयोग करने के लिए Nivqo को अपडेट करें</string>
     <string name="sources_management_held_back_badge">क्रैश हो गया</string>
     <string name="sources_management_held_back_hint">यह स्रोत लोड होते समय Morphe को क्रैश कर गया, इसलिए इसे छोड़ा जा रहा है। पुनः प्रयास करने के लिए इसे अपडेट करें या फिर से आयात करें</string>
     <string name="sources_management_signed_by">द्वारा हस्ताक्षरित</string>

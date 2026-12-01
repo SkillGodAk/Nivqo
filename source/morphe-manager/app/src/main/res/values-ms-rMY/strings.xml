@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Berkas tampalan tidak dapat dimuat turun. URL sumber mungkin salah atau fail itu tidak ada</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Fail tampalan tidak dapat dimuat turun. URL sumber mungkin salah atau fail itu tidak wujud. Ketik untuk mengubahnya</string>
     <string name="sources_management_outdated_manager_badge">Kemas kini Morphe</string>
-    <string name="sources_management_outdated_manager_hint">Sumber ini dibina untuk patcher %1$s, tetapi Morphe %2$s termasuk patcher %3$s. Kemas kini Morphe untuk menggunakannya</string>
+    <string name="sources_management_outdated_manager_hint">Sumber ini dibina untuk patcher %1$s, tetapi Nivqo %2$s termasuk patcher %3$s. Kemas kini Nivqo untuk menggunakannya</string>
     <string name="sources_management_held_back_badge">Ranap</string>
     <string name="sources_management_held_back_hint">Sumber ini meranapkan Morphe semasa dimuatkan, jadi ia dilangkau. Kemas kini atau import semula untuk mencuba lagi</string>
     <string name="sources_management_signed_by">Ditandatangani oleh</string>

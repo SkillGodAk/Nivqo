@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Pakêta patchê nehat daxistin. URL-ya çavkaniyê dibe ku ne rast be an pel tune be</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Paketa patchê nehat daxistin. URL-ya çavkaniyê dibe ku ne rast be an pel tune be. Ji bo guherandinê bitikîne</string>
     <string name="sources_management_outdated_manager_badge">Nivqo nûve bike</string>
-    <string name="sources_management_outdated_manager_hint">Ev çavkanî ji bo patcher %1$s hatiye çêkirin, lê Morphe %2$s patcher %3$s dihewîne. Ji bo bikaranîna wê Morphe nûve bike</string>
+    <string name="sources_management_outdated_manager_hint">Ev çavkanî ji bo patcher %1$s hatiye çêkirin, lê Nivqo %2$s patcher %3$s dihewîne. Ji bo bikaranîna wê Nivqo nûve bike</string>
     <string name="sources_management_held_back_badge">Rûxî</string>
     <string name="sources_management_held_back_hint">Ev çavkanî dema barkirinê Morphe xiste xwarê, lewra tê derbaskirin. Ji bo ku dîsa biceribînî, wê nû bike an jî ji nû ve îthal bike.</string>
     <string name="sources_management_signed_by">Ji hêla ... hatî îmzekirin</string>

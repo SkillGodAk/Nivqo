@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Šaltinio paketo rinkinys nepavyko atsisiųsti. Galbūt neteisingas šaltinio URL arba failas neegzistuoja.</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Pataisų rinkinio nepavyko atsisiųsti. Šaltinio URL gali būti neteisingas arba failo nėra. Bakstelėkite, kad jį pakeistumėte</string>
     <string name="sources_management_outdated_manager_badge">Atnaujinti „Morphe“</string>
-    <string name="sources_management_outdated_manager_hint">Šis šaltinis sukurtas pataisymo įrankiui %1$s, o „Morphe“ %2$s apima pataisymo įrankį %3$s. Atnaujinkite „Morphe“, kad galėtumėte jį naudoti</string>
+    <string name="sources_management_outdated_manager_hint">Šis šaltinis sukurtas pataisymo įrankiui %1$s, o „Nivqo“ %2$s apima pataisymo įrankį %3$s. Atnaujinkite „Nivqo“, kad galėtumėte jį naudoti</string>
     <string name="sources_management_held_back_badge">Sugriuvo</string>
     <string name="sources_management_held_back_hint">Šis šaltinis sukėlė „Morphe“ gedimą įkėlimo metu, todėl jis praleidžiamas. Atnaujinkite arba iš naujo importuokite jį, kad bandytumėte dar kartą</string>
     <string name="sources_management_signed_by">Pasirašyta</string>

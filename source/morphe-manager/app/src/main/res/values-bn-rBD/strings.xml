@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">প্যাচ বান্ডেল ডাউনলোড করা যায়নি। উৎস URL ভুল হতে পারে অথবা ফাইলটি বিদ্যমান নেই</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">প্যাচ বান্ডিলটি ডাউনলোড করা যায়নি। সোর্স URL-টি ভুল হতে পারে অথবা ফাইলটি বিদ্যমান নেই। এটি পরিবর্তন করতে ট্যাপ করুন</string>
     <string name="sources_management_outdated_manager_badge">Morphe আপডেট করুন</string>
-    <string name="sources_management_outdated_manager_hint">এই উৎসটি প্যাচার %1$s এর জন্য তৈরি করা হয়েছে, কিন্তু Morphe %2$s এ প্যাচার %3$s অন্তর্ভুক্ত রয়েছে। এটি ব্যবহার করার জন্য Morphe আপডেট করুন</string>
+    <string name="sources_management_outdated_manager_hint">এই উৎসটি প্যাচার %1$s এর জন্য তৈরি করা হয়েছে, কিন্তু Nivqo %2$s এ প্যাচার %3$s অন্তর্ভুক্ত রয়েছে। এটি ব্যবহার করার জন্য Nivqo আপডেট করুন</string>
     <string name="sources_management_held_back_badge">ক্র্যাশ হয়েছে</string>
     <string name="sources_management_held_back_hint">এই সোর্সটি লোড হওয়ার সময় Morphe-কে ক্র্যাশ করেছে, তাই এটি বাদ দেওয়া হচ্ছে। আবার চেষ্টা করতে এটি আপডেট করুন বা পুনরায় ইম্পোর্ট করুন</string>
     <string name="sources_management_signed_by">স্বাক্ষরিত হয়েছে</string>

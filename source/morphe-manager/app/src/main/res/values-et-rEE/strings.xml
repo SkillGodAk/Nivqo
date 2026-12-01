@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Paigapaketti ei õnnestunud alla laadida. Allika URL võib olla vale või fail puudub</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Paigapaketti ei õnnestunud alla laadida. Allika URL võib olla vale või fail puudub. Muutmiseks puuduta</string>
     <string name="sources_management_outdated_manager_badge">Uuenda Morphet</string>
-    <string name="sources_management_outdated_manager_hint">See allikas on loodud paikaja versioonile %1$s, kuid Morphe %2$s sisaldab paikajat %3$s. Selle kasutamiseks uuenda Morphet</string>
+    <string name="sources_management_outdated_manager_hint">See allikas on loodud paikaja versioonile %1$s, kuid Nivqo %2$s sisaldab paikajat %3$s. Selle kasutamiseks uuenda Nivqot</string>
     <string name="sources_management_held_back_badge">Jooksis kokku</string>
     <string name="sources_management_held_back_hint">See allikas põhjustas laadimise ajal Morphe\'i kokkujooksmise, seega jäeti see vahele. Proovi uuesti pärast uuendamist või uuesti importimist</string>
     <string name="sources_management_signed_by">Allkirjastaja</string>

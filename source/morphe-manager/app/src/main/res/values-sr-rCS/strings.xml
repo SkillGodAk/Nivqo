@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Paket zakrpa nije uspeo da se preuzme. URL adresa izvora može biti netačna ili datoteka ne postoji.</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Paket zakrpa nije mogao biti preuzet. Izvorni URL je možda neispravan ili datoteka ne postoji. Dodirnite da biste ga promenili</string>
     <string name="sources_management_outdated_manager_badge">Ažuriraj Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Ovaj izvor je napravljen za patcher %1$s, ali Morphe %2$s uključuje patcher %3$s. Ažuriraj Morphe da bi ga koristio</string>
+    <string name="sources_management_outdated_manager_hint">Ovaj izvor je napravljen za patcher %1$s, ali Nivqo %2$s uključuje patcher %3$s. Ažuriraj Nivqo da bi ga koristio</string>
     <string name="sources_management_held_back_badge">Srušio se</string>
     <string name="sources_management_held_back_hint">Ovaj izvor je srušio Morphe tokom učitavanja, pa se preskače. Ažurirajte ga ili ponovo uvezite da biste pokušali ponovo.</string>
     <string name="sources_management_signed_by">Potpisao</string>

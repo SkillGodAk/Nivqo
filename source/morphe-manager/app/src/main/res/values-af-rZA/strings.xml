@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Die patch bundel kon nie afgelaai word nie. Die bron-URL kan verkeerd wees of die lêer bestaan ​​nie</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Die patchbundel kon nie afgelaai word nie. Die bron-URL is moontlik foutief of die lêer bestaan nie. Tik om dit te verander</string>
     <string name="sources_management_outdated_manager_badge">Opdatering Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Hierdie bron is gebou vir patcher %1$s, maar Morphe %2$s sluit patcher %3$s in. Opdateer Morphe om dit te gebruik</string>
+    <string name="sources_management_outdated_manager_hint">Hierdie bron is gebou vir patcher %1$s, maar Nivqo %2$s sluit patcher %3$s in. Opdateer Nivqo om dit te gebruik</string>
     <string name="sources_management_held_back_badge">Vasgeloop</string>
     <string name="sources_management_held_back_hint">Hierdie bron het Morphe laat vasloop terwyl dit gelaai word, dus word dit oorgeslaan. Dateer dit op of voer dit weer in om weer te probeer.</string>
     <string name="sources_management_signed_by">Geteken deur</string>

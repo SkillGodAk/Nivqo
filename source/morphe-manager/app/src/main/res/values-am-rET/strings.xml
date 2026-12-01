@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">የፓች ባንድሉን ማውረድ አልተቻለም። የምንጭ URL ስህተት ሊሆን ይችላል ወይም ፋይሉ የለም</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">የፓች ባንድሉ ሊወርድ አልቻለም። የምንጩ URL ስህተት ሊሆን ይችላል ወይም ፋይሉ የለም። ለመቀየር ይጫኑ</string>
     <string name="sources_management_outdated_manager_badge">Morpheን ያዘምኑ</string>
-    <string name="sources_management_outdated_manager_hint">ይህ ምንጭ ለፓቸር %1$s የተገነባ ነው፣ ነገር ግን Morphe %2$s ፓቸር %3$sን ያካትታል። ለመጠቀም Morpheን አዘምን</string>
+    <string name="sources_management_outdated_manager_hint">ይህ ምንጭ ለፓቸር %1$s የተገነባ ነው፣ ነገር ግን Nivqo %2$s ፓቸር %3$sን ያካትታል። ለመጠቀም Nivqoን አዘምን</string>
     <string name="sources_management_held_back_badge">ተበላሽቷል</string>
     <string name="sources_management_held_back_hint">ይህ ምንጭ በሚጫንበት ጊዜ Morphe እንዲበላሽ አድርጓል፣ ስለዚህ ተዘልሏል። እንደገና ለመሞከር ያዘምኑት ወይም እንደገና ያስመጡት</string>
     <string name="sources_management_signed_by">የተፈረመው በ</string>

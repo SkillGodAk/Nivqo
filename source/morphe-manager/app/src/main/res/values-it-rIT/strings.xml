@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Impossibile scaricare il bundle di patch. L\'URL di origine potrebbe essere errato oppure il file inesistente </string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Impossibile scaricare il bundle di patch. L\'URL di origine potrebbe essere errato oppure il file non esiste. Tocca per modificarlo</string>
     <string name="sources_management_outdated_manager_badge">Aggiorna Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Questa sorgente è stata creata per patcher %1$s, ma Morphe %2$s include patcher %3$s. Aggiorna Morphe per utilizzarlo</string>
+    <string name="sources_management_outdated_manager_hint">Questa sorgente è stata creata per patcher %1$s, ma Nivqo %2$s include patcher %3$s. Aggiorna Nivqo per utilizzarlo</string>
     <string name="sources_management_held_back_badge">Arresto anomalo</string>
     <string name="sources_management_held_back_hint">Questa sorgente ha causato l\'arresto anomalo di Morphe durante il caricamento, quindi viene saltata. Aggiornala o reimportala per riprovare.</string>
     <string name="sources_management_signed_by">Firmato da</string>

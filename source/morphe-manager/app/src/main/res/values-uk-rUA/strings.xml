@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Не вдалося завантажити пакет патчів. Можливо, URL-адреса джерела неправильна або файл не існує</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Не вдалося завантажити пакет патчів. Імовірно, URL джерела неправильний або файл не існує. Натисніть, щоб змінити його</string>
     <string name="sources_management_outdated_manager_badge">Оновити Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Це джерело створено для патчера %1$s, але Morphe %2$s містить патчер %3$s. Оновіть Morphe, щоб використовувати його</string>
+    <string name="sources_management_outdated_manager_hint">Це джерело створено для патчера %1$s, але Nivqo %2$s містить патчер %3$s. Оновіть Nivqo, щоб використовувати його</string>
     <string name="sources_management_held_back_badge">Збій</string>
     <string name="sources_management_held_back_hint">Це джерело спричинило збій Morphe під час завантаження, тому воно пропускається. Оновіть або повторно імпортуйте його, щоб спробувати знову</string>
     <string name="sources_management_signed_by">Підписано</string>

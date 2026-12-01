@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Yama paketi indirilemedi. Kaynak URL\'si yanlış olabilir veya dosya mevcut olmayabilir</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Yama paketi indirilemedi. Kaynak URL\'si yanlış olabilir veya dosya mevcut değildir. URL\'yi değiştirmek için dokunun</string>
     <string name="sources_management_outdated_manager_badge">Nivqo\'yi güncelleyin</string>
-    <string name="sources_management_outdated_manager_hint">Bu kaynak, %1$s yama programı için oluşturulmuş, ancak Morphe %2$s, %3$s yama programını içeriyor. Bunu kullanmak için Morphe\'yi güncelleyin</string>
+    <string name="sources_management_outdated_manager_hint">Bu kaynak, %1$s yama programı için oluşturulmuş, ancak Nivqo %2$s, %3$s yama programını içeriyor. Bunu kullanmak için Nivqo\'yi güncelleyin</string>
     <string name="sources_management_held_back_badge">Çöktü</string>
     <string name="sources_management_held_back_hint">Bu kaynak, yüklenirken Morphe\'nin çökmesine neden oldu; bu yüzden atlanıyor. Tekrar denemek için kaynağı güncelleyin veya yeniden içe aktarın.</string>
     <string name="sources_management_signed_by">İmzalayan</string>

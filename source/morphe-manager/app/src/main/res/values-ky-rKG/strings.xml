@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Патч пакетин жүктөө мүмкүн болгон жок. Булактын URL дареги ката болушу мүмкүн же файл жок</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Патч топтомун жүктөө мүмкүн болгон жок. Булак URL-дарегі туура эмес болушу мүмкүн же файл жок. Өзгөртүү үчүн басыңыз</string>
     <string name="sources_management_outdated_manager_badge">Morphe колдонмосун жаңыртоо</string>
-    <string name="sources_management_outdated_manager_hint">Бул булак %1$s патчери үчүн түзүлгөн, бирок Morphe %2$s патчер %3$s камтыйт. Аны колдонуу үчүн Morphe\'ни жаңылаңыз</string>
+    <string name="sources_management_outdated_manager_hint">Бул булак %1$s патчери үчүн түзүлгөн, бирок Nivqo %2$s патчер %3$s камтыйт. Аны колдонуу үчүн Nivqo\'ни жаңылаңыз</string>
     <string name="sources_management_held_back_badge">Бузулду</string>
     <string name="sources_management_held_back_hint">Бул булак жүктөлүү учурунда Morphe колдонмосун бузуп салды, ошондуктан ал өткөрүлүп кетти. Кайра аракет кылуу үчүн аны жаңылаңыз же кайра импорттоңуз</string>
     <string name="sources_management_signed_by">Кол коюлган</string>

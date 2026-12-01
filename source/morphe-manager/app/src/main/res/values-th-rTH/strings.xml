@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">ไม่สามารถดาวน์โหลดชุดแพตช์ได้ URL แหล่งที่มาอาจไม่ถูกต้อง หรือไฟล์ไม่มีอยู่</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">ไม่สามารถดาวน์โหลดชุดแพตช์ได้ URL แหล่งที่มาอาจไม่ถูกต้อง หรือไฟล์ไม่มีอยู่ แตะเพื่อเปลี่ยน</string>
     <string name="sources_management_outdated_manager_badge">อัปเดต Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">แหล่งที่มานี้สร้างขึ้นสำหรับตัวแพตช์ %1$s แต่ Morphe %2$s มีตัวแพตช์ %3$s อัปเดต Morphe เพื่อใช้งาน</string>
+    <string name="sources_management_outdated_manager_hint">แหล่งที่มานี้สร้างขึ้นสำหรับตัวแพตช์ %1$s แต่ Nivqo %2$s มีตัวแพตช์ %3$s อัปเดต Nivqo เพื่อใช้งาน</string>
     <string name="sources_management_held_back_badge">ขัดข้อง</string>
     <string name="sources_management_held_back_hint">แหล่งนี้ทำให้ Morphe เกิดข้อขัดข้องระหว่างการโหลด จึงถูกข้ามไป อัปเดตหรือนำเข้าแหล่งนี้ใหม่เพื่อลองอีกครั้ง</string>
     <string name="sources_management_signed_by">ลงนามโดย</string>

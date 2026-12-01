@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">無法下載修補套件。來源 URL 可能不正確，或檔案不存在</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">無法下載修補套件。來源 URL 可能不正確，或檔案不存在。點擊以變更</string>
     <string name="sources_management_outdated_manager_badge">更新 Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">此來源是為修補程式 %1$s 建置的，但 Morphe %2$s 包含修補程式 %3$s。更新 Morphe 以使用它。</string>
+    <string name="sources_management_outdated_manager_hint">此來源是為修補程式 %1$s 建置的，但 Nivqo %2$s 包含修補程式 %3$s。更新 Nivqo 以使用它。</string>
     <string name="sources_management_held_back_badge">已當機</string>
     <string name="sources_management_held_back_hint">此來源在載入時導致 Morphe 當機，因此已被略過。請更新或重新匯入再試一次。</string>
     <string name="sources_management_signed_by">簽署者</string>

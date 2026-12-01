@@ -213,7 +213,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Пакетът с пачове не може да бъде изтеглен. URL адресът на източника може да е неверен или файлът не съществува</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Пакетът с пачове не можа да бъде изтеглен. URL адресът на източника може да е неправилен или файлът не съществува. Докоснете, за да го промените</string>
     <string name="sources_management_outdated_manager_badge">Актуализиране на Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Този източник е създаден за пачер %1$s, но Morphe %2$s включва пачер %3$s. Актуализирайте Morphe, за да го използвате.</string>
+    <string name="sources_management_outdated_manager_hint">Този източник е създаден за пачер %1$s, но Nivqo %2$s включва пачер %3$s. Актуализирайте Nivqo, за да го използвате.</string>
     <string name="sources_management_held_back_badge">Срив</string>
     <string name="sources_management_held_back_hint">Този източник предизвика срив на Morphe по време на зареждане, затова той се пропуска. Обновете го или го импортирайте отново, за да опитате отново.</string>
     <string name="sources_management_signed_by">Подписано от</string>

@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Не ўдалося спампаваць пакет патчаў. Магчыма, URL-адрас крыніцы няправільны або файл не існуе</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Не ўдалося спампаваць пакет патчаў. Магчыма, URL крыніцы няправільны або файл не існуе. Націсніце, каб змяніць яго</string>
     <string name="sources_management_outdated_manager_badge">Абнавіць Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Гэтая крыніца створана для патчара %1$s, але Morphe %2$s уключае патчар %3$s. Абнавіце Morphe, каб выкарыстоўваць яе</string>
+    <string name="sources_management_outdated_manager_hint">Гэтая крыніца створана для патчара %1$s, але Nivqo %2$s уключае патчар %3$s. Абнавіце Nivqo, каб выкарыстоўваць яе</string>
     <string name="sources_management_held_back_badge">Збой</string>
     <string name="sources_management_held_back_hint">Гэтая крыніца выклікала збой Morphe падчас загрузкі, таму яна прапушчана. Абнавіце яе або імпартуйце зноў, каб паспрабаваць яшчэ раз</string>
     <string name="sources_management_signed_by">Падпісана</string>

@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">पॅच बंडल डाउनलोड करता आले नाही. स्रोत URL चुकीचा असू शकतो किंवा फाइल अस्तित्वात नाही</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">पॅच बंडल डाउनलोड करता आले नाही. स्रोत URL चुकीचा असू शकतो किंवा फाइल अस्तित्वात नाही. ते बदलण्यासाठी टॅप करा</string>
     <string name="sources_management_outdated_manager_badge">Nivqo अद्यतनित करा</string>
-    <string name="sources_management_outdated_manager_hint">हा स्रोत पॅचर %1$s साठी तयार केला आहे, परंतु Morphe %2$s मध्ये पॅचर %3$s समाविष्ट आहे. ते वापरण्यासाठी Morphe अद्यतनित करा</string>
+    <string name="sources_management_outdated_manager_hint">हा स्रोत पॅचर %1$s साठी तयार केला आहे, परंतु Nivqo %2$s मध्ये पॅचर %3$s समाविष्ट आहे. ते वापरण्यासाठी Nivqo अद्यतनित करा</string>
     <string name="sources_management_held_back_badge">क्रॅश झाले</string>
     <string name="sources_management_held_back_hint">हा स्रोत लोड करताना Morphe क्रॅश झाला, म्हणून तो वगळला जात आहे. पुन्हा प्रयत्न करण्यासाठी तो अद्ययावत करा किंवा पुन्हा आयात करा</string>
     <string name="sources_management_signed_by">याद्वारे स्वाक्षरित</string>

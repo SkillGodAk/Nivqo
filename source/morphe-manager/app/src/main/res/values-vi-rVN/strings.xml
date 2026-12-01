@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Không thể tải gói vá. URL nguồn có thể không đúng hoặc file không tồn tại</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Không thể tải gói vá. URL nguồn có thể không đúng hoặc file không tồn tại. Nhấn để thay đổi</string>
     <string name="sources_management_outdated_manager_badge">Cập nhật Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Nguồn vá này được xây dựng cho trình vá %1$s, nhưng Morphe %2$s chỉ có trình vá %3$s. Hãy cập nhật Morphe để sử dụng nguồn vá này</string>
+    <string name="sources_management_outdated_manager_hint">Nguồn vá này được xây dựng cho trình vá %1$s, nhưng Nivqo %2$s chỉ có trình vá %3$s. Hãy cập nhật Nivqo để sử dụng nguồn vá này</string>
     <string name="sources_management_held_back_badge">Đã sập</string>
     <string name="sources_management_held_back_hint">Nguồn này đã làm Morphe sập khi đang tải nên đang bị bỏ qua. Cập nhật hoặc nhập lại nguồn này để thử lại</string>
     <string name="sources_management_signed_by">Đã ký bởi</string>

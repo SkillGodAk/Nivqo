@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">I-patch bundle ayikwazanga ukulandwa. I-URL komthombo kungenzeka ayilungile noma ifayela alikho</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">I-patch bundle ayikwazanga ukulandwa. I-URL yomthombo kungenzeka ukuthi ayilungile noma ifayela alikho. Thinta ukuze uyishintshe</string>
     <string name="sources_management_outdated_manager_badge">Update iMorphe</string>
-    <string name="sources_management_outdated_manager_hint">Lolu thambo lwakhelwe i-patcher %1$s, kodwa iMorphe %2$s ihlanganise i-patcher %3$s. Update iMorphe ukuze ukusebenzise</string>
+    <string name="sources_management_outdated_manager_hint">Lolu thambo lwakhelwe i-patcher %1$s, kodwa iNivqo %2$s ihlanganise i-patcher %3$s. Update iNivqo ukuze ukusebenzise</string>
     <string name="sources_management_held_back_badge">I-crashed</string>
     <string name="sources_management_held_back_hint">Lolu hlelo lubangele ukuthi i-Morphe icrashe ngenkathi ilodwa, ngakho lushiywa. Livuselele noma uliphinde ulifake ukuze uzame futhi</string>
     <string name="sources_management_signed_by">Sayinwe ngu</string>

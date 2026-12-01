@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Патчийн багцыг татаж авж чадсангүй. Эх сурвалжийн URL буруу эсвэл файл байхгүй байж болзошгүй</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Патчийн багцыг татаж авч чадсангүй. Эх сурвалжийн URL буруу байх эсвэл файл байхгүй байж болзошгүй. Өөрчлөхийн тулд товшино уу</string>
     <string name="sources_management_outdated_manager_badge">Morphe-ийг шинэчлэх</string>
-    <string name="sources_management_outdated_manager_hint">Энэ эх сурвалж нь %1$s патчерт зориулагдсан боловч Morphe %2$s хувилбар нь %3$s патчерыг агуулж байна. Үүнийг ашиглахын тулд Morphe-ийг шинэчлээрэй</string>
+    <string name="sources_management_outdated_manager_hint">Энэ эх сурвалж нь %1$s патчерт зориулагдсан боловч Nivqo %2$s хувилбар нь %3$s патчерыг агуулж байна. Үүнийг ашиглахын тулд Nivqo-ийг шинэчлээрэй</string>
     <string name="sources_management_held_back_badge">Гацсан</string>
     <string name="sources_management_held_back_hint">Энэ эх сурвалж ачааллах явцад Morphe-ийг гацаасан тул алгасаж байна. Дахин оролдохын тулд шинэчлэх эсвэл дахин импортлоорой</string>
     <string name="sources_management_signed_by">Гарын үсэг зурсан</string>

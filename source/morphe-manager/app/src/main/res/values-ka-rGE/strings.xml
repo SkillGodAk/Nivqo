@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">პატჩის პაკეტის ჩამოტვირთვა ვერ მოხერხდა. შესაძლოა წყაროს URL არასწორია ან ფაილი არ არსებობს</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">პატჩების პაკეტის ჩამოტვირთვა ვერ მოხერხდა. შესაძლოა წყაროს URL არასწორია ან ფაილი არ არსებობს. შეცვლისთვის დააჭირეთ</string>
     <string name="sources_management_outdated_manager_badge">განაახლეთ Morphe</string>
-    <string name="sources_management_outdated_manager_hint">ეს წყარო შექმნილია პატჩერის %1$s-ისთვის, მაგრამ Morphe %2$s მოიცავს პატჩერს %3$s. მისი გამოსაყენებლად განაახლეთ Morphe</string>
+    <string name="sources_management_outdated_manager_hint">ეს წყარო შექმნილია პატჩერის %1$s-ისთვის, მაგრამ Nivqo %2$s მოიცავს პატჩერს %3$s. მისი გამოსაყენებლად განაახლეთ Nivqo</string>
     <string name="sources_management_held_back_badge">გატეხილია</string>
     <string name="sources_management_held_back_hint">ამ წყარომ ჩატვირთვისას გატეხა Morphe, ამიტომ ის გამოტოვებულია. განაახლეთ ან თავიდან შემოიტანეთ ხელახლა მოსაცდელად</string>
     <string name="sources_management_signed_by">ხელმოწერილია</string>

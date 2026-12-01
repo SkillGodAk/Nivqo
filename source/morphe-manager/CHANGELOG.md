@@ -1,3 +1,13 @@
+## Nivqo 2.9.1 (2026-12-01)
+
+### Fixes
+
+* Fix 2.9.0 distributing stale Patcher 2.5.0 version.properties inside Android APK and JVM Host despite selecting Patcher 2.7.0. This made Facebook 0.26.0 and Messenger 0.32.0 report that a newer Manager/Patcher was required.
+* Declare version expansion as a Gradle processResources input to update on future Patcher upgrades.
+* Reject release APKs when Android/JVM embedded Patcher versions disagree with 2.7.0, or included offline MPPs are incompatible.
+* Use Nivqo product name in outdated-patcher warnings.
+* Preserve the original signing identity, Nivqo-only OTA, and same 277 signed patches.
+
 ## [2.9.0](https://github.com/MorpheApp/morphe-manager/compare/v2.8.0...v2.9.0) (2026-11-30)
 
 ### Features

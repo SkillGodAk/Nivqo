@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">ບໍ່ສາມາດດາວໂຫຼດຊຸດແພດໄດ້. URL ແຫຼ່ງຂໍ້ມູນອາດບໍ່ຖືກຕ້ອງ ຫຼືໄຟລ໌ບໍ່ມີຢູ່</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">ບໍ່ສາມາດດາວໂຫຼດຊຸດແພັດໄດ້. URL ຕົ້ນທາງອາດຈະບໍ່ຖືກຕ້ອງ ຫຼື ໄຟລ໌ບໍ່ມີຢູ່. ແຕະເພື່ອປ່ຽນມັນ</string>
     <string name="sources_management_outdated_manager_badge">ອັບເດດ Morphe</string>
-    <string name="sources_management_outdated_manager_hint">ແຫຼ່ງນີ້ຖືກສ້າງມາສຳລັບ patcher %1$s, ແຕ່ Morphe %2$s ປະກອບມີ patcher %3$s. ກະລຸນາອັບເດດ Morphe ເພື່ອໃຊ້ງານ</string>
+    <string name="sources_management_outdated_manager_hint">ແຫຼ່ງນີ້ຖືກສ້າງມາສຳລັບ patcher %1$s, ແຕ່ Nivqo %2$s ປະກອບມີ patcher %3$s. ກະລຸນາອັບເດດ Nivqo ເພື່ອໃຊ້ງານ</string>
     <string name="sources_management_held_back_badge">ຢຸດເຮັດວຽກ</string>
     <string name="sources_management_held_back_hint">ແຫຼ່ງນີ້ເຮັດໃຫ້ Morphe ຢຸດເຮັດວຽກໃນຂະນະທີ່ກຳລັງໂຫຼດ, ດັ່ງນັ້ນມັນຈຶ່ງຖືກຂ້າມໄປ. ອັບເດດ ຫຼື ນຳເຂົ້າໃໝ່ເພື່ອລອງອີກຄັ້ງ</string>
     <string name="sources_management_signed_by">ລົງນາມໂດຍ</string>

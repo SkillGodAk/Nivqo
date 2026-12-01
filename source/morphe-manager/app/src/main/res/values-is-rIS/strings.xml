@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Ekki tókst að sækja breytistillingapakkann. Vefslóð uppsprettunnar gæti verið röng eða skráin er ekki til</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Ekki tókst að sækja plástrasafnið. Vefslóð uppsprettunnar gæti verið röng eða skráin er ekki til. Ýttu til að breyta henni</string>
     <string name="sources_management_outdated_manager_badge">Uppféra Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Þessi uppspretta er smíðuð fyrir plástrara %1$s, en Morphe %2$s inniheldur plástrara %3$s. Uppfærðu Morphe til að nota hana</string>
+    <string name="sources_management_outdated_manager_hint">Þessi uppspretta er smíðuð fyrir plástrara %1$s, en Nivqo %2$s inniheldur plástrara %3$s. Uppfærðu Nivqo til að nota hana</string>
     <string name="sources_management_held_back_badge">Hrundi</string>
     <string name="sources_management_held_back_hint">Þessi uppspretta olli því að Morphe hrundi við hleðslu, og er henni því sleppt. Uppfærðu hana eða flyttu hana aftur inn til að reyna aftur</string>
     <string name="sources_management_signed_by">Undirritað af</string>

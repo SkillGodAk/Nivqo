@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Hindi ma-download ang patch bundle. Maaaring mali ang source URL o hindi umiiral ang file.</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Hindi ma-download ang patch bundle. Maaaring mali ang source URL o hindi umiiral ang file. I-tap para baguhin ito</string>
     <string name="sources_management_outdated_manager_badge">I-update ang Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Ang mapagkukunang ito ay binuo para sa patcher %1$s, ngunit ang Morphe %2$s ay may kasamang patcher %3$s. I-update ang Morphe para gamitin ito</string>
+    <string name="sources_management_outdated_manager_hint">Ang mapagkukunang ito ay binuo para sa patcher %1$s, ngunit ang Nivqo %2$s ay may kasamang patcher %3$s. I-update ang Nivqo para gamitin ito</string>
     <string name="sources_management_held_back_badge">Nag-crash</string>
     <string name="sources_management_held_back_hint">Habang nilo-load ang source na ito, nag-crash ang Morphe, kaya nilalaktawan ito. I-update o i-import ito muli upang subukan muli</string>
     <string name="sources_management_signed_by">Nilagdaan ni</string>

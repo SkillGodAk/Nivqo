@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Patch to‘plamini yuklab olish imkoniyati yo‘q. Manba URL noto‘g‘ri yoki fayl mavjud emas</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Patch paketi yuklab olunamadi. Manba URL manzili noto\"g\'ri bo\'lishi mumkin yoki fayl mavjud emas. Uni o\'zgartirish uchun bosing</string>
     <string name="sources_management_outdated_manager_badge">Nivqo ni yangilang</string>
-    <string name="sources_management_outdated_manager_hint">Ushbu manba %1$s yamoqchisi uchun yaratilgan, lekin Morphe %2$s %3$s yamoqchisini o\'z ichiga oladi. Undan foydalanish uchun Morphe ni yangilang</string>
+    <string name="sources_management_outdated_manager_hint">Ushbu manba %1$s yamoqchisi uchun yaratilgan, lekin Nivqo %2$s %3$s yamoqchisini o\'z ichiga oladi. Undan foydalanish uchun Nivqo ni yangilang</string>
     <string name="sources_management_held_back_badge">Ishdan chiqdi</string>
     <string name="sources_management_held_back_hint">Bu manba yuklash paytida Morphe’ni ishdan chiqardi, shuning uchun u o‘tkazib yuborilmoqda. Qayta urinish uchun uni yangilang yoki qayta import qiling</string>
     <string name="sources_management_signed_by">Imzolangan:</string>

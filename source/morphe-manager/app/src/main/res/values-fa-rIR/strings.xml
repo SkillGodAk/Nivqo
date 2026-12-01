@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">بستهٔ پچ قابل دانلود نیست. ممکن است نشانی منبع نادرست باشد یا فایل وجود نداشته باشد</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">بستهٔ پچ قابل دانلود نیست. ممکن است نشانی منبع نادرست باشد یا فایل وجود نداشته باشد. برای تغییر آن ضربه بزنید</string>
     <string name="sources_management_outdated_manager_badge">به‌روزرسانی Morphe</string>
-    <string name="sources_management_outdated_manager_hint">این منبع برای پچر %1$s ساخته شده است، اما Morphe %2$s شامل پچر %3$s است. برای استفاده از آن، Morphe را به‌روز کنید</string>
+    <string name="sources_management_outdated_manager_hint">این منبع برای پچر %1$s ساخته شده است، اما Nivqo %2$s شامل پچر %3$s است. برای استفاده از آن، Nivqo را به‌روز کنید</string>
     <string name="sources_management_held_back_badge">از کار افتاد</string>
     <string name="sources_management_held_back_hint">این منبع هنگام بارگذاری باعث از کار افتادن Morphe شد، بنابراین نادیده گرفته می‌شود. برای تلاش دوباره، آن را به‌روزرسانی یا مجدداً وارد کنید</string>
     <string name="sources_management_signed_by">امضا شده توسط</string>

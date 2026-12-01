@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">No se ha podido descargar el paquete de parches. Es posible que la URL de la fuente sea incorrecta o que el archivo no exista</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">No se ha podido descargar el paquete de parches. Es posible que la URL de la fuente sea incorrecta o que el archivo no exista. Pulsa para cambiarla</string>
     <string name="sources_management_outdated_manager_badge">Actualizar Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Esta fuente está creada para el parcheador %1$s, pero Morphe %2$s incluye el parcheador %3$s. Actualiza Morphe para usarlo</string>
+    <string name="sources_management_outdated_manager_hint">Esta fuente está creada para el parcheador %1$s, pero Nivqo %2$s incluye el parcheador %3$s. Actualiza Nivqo para usarlo</string>
     <string name="sources_management_held_back_badge">Falló</string>
     <string name="sources_management_held_back_hint">Esta fuente hizo que Morphe fallara al cargarse, por lo que se omite. Actualízala o vuelve a importarla para intentarlo de nuevo</string>
     <string name="sources_management_signed_by">Firmado por</string>

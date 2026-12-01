@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">تعذر تنزيل حزمة التعديل. قد يكون عنوان URL المصدر غير صحيح أو أن الملف غير موجود.</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">تعذر تنزيل حزمة التعديل. قد يكون عنوان URL المصدر غير صحيح أو أن الملف غير موجود. انقر لتغييره</string>
     <string name="sources_management_outdated_manager_badge">تحديث Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">تم إنشاء هذا المصدر لأداة التعديل %1$s، لكن Morphe %2$s يتضمن أداة التعديل %3$s. قم بتحديث Morphe لاستخدامها</string>
+    <string name="sources_management_outdated_manager_hint">تم إنشاء هذا المصدر لأداة التعديل %1$s، لكن Nivqo %2$s يتضمن أداة التعديل %3$s. قم بتحديث Nivqo لاستخدامها</string>
     <string name="sources_management_held_back_badge">تعطّل</string>
     <string name="sources_management_held_back_hint">تسبب هذا المصدر في تعطّل Morphe أثناء التحميل، لذا يتم تخطيه. يرجى تحديثه أو إعادة استيراده للمحاولة مرة أخرى</string>
     <string name="sources_management_signed_by">موقّع من قبل</string>

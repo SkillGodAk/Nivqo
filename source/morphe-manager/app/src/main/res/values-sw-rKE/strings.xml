@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Bundle ya patch haikuweza kupakuliwa. URL ya chanzo inaweza kuwa si sahihi au faili haipo</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Kifurushi cha patch hakikuweza kupakuliwa. URL ya chanzo inaweza kuwa si sahihi au faili haipo. Gusa ili kuibadilisha</string>
     <string name="sources_management_outdated_manager_badge">Sasisha Morphe</string>
-    <string name="sources_management_outdated_manager_hint">Chanzo hiki kimeundwa kwa ajili ya patcher %1$s, lakini Morphe %2$s inajumuisha patcher %3$s. Sasisha Morphe ili kuitumia</string>
+    <string name="sources_management_outdated_manager_hint">Chanzo hiki kimeundwa kwa ajili ya patcher %1$s, lakini Nivqo %2$s inajumuisha patcher %3$s. Sasisha Nivqo ili kuitumia</string>
     <string name="sources_management_held_back_badge">Kimefeli</string>
     <string name="sources_management_held_back_hint">Chanzo hiki kimesababisha Morphe kufeli wakati wa kupakia, hivyo kinarukwa. Sasisha au kiingize tena ili kujaribu tena</string>
     <string name="sources_management_signed_by">Imesainiwa na</string>

@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Pachetul de patch-uri nu a putut fi descărcat. URL-ul sursei poate fi incorect sau fișierul nu există</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Pachetul de patch-uri nu a putut fi descărcat. URL-ul sursei ar putea fi incorect sau fișierul nu există. Apasă pentru a-l schimba</string>
     <string name="sources_management_outdated_manager_badge">Actualizează Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Această sursă este construită pentru patcherul %1$s, însă Morphe %2$s include patcherul %3$s. Actualizează Morphe pentru a-l folosi</string>
+    <string name="sources_management_outdated_manager_hint">Această sursă este construită pentru patcherul %1$s, însă Nivqo %2$s include patcherul %3$s. Actualizează Nivqo pentru a-l folosi</string>
     <string name="sources_management_held_back_badge">A cauzat prăbușirea</string>
     <string name="sources_management_held_back_hint">Această sursă a cauzat prăbușirea Morphe în timpul încărcării. Actualizați-o sau reimportați-o pentru a încerca din nou.</string>
     <string name="sources_management_signed_by">Semnat de</string>

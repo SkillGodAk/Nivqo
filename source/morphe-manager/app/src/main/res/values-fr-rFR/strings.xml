@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Le bundle de patchs n\'a pas pu être téléchargé. L\'URL de la source est peut-être incorrecte ou le fichier n\'existe pas</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Le bundle de patchs n\'a pas pu être téléchargé. L\'URL de la source est peut-être incorrecte ou le fichier n\'existe pas. Appuyez pour la modifier</string>
     <string name="sources_management_outdated_manager_badge">Mettre à jour Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Cette source est conçue pour le patcheur %1$s, mais Morphe %2$s inclut le patcheur %3$s. Mettez Morphe à jour pour l\'utiliser</string>
+    <string name="sources_management_outdated_manager_hint">Cette source est conçue pour le patcheur %1$s, mais Nivqo %2$s inclut le patcheur %3$s. Mettez Nivqo à jour pour l\'utiliser</string>
     <string name="sources_management_held_back_badge">A plantée</string>
     <string name="sources_management_held_back_hint">Cette source a fait planter Morphe lors du chargement, elle est donc ignorée. Mettez-la à jour ou réimportez-la pour réessayer.</string>
     <string name="sources_management_signed_by">Signée par</string>

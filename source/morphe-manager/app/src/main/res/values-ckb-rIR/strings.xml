@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">نەتوانرا گورزەی پینەکردن دابەزێنرێت. سەرچاوەی بەستەر لەوانەیە هەڵە بێت یان فایلەکە بوونی نەبێت</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">نەتوانرا گورزەی پینەکردن دابەزێنرێت. سەرچاوەی بەستەر لەوانەیە هەڵە بێت یان فایلەکە بوونی نەبێت. کلیک بکە بۆ گۆڕینی</string>
     <string name="sources_management_outdated_manager_badge">نوێکردنەوەی Morphe</string>
-    <string name="sources_management_outdated_manager_hint">ئەم سەرچاوەیە بۆ پاتچەری %1$s دروستکراوە، بەڵام Morphe %2$s پاتچەری %3$s لەخۆ دەگرێت. Morphe نوێ بکەرەوە بۆ بەکارهێنانی</string>
+    <string name="sources_management_outdated_manager_hint">ئەم سەرچاوەیە بۆ پاتچەری %1$s دروستکراوە، بەڵام Nivqo %2$s پاتچەری %3$s لەخۆ دەگرێت. Nivqo نوێ بکەرەوە بۆ بەکارهێنانی</string>
     <string name="sources_management_held_back_badge">تێکچووە</string>
     <string name="sources_management_held_back_hint">ئەم سەرچاوەیە Morpheی تێکداوە لە کاتی بارکردندا، بۆیە پشتگوێ دەخرێت. بۆ هەوڵدانی دووبارە، نوێی بکەرەوە یان دووبارە هاوردەی بکەرەوە</string>
     <string name="sources_management_signed_by">واژۆکراوە لەلایەن</string>

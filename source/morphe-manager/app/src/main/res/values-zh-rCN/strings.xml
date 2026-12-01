@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">无法下载补丁包。源URL可能不正确或文件不存在</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">无法下载补丁包。源 URL 可能不正确或文件不存在。点击以更改</string>
     <string name="sources_management_outdated_manager_badge">更新 Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">此补丁源需要修补器版本 %1$s，而 Morphe %2$s 内置修补器版本为 %3$s 。需要更新 Morphe 才能应用该补丁</string>
+    <string name="sources_management_outdated_manager_hint">此补丁源需要修补器版本 %1$s，而 Nivqo %2$s 内置修补器版本为 %3$s 。需要更新 Nivqo 才能应用该补丁</string>
     <string name="sources_management_held_back_badge">已崩溃</string>
     <string name="sources_management_held_back_hint">此来源在加载时导致 Morphe 崩溃，因此已将其跳过。更新或重新导入该来源以重试</string>
     <string name="sources_management_signed_by">签名者</string>

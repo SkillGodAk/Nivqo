@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">No s\'ha pogut descarregar el paquet del pegat. La URL de la font pot ser incorrecta o el fitxer no existeix</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">No s\'ha pogut descarregar el paquet de patxes. És possible que l\'URL d\'origen sigui incorrecte o que el fitxer no existeixi. Toca per canviar-lo</string>
     <string name="sources_management_outdated_manager_badge">Actualitza Morphe</string>
-    <string name="sources_management_outdated_manager_hint">Aquesta font s\'ha creat per al patcher %1$s, però Morphe %2$s inclou el patcher %3$s. Actualitza Morphe per utilitzar-la</string>
+    <string name="sources_management_outdated_manager_hint">Aquesta font s\'ha creat per al patcher %1$s, però Nivqo %2$s inclou el patcher %3$s. Actualitza Nivqo per utilitzar-la</string>
     <string name="sources_management_held_back_badge">Tancament inesperat</string>
     <string name="sources_management_held_back_hint">Aquesta font ha provocat el tancament inesperat de Morphe durant la càrrega, per tant, s\'està ometent. Actualitza-la o torna a importar-la per intentar-ho de nou</string>
     <string name="sources_management_signed_by">Signat per</string>

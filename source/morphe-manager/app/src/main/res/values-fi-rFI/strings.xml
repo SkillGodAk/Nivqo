@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Lisäosapaketin lataaminen epäonnistui. Lähteen URL-osoite saattaa olla virheellinen tai tiedostoa ei ole olemassa</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Lisäosapaketin lataaminen epäonnistui. Lähteen URL-osoite saattaa olla virheellinen tai tiedostoa ei ole olemassa. Napauta muuttaaksesi sitä</string>
     <string name="sources_management_outdated_manager_badge">Päivitä Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Tämä lähde on rakennettu paikkaajalle %1$s, mutta Morphe %2$s sisältää paikkaajan %3$s. Päivitä Morphe käyttääksesi sitä</string>
+    <string name="sources_management_outdated_manager_hint">Tämä lähde on rakennettu paikkaajalle %1$s, mutta Nivqo %2$s sisältää paikkaajan %3$s. Päivitä Nivqo käyttääksesi sitä</string>
     <string name="sources_management_held_back_badge">Kaatui</string>
     <string name="sources_management_held_back_hint">Tämä lähde kaatoi Morphen latauksen aikana, joten se ohitetaan. Päivitä tai tuo se uudelleen, niin voit yrittää uudelleen.</string>
     <string name="sources_management_signed_by">Allekirjoittanut</string>

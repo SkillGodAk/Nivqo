@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">De patch-bundel kon niet worden gedownload. De bron-URL is mogelijk onjuist of het bestand bestaat niet</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">De patchbundel kon niet worden gedownload. De bron-URL is mogelijk onjuist of het bestand bestaat niet. Tik om deze te wijzigen</string>
     <string name="sources_management_outdated_manager_badge">Update Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Deze bron is gebouwd voor patcher %1$s, maar Morphe %2$s bevat patcher %3$s. Update Morphe om deze te gebruiken</string>
+    <string name="sources_management_outdated_manager_hint">Deze bron is gebouwd voor patcher %1$s, maar Nivqo %2$s bevat patcher %3$s. Update Nivqo om deze te gebruiken</string>
     <string name="sources_management_held_back_badge">Gecrasht</string>
     <string name="sources_management_held_back_hint">Deze bron heeft Morphe laten crashen tijdens het laden en wordt daarom overgeslagen. Werk deze bij of importeer deze opnieuw om het opnieuw te proberen.</string>
     <string name="sources_management_signed_by">Ondertekend door</string>

@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">לא ניתן להוריד את חבילת התיקון. כתובת ה-URL של המקור עשויה להיות שגויה או שהקובץ אינו קיים</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">לא ניתן היה להוריד את חבילת התיקונים. ייתכן שכתובת ה-URL של המקור אינה נכונה או שהקובץ אינו קיים. לחץ כדי לשנות אותה</string>
     <string name="sources_management_outdated_manager_badge">עדכן Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">מקור זה נבנה עבור patcher %1$s, אך Morphe %2$s כוללת את patcher %3$s. עדכן את Morphe כדי להשתמש בו</string>
+    <string name="sources_management_outdated_manager_hint">מקור זה נבנה עבור patcher %1$s, אך Nivqo %2$s כוללת את patcher %3$s. עדכן את Nivqo כדי להשתמש בו</string>
     <string name="sources_management_held_back_badge">קרס</string>
     <string name="sources_management_held_back_hint">המקור הזה גרם ל-Morphe לקרוס בזמן הטעינה, ולכן מדלגים עליו. עדכן או ייבא אותו מחדש כדי לנסות שוב</string>
     <string name="sources_management_signed_by">נחתם על ידי</string>

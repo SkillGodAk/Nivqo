@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Το πακέτο επιδιόρθωσης δεν κατέβηκε. Η διεύθυνση URL της πηγής ενδέχεται να είναι λανθασμένη ή το αρχείο να μην υπάρχει</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Το πακέτο διορθώσεων δεν μπορούσε να ληφθεί. Η διεύθυνση URL της πηγής ενδέχεται να είναι λανθασμένη ή το αρχείο δεν υπάρχει. Πατήστε για να την αλλάξετε</string>
     <string name="sources_management_outdated_manager_badge">Ενημέρωση Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Αυτή η πηγή είναι κατασκευασμένη για το patcher %1$s, αλλά η Morphe %2$s περιλαμβάνει το patcher %3$s. Ενημερώστε την Morphe για να το χρησιμοποιήσετε</string>
+    <string name="sources_management_outdated_manager_hint">Αυτή η πηγή είναι κατασκευασμένη για το patcher %1$s, αλλά η Nivqo %2$s περιλαμβάνει το patcher %3$s. Ενημερώστε την Nivqo για να το χρησιμοποιήσετε</string>
     <string name="sources_management_held_back_badge">Σφάλμα</string>
     <string name="sources_management_held_back_hint">Αυτή η πηγή προκάλεσε σφάλμα στο Morphe κατά τη φόρτωση, οπότε παραλείπεται. Ενημερώστε την ή εισάγετέ την ξανά για να δοκιμάσετε ξανά.</string>
     <string name="sources_management_signed_by">Υπογεγραμμένο από</string>

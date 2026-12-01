@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Փոփոխությունների փաթեթը հնարավոր չեղավ ներբեռնել: Աղբյուրի URL-ը կարող է լինել սխալ, կամ ֆայլը գոյություն չունի</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Թարմացման փաթեթը հնարավոր չեղավ ներբեռնել: Աղբյուրի URL-ը կարող է լինել սխալ, կամ ֆայլը գոյություն չունի: Պատկերեք փոփոխելու համար</string>
     <string name="sources_management_outdated_manager_badge">Թարմացնել Morphe-ը</string>
-    <string name="sources_management_outdated_manager_hint">Այս աղբյուրը ստեղծված է %1$s փաթեթավորիչի համար, սակայն Morphe %2$s-ը ներառում է %3$s փաթեթավորիչը: Թարմացրեք Morphe-ը դրա համար</string>
+    <string name="sources_management_outdated_manager_hint">Այս աղբյուրը ստեղծված է %1$s փաթեթավորիչի համար, սակայն Nivqo %2$s-ը ներառում է %3$s փաթեթավորիչը: Թարմացրեք Nivqo-ը դրա համար</string>
     <string name="sources_management_held_back_badge">Բռնվել է</string>
     <string name="sources_management_held_back_hint">Այս աղբյուրը բեռնման ժամանակ խափանեց Morphe-ը, ուստի այն բաց է թողնվում: Թարմացրեք կամ կրկին ներմուծեք այն՝ նորից փորձելու համար</string>
     <string name="sources_management_signed_by">Ստորագրված է</string>

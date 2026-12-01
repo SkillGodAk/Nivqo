@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Det gick inte att ladda ned tilläggsarkivet. Källadressen kan vara felaktig eller så finns inte filen</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Det gick inte att ladda ned tilläggsarkivet. Källadressen kan vara felaktig eller så finns inte filen. Tryck för att ändra den</string>
     <string name="sources_management_outdated_manager_badge">Uppdatera Nivqo</string>
-    <string name="sources_management_outdated_manager_hint">Den här källan är avsedd för modifieringsverktyg %1$s, men i Morphe %2$s ingår modifieringsverktyg %3$s. Uppdatera Morphe om du vill använda den</string>
+    <string name="sources_management_outdated_manager_hint">Den här källan är avsedd för modifieringsverktyg %1$s, men i Nivqo %2$s ingår modifieringsverktyg %3$s. Uppdatera Nivqo om du vill använda den</string>
     <string name="sources_management_held_back_badge">Kraschade</string>
     <string name="sources_management_held_back_hint">Den här källan fick Morphe att krascha när den lästes in, så den hoppas över. Uppdatera eller importera den igen för att försöka igen</string>
     <string name="sources_management_signed_by">Signerad av</string>

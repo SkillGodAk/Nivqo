@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Не можеше да се преземе пакувањето со закрпи. URL адресата на изворот можеби е неточна или датотеката не постои</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Пакетот со закрпи не можеше да се преземе. Изворниот URL можеби е неправилен или датотеката не постои. Допрете за да го промените</string>
     <string name="sources_management_outdated_manager_badge">Ажурирај Morphe</string>
-    <string name="sources_management_outdated_manager_hint">Овој извор е изграден за закрпувач %1$s, но Morphe %2$s вклучува закрпувач %3$s. Ажурирај Morphe за да го користиш</string>
+    <string name="sources_management_outdated_manager_hint">Овој извор е изграден за закрпувач %1$s, но Nivqo %2$s вклучува закрпувач %3$s. Ажурирај Nivqo за да го користиш</string>
     <string name="sources_management_held_back_badge">Се сруши</string>
     <string name="sources_management_held_back_hint">Овој извор го заби Morphe при вчитување, па затоа е прескокнат. Ажурирајте го или увезете го повторно за да се обидете пак</string>
     <string name="sources_management_signed_by">Потпишано од</string>

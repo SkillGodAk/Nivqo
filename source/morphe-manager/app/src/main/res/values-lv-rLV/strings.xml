@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Labojumu pakotni neizdevās lejupielādēt. Avota URL var būt nepareizs vai fails neeksistē</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Patchu pakotni neizdevās lejupielādēt. Avota URL adrese var būt nepareiza vai fails neeksistē. Pieskarieties, lai to mainītu</string>
     <string name="sources_management_outdated_manager_badge">Atjaunināt Morphe</string>
-    <string name="sources_management_outdated_manager_hint">Šis avots ir izveidots labotājam %1$s, taču Morphe %2$s ietver labotāju %3$s. Lai to izmantotu, atjauniniet Morphe</string>
+    <string name="sources_management_outdated_manager_hint">Šis avots ir izveidots labotājam %1$s, taču Nivqo %2$s ietver labotāju %3$s. Lai to izmantotu, atjauniniet Nivqo</string>
     <string name="sources_management_held_back_badge">Avārija</string>
     <string name="sources_management_held_back_hint">Šis avots ielādes laikā izraisīja Morphe avāriju, tāpēc tas tiek izlaists. Atjaunojiet vai importējiet to no jauna, lai mēģinātu vēlreiz</string>
     <string name="sources_management_signed_by">Parakstījis</string>

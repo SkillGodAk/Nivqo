@@ -212,7 +212,7 @@
     <string name="sources_management_metadata_unavailable_hint_missing">Patch-bundle-a ezin izan da deskargatu. Iturri-URLa okerra izan daiteke edo fitxategia ez dago</string>
     <string name="sources_management_metadata_unavailable_hint_missing_editable">Patch-bundlea ezin da deskargatu. Iturriaren URLa okerra izan daiteke edo fitxategia ez da existitzen. Sakatu aldatzeko</string>
     <string name="sources_management_outdated_manager_badge">Eguneratu Morphe</string>
-    <string name="sources_management_outdated_manager_hint">Iturri hau %1$s patcherrarentzat egin da, baina Morphe %2$s-ek %3$s patcherra dauka. Eguneratu Morphe erabiltzeko</string>
+    <string name="sources_management_outdated_manager_hint">Iturri hau %1$s patcherrarentzat egin da, baina Nivqo %2$s-ek %3$s patcherra dauka. Eguneratu Nivqo erabiltzeko</string>
     <string name="sources_management_held_back_badge">Crash egin du</string>
     <string name="sources_management_held_back_hint">Iturri honek Morphe-ren crash eragin du kargatzean, beraz saltatu egin da. Eguneratu edo inportatu berriro saiatzeko</string>
     <string name="sources_management_signed_by">Sinatzailea</string>
