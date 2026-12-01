@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-01T14:51:47",
-  "description": "Nivqo Manager 2.9.0、Patcher 2.7.0；HushFacebook 0.26.0（132 項）、HushMessenger 0.32.0（145 項）、Nivqo Patches 1.6.0（277 項）。同步正式上游，保留 Nivqo 品牌、繁體中文、原 APK/Ed25519 簽章、Nivqo 專屬更新通道與 Messenger 頂部路由。English: Manager 2.9.0 / Patcher 2.7.0 / FB 0.26.0 (132) / MSG 0.32.0 (145),277 combined patches; original signing and OTA channel preserved.",
-  "download_url": "https://github.com/SkillGodAk/Nivqo/releases/download/v2.9.0/Nivqo-Manager-2.9.0-20261201-release.apk",
+  "created_at": "2026-12-01T19:37:16",
+  "description": "Nivqo Manager 2.9.1 hotfix: 修正 2.9.0 APK 內 Android 與 JVM Host 的 Patcher 版本資源錯誤為 2.5.0，現在均為 2.7.0，可相容 HushFacebook 0.26.0（132 項）及 HushMessenger 0.32.0（145 項），Nivqo Patches 1.6.0 共 277 項。新增 APK 版本與補丁相容性檢查；保留 Nivqo 品牌、繁體中文、原憑證與專屬更新。English: fixes stale Patcher 2.5.0 metadata embedded in 2.9.0; Android and JVM Host now 2.7.0, same 277 signed patches and original signing.",
+  "download_url": "https://github.com/SkillGodAk/Nivqo/releases/download/v2.9.1/Nivqo-Manager-2.9.1-20261201-release.apk",
   "signature_download_url": "",
-  "version": "2.9.0",
-  "version_code": 39945211
+  "version": "2.9.1",
+  "version_code": 39945507
 }
