@@ -1,6 +1,6 @@
 {
   "created_at": "2026-12-01T00:31:29",
-  "description": "Nivqo Patches 1.6.0（277 項）：Facebook 0.26.0（132）＋Messenger 0.32.0（145）。Manager 2.9.0 / Patcher 2.7.0 源碼候選版；沿用 Nivqo Ed25519 金鑰，正式 APK 尚未發布。",
+  "description": "Nivqo Patches 1.6.0（277 項）：Facebook 0.26.0（132）＋Messenger 0.32.0（145）。Manager 2.9.0 / Patcher 2.7.0，保留 Nivqo 專屬 OTA、繁體中文與原 Ed25519 簽章。",
   "download_url": "https://raw.githubusercontent.com/SkillGodAk/Nivqo/7b5742e8b884f4841462769daa355705b1fd0aec/updates/bundles/nivqo-patches.mpp",
   "signature_download_url": "",
   "version": "1.6.0",
