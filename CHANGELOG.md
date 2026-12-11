@@ -1,3 +1,14 @@
+## 1.7.0 (2026-12-11)
+
+* **Manager:** 同步 Morphe Manager 2.10.2 與 Patcher 2.8.2。手動加入的 Morphe 官方來源會在重開後保留。全新安裝預載 Nivqo 自家來源，啟動與背景更新沿用 Nivqo 通道。
+* **Facebook:** 更新至 HushFacebook 0.27.0，共 132 項修補，適用 Facebook 589.0.0.103.55。更新動態消息返回行為、頂部列外觀、Reels 顯示和 Marketplace 進階篩選。
+* **Messenger:** 沿用 HushMessenger 0.32.0 的 145 項修補，適用 Messenger 588.1.0.66.98。
+* **Nivqo:** 合併 277 項修補，保留繁中、原 APK 與修補包簽章。
+
+* **Manager:** Integrates Morphe Manager 2.10.2 and Patcher 2.8.2. The manually added official Morphe source survives a restart. Startup and background update checks use Nivqo channels.
+* **Facebook:** Updates HushFacebook to 0.27.0 (132 patches for stock Facebook 589.0.0.103.55), with refinements to feed navigation, top bar appearance, Reels and Marketplace filters.
+* **Messenger:** Keeps HushMessenger 0.32.0 (145 patches for stock Messenger 588.1.0.66.98).
+
 ## 1.6.0 (2026-12-01)
 
 * **Manager:** Nivqo Manager 2.9.0 / Morphe Patcher 2.7.0, with Nivqo-only update notifications, original APK signing identity, Traditional Chinese localization and existing Messenger-button routing preserved.

@@ -20,8 +20,8 @@ If you use the **original Morphe Manager**, you do not need Nivqo Manager and yo
 
    `https://github.com/SkillGodAk/Nivqo`
 
-4. Add the source. Morphe reads the repository's root `patches-bundle.json` and installs **Nivqo Patches** (current stable source version: `1.2.0`).
-5. The single source contains all 117 HushFacebook patches and 88 HushMessenger patches, for 205 patches total. Future combined MPP updates are delivered through the same source.
+4. Add the source. Morphe reads the repository's root `patches-bundle.json` and installs **Nivqo Patches** (current stable source version: `1.7.0`).
+5. The single source contains all 132 HushFacebook patches and 145 HushMessenger patches, for 277 patches total. Future combined MPP updates are delivered through the same source.
 
 The original Morphe Manager does not include Nivqo Manager's Traditional Chinese patch-metadata localization, so some patch names/descriptions inside Morphe may remain in English. The actual Nivqo HushFacebook / HushMessenger cores are still used, so their in-app plugin settings keep the Traditional Chinese interface and language options.
 
@@ -65,16 +65,15 @@ Use one of the supported builds below.
 
 | Version name | Supported versionCode | Architecture / notes |
 | --- | ---: | --- |
-| 585.0.0.47.54 | `476015655` | arm64-v8a (Android 11+) |
-| 585.0.0.47.54 | `476015543` | armeabi-v7a (Android 11+) |
-| 577.0.0.50.72 | `474426275` | arm64-v8a, compatible build |
+| 589.0.0.103.55 | `707827137` | arm64-v8a (Android 11+) |
+| 589.0.0.103.55 | `707827136` | armeabi-v7a (Android 11+) |
 
 ### Messenger
 
 | Version name | Supported versionCode | Architecture |
 | --- | --- | --- |
-| 586.0.0.55.92 | `347215257` / `347215330` / `347215343` / `347215344` / `347215348` | arm64-v8a |
-| 586.0.0.55.92 | `347215341` | armeabi-v7a |
+| 588.1.0.66.98 | `347617499` / `347617503` / `347617515` / `347617516` / `347617517` / `347617519` / `347617532` / `347617533` / `347617535` / `347617537` / `347617569` / `347617572` / `347617586` / `347617587` / `347617588` / `347617590` | arm64-v8a |
+| 588.1.0.66.98 | `347617497` / `347617513` / `347617566` / `347617583` | armeabi-v7a |
 
 > **The same versionName does not guarantee compatibility. Use the versionCode as the deciding value.**  
 > If Manager reports an unsupported build, verify that the original APK matches one of the exact build codes above.
@@ -101,10 +100,10 @@ Starting with Nivqo v1.32.0, updates are split into two layers:
 
 Current core channels:
 
-- Nivqo Patches `1.2.0` (combined: Facebook 117 + Messenger 88 = 205 patches)
-- Nivqo Manager `2.5.0` (Morphe Manager 2.5.0 / Patcher 2.3.0)
-- HushFacebook `0.21.0-nivqo.1` (117 patches for Facebook 585.0.0.47.54)
-- HushMessenger `0.29.0-nivqo.1` (88 patches for Messenger 586.0.0.55.92)
+- Nivqo Patches `1.7.0` (combined: Facebook 132 + Messenger 145 = 277 patches)
+- Nivqo Manager `2.10.2` (Morphe Manager 2.10.2 / Patcher 2.8.2)
+- HushFacebook `0.27.0-nivqo.1` (132 patches for Facebook 589.0.0.103.55)
+- HushMessenger `0.32.0-nivqo.1` (145 patches for Messenger 588.1.0.66.98)
 - Manager includes Traditional Chinese patch names/descriptions for both current cores.
 
 - **HushFacebook / HushMessenger patch cores** are served by Nivqo's own GitHub update channel. By default Nivqo syncs only formally published upstream Releases/Tags; `main`, unreleased commits and prereleases are not adopted unless explicitly chosen. Formal releases are merged with Nivqo's Traditional Chinese/custom changes and tested before publication.
@@ -118,11 +117,13 @@ GitHub Releases contain **only the official Nivqo Manager APK**.
 
 This repository does not redistribute complete Facebook or Messenger APKs. Obtain the original app build yourself and make sure its `versionCode` matches the supported list before patching it with Nivqo.
 
+To use official Morphe patches in Nivqo, open **Sources → + → Remote** and enter `https://github.com/MorpheApp/morphe-patches`. Startup and background updates still use Nivqo channels.
+
 Current Manager:
 
 - App: Nivqo
 - Package: `app.nivqo.manager`
-- Manager base version: `1.33.0`
+- Manager base version: `2.10.2`
 
 ## Source code
 

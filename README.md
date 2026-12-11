@@ -20,8 +20,8 @@ Nivqo 的目的不是取代原專案，而是補足目前中文使用者需要�
 
    `https://github.com/SkillGodAk/Nivqo`
 
-4. 按「新增」。Morphe 會自動讀取本專案根目錄的 `patches-bundle.json`，加入 **Nivqo Patches**（目前正式來源版本 `1.2.0`）。
-5. 這一個來源同時包含 HushFacebook 117 個 patch 與 HushMessenger 88 個 patch，共 205 個 patch；不需要另外加入兩個 JSON URL，之後也會沿用同一個來源取得新版 combined MPP。
+4. 按「新增」。Morphe 會自動讀取本專案根目錄的 `patches-bundle.json`，加入 **Nivqo Patches**（目前正式來源版本 `1.7.0`）。
+5. 這一個來源同時包含 HushFacebook 132 個 patch 與 HushMessenger 145 個 patch，共 277 個 patch；不需要另外加入兩個 JSON URL，之後也會沿用同一個來源取得新版 combined MPP。
 
 原版 Morphe Manager 本身沒有 Nivqo Manager 的繁中 patch metadata，所以 Morphe 裡的部分補丁名稱／說明仍可能顯示英文；但實際套用的是 Nivqo 的 HushFacebook / HushMessenger 核心，修補後 Facebook / Messenger 內的插件設定仍保留繁體中文介面與語言選項。
 
@@ -65,19 +65,18 @@ Meta 可能在同一個版本名稱下發布多個不同 build。它們的 DEX /
 
 | 版本名稱 | 支援的 versionCode | 架構 / 備註 |
 | --- | ---: | --- |
-| 585.0.0.47.54 | `476015655` | arm64-v8a（Android 11+） |
-| 585.0.0.47.54 | `476015543` | armeabi-v7a（Android 11+） |
-| 577.0.0.50.72 | `474426275` | arm64-v8a，相容 build |
+| 589.0.0.103.55 | `707827137` | arm64-v8a（Android 11+） |
+| 589.0.0.103.55 | `707827136` | armeabi-v7a（Android 11+） |
 
 ### Messenger
 
 | 版本名稱 | 支援的 versionCode | 架構 |
 | --- | --- | --- |
-| 586.0.0.55.92 | `347215257` / `347215330` / `347215343` / `347215344` / `347215348` | arm64-v8a |
-| 586.0.0.55.92 | `347215341` | armeabi-v7a |
+| 588.1.0.66.98 | `347617499` / `347617503` / `347617515` / `347617516` / `347617517` / `347617519` / `347617532` / `347617533` / `347617535` / `347617537` / `347617569` / `347617572` / `347617586` / `347617587` / `347617588` / `347617590` | arm64-v8a |
+| 588.1.0.66.98 | `347617497` / `347617513` / `347617566` / `347617583` | armeabi-v7a |
 
 > **versionName 一樣不代表一定能用。請以 versionCode 為準。**  
-> 如果 Manager 顯示版本不支援，先確認你取得的原始 APK 是否正好是上表的 build，不要只看「585 / 586 版本」。
+> 如果 Manager 顯示版本不支援，先確認你取得的原始 APK 是否正好是上表的 build，不要只看版本名稱。
 
 ## 使用方式
 
@@ -101,10 +100,10 @@ Meta 可能在同一個版本名稱下發布多個不同 build。它們的 DEX /
 
 目前核心更新通道：
 
-- Nivqo Patches `1.2.0`（Facebook 117 + Messenger 88，共 205 個補丁）
-- Nivqo Manager `2.5.0`（Morphe Manager 2.5.0 / Morphe Patcher 2.3.0）
-- HushFacebook `0.21.0-nivqo.1`（117 個補丁，支援 Facebook 585.0.0.47.54）
-- HushMessenger `0.29.0-nivqo.1`（88 個補丁，支援 Messenger 586.0.0.55.92）
+- Nivqo Patches `1.7.0`（Facebook 132 + Messenger 145，共 277 個補丁）
+- Nivqo Manager `2.10.2`（Morphe Manager 2.10.2 / Morphe Patcher 2.8.2）
+- HushFacebook `0.27.0-nivqo.1`（132 個補丁，支援 Facebook 589.0.0.103.55）
+- HushMessenger `0.32.0-nivqo.1`（145 個補丁，支援 Messenger 588.1.0.66.98）
 - Manager 內兩組補丁名稱與說明均有繁體中文翻譯；新增補丁也一併更新。
 
 - **HushFacebook / HushMessenger 插件核心**：由 Nivqo 自己的 GitHub 更新通道提供。預設只同步上游已正式發布的 Release／Tag；`main`、未發版 commit 或 prerelease 不會自動納入，除非另有明確決定。正式版同步時會先合併繁體中文與本專案修改並測試，再更新 GitHub 上的 patch bundle。已安裝的 Nivqo 可自動取得新版插件核心。
@@ -118,11 +117,13 @@ GitHub Releases 只提供 **Nivqo Manager 正式 APK**。
 
 本專案不在 GitHub Release 重新散布 Facebook 或 Messenger 的完整 APK。請自行取得與支援 `versionCode` 相符的原始應用程式，再透過 Nivqo 進行修補。
 
+你也可以在 Nivqo 的「來源 → ＋ → 遠端」手動加入 Morphe 官方修補來源 `https://github.com/MorpheApp/morphe-patches`。Nivqo 的啟動與背景更新仍使用自家的通道。
+
 目前正式 Manager：
 
 - App：Nivqo
 - Package：`app.nivqo.manager`
-- Manager base version：`1.33.0`
+- Manager base version：`2.10.2`
 
 ## 原始碼
 

@@ -1,3 +1,8 @@
+# 0.27.0-nivqo.1 (2026-12-11)
+
+* **Facebook:** 同步 HushFacebook 0.27.0，共 132 項修補，適用原版 Facebook 589.0.0.103.55（arm64 `707827137`、armv7 `707827136`）。更新動態消息返回行為、頂部列外觀、Reels 顯示和 Marketplace 進階篩選，保留繁中介面、Messenger 頂部按鈕路由與原簽章。
+* **Facebook:** Updates HushFacebook to 0.27.0 with 132 patches for stock Facebook 589.0.0.103.55 (arm64 `707827137`, armv7 `707827136`). Refines feed navigation, top bar appearance, Reels and Marketplace filters. Keeps Traditional Chinese, Messenger-button routing and the original signing key.
+
 # 0.26.0-nivqo.1 (2026-12-01)
 
 * **Facebook:** 繁體中文：同步正式 HushFacebook 0.26.0（132 項），適用 Facebook 588.0.0.42.55 原版。加入個人檔案與粉專內搜尋、隱藏過舊貼文與社團建議、切換圖示、限時動態進度控制及 Reels 版面改善。保留 Nivqo 繁中、Messenger 頂部路由及原本 Ed25519 簽章。偶發滑動閃爍尚未經實機證實修復。
