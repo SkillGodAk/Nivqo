@@ -30,6 +30,7 @@ import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.requireStatusMethod
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.facebook.reels.resolveCalled
+import app.morphe.patches.facebook.search.branchTarget
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.ControlFlow
 import app.morphe.util.addInstructionsAtControlFlowLabel
@@ -137,6 +138,7 @@ private val STATIC_CALLS = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANG
 private val DIRECT_CALLS = setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
 private val ZERO_BRANCHES = setOf(Opcode.IF_EQZ, Opcode.IF_NEZ)
 private val INT_MOVES = setOf(Opcode.MOVE, Opcode.MOVE_FROM16, Opcode.MOVE_16)
+private val INT_CONSTS = setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST)
 private val GOTOS = setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)
 
 /** The method a static call names, or null for any other instruction. */
@@ -246,6 +248,16 @@ private fun takesFixedCut(call: MethodReference) =
         call.parameterTypes[0].toString() == CHARACTER_STYLE &&
         call.parameterTypes[FIXED_CUT_ARGUMENT].toString() == FIXED_CUT_TYPE
 
+/**
+ * Whether [method]'s only cut, of [cuts], serves both ways of folding: its config comes from two
+ * places, the one each way makes. 589's builder joins both ways at one cut like this.
+ */
+private fun joinedCut(method: Method, code: List<Instruction>, cuts: List<Int>): Boolean {
+    val cut = cuts.singleOrNull() ?: return false
+    val config = arguments(code[cut]).getOrNull(1) ?: return false
+    return method.writersReaching(cut, config).filter { it >= 0 }.size == 2
+}
+
 /** The hook on the fixed place the cut at [at] in [method] is handed, at the cut's label. */
 private fun fixedCutHook(method: Method, code: List<Instruction>, at: Int): FoldInsert {
     val register = arguments(code[at]).getOrNull(FIXED_CUT_ARGUMENT)
@@ -271,6 +283,7 @@ private fun fixedCutHook(method: Method, code: List<Instruction>, at: Int): Fold
  *
  * 588's Android 9 build moves all of that into the method the builder hands its text to
  * ([postTextCutter], `LX/047J;->A06`), where both ways make their config and join at one cut.
+ * 589's builder joins its own two ways at one cut the same way ([joinedCut]).
  */
 internal fun BytecodePatchContext.findPostFolds(): List<FoldInsert> {
     val found = findPostTextBuilder(FOLD_PATCH)
@@ -291,7 +304,7 @@ internal fun BytecodePatchContext.findPostFolds(): List<FoldInsert> {
         ?: refuse("expected ${where(builder)} to make one cut config from characters and lines, found ${factories.size}")
     val factory = staticCall(code[factoryAt])!!
     val cuts = code.indices.filter { at -> staticCall(code[at])?.let(::takesFixedCut) == true }
-    val ways = if (wrapped) 1 else 2
+    val ways = if (wrapped || joinedCut(builder, code, cuts)) 1 else 2
     if (cuts.size != ways) refuse("expected ${where(builder)} to hand a fixed place to $ways cuts, found ${cuts.size}")
 
     val owner = classDefByOrNull(limit.definingClass) ?: refuse("${limit.definingClass} isn't in this build")
@@ -314,17 +327,30 @@ internal fun BytecodePatchContext.findPostFolds(): List<FoldInsert> {
 
 /**
  * Where [code] keeps the answer to whether a feed post shows whole: a boolean asked from the user
- * session right after [ATTACHED_STORY_COMPONENTS] is named and a null check.
+ * session right after [ATTACHED_STORY_COMPONENTS] is named and a null check. 589 inlines the
+ * question there: its last step is a static boolean whose answer is tested right before the place
+ * the null check lands, which a yes falls through to (`LX/02qV;->A18`, `LX/020F;->A00` at 157).
  */
-internal fun hoistedAnswers(code: List<Instruction>): List<Int> = code.indices.filter { at ->
-    code[at].opcode == Opcode.CONST_CLASS &&
-        ((code[at] as ReferenceInstruction).reference as? TypeReference)?.type == ATTACHED_STORY_COMPONENTS &&
-        code.getOrNull(at + 1)?.opcode == Opcode.IF_EQZ &&
-        code.getOrNull(at + 2)?.let(::staticCall)?.let { call ->
-            call.returnType == "Z" && call.parameterTypes.firstOrNull()?.toString() == FB_USER_SESSION
-        } == true &&
-        code.getOrNull(at + 3)?.opcode == Opcode.MOVE_RESULT
-}.map { it + 3 }
+internal fun hoistedAnswers(code: List<Instruction>): List<Int> = code.indices.mapNotNull { at ->
+    if (code[at].opcode != Opcode.CONST_CLASS ||
+        ((code[at] as ReferenceInstruction).reference as? TypeReference)?.type != ATTACHED_STORY_COMPONENTS ||
+        code.getOrNull(at + 1)?.opcode != Opcode.IF_EQZ
+    ) {
+        return@mapNotNull null
+    }
+    val asked = code.getOrNull(at + 2)?.let(::staticCall)?.let { call ->
+        call.returnType == "Z" && call.parameterTypes.firstOrNull()?.toString() == FB_USER_SESSION
+    } == true
+    if (asked) return@mapNotNull (at + 3).takeIf { code.getOrNull(it)?.opcode == Opcode.MOVE_RESULT }
+    val joined = branchTarget(code, at + 1)?.takeIf { it > at + 4 } ?: return@mapNotNull null
+    val test = code[joined - 1]
+    val answer = joined - 2
+    (answer).takeIf {
+        test.opcode == Opcode.IF_EQZ && code[answer].opcode == Opcode.MOVE_RESULT &&
+            (code[answer] as OneRegisterInstruction).registerA == (test as OneRegisterInstruction).registerA &&
+            staticCall(code[answer - 1])?.returnType == "Z"
+    }
+}
 
 /**
  * The hook on the one answer [hoistedAnswers] finds. An int goes back where a boolean was, so
@@ -400,7 +426,7 @@ private fun captionMeasures(code: List<Instruction>, component: String): List<In
  * [measure] moved into the same register and a goto to the same place, or (588's Android 9 build,
  * which outlines the server read and its `long-to-int` into `LX/01CA;->A03`) a static call's int
  * answer kept with `move-result`, a goto, then that int field read straight into the same register
- * and a goto to the same place.
+ * (589: read into another and moved over) and a goto to the same place.
  */
 private fun captionLimitChoices(code: List<Instruction>, flow: ControlFlow, measure: String): List<Int> =
     code.indices.filter { at -> convertedNumber(code, flow, measure, at) || calledNumber(code, flow, measure, at) }
@@ -430,8 +456,13 @@ private fun calledNumber(code: List<Instruction>, flow: ControlFlow, measure: St
     if (at < 1 || at + 3 >= code.size) return false
     if (staticCall(code[at - 1])?.returnType != "I" || code[at].opcode != Opcode.MOVE_RESULT) return false
     val field = measureRead(code[at + 2], measure) ?: return false
-    return code[at + 1].opcode in GOTOS && field.registerA == (code[at] as OneRegisterInstruction).registerA &&
-        code[at + 3].opcode in GOTOS && flow.normal[at + 1] == flow.normal[at + 3]
+    val number = (code[at] as OneRegisterInstruction).registerA
+    if (code[at + 1].opcode !in GOTOS) return false
+    if (field.registerA == number) return code[at + 3].opcode in GOTOS && flow.normal[at + 1] == flow.normal[at + 3]
+    // 589 (`LX/09Ct;->A14`, a MobileConfig number) reads the field into another register and moves it over.
+    val kept = code.getOrNull(at + 4)?.let { code[at + 3] as? TwoRegisterInstruction } ?: return false
+    return code[at + 3].opcode in INT_MOVES && kept.registerB == field.registerA && kept.registerA == number &&
+        code[at + 4].opcode in GOTOS && flow.normal[at + 1] == flow.normal[at + 4]
 }
 
 /**
@@ -457,12 +488,25 @@ private fun BytecodePatchContext.delegatedMeasures(owner: ClassDef, component: S
     }.filterKeys { it != null }.mapKeys { it.key!! }
 }
 
-/** Whether [code] of [method] fills v[register] at [at] from an int field of [component], through int moves only. */
-private fun fromComponentField(method: Method, code: List<Instruction>, at: Int, register: Int, component: String): Boolean {
+/**
+ * Whether [code] of [method] fills v[register] at [at] from an int field of [component], through int
+ * moves only. When [floored], a constant may stand in for the field on the way, as 589's Android 9
+ * build (`LX/09Es;->A11`) puts 1 in place of its field `A01` where that isn't above 0.
+ */
+private fun fromComponentField(
+    method: Method,
+    code: List<Instruction>,
+    at: Int,
+    register: Int,
+    component: String,
+    floored: Boolean = false,
+): Boolean {
     var index = at
     var source = register
     repeat(8) {
-        val writer = method.writersReaching(index, source).singleOrNull()?.takeIf { it >= 0 } ?: return false
+        val writers = method.writersReaching(index, source)
+        if (writers.any { it < 0 }) return false
+        val writer = writers.filterNot { floored && code[it].opcode in INT_CONSTS }.singleOrNull() ?: return false
         val instruction = code[writer]
         when (instruction.opcode) {
             Opcode.IGET -> return ((instruction as ReferenceInstruction).reference as FieldReference).let { field ->
@@ -497,7 +541,8 @@ private val ANY_CALLS = setOf(
  *
  * 588's Android 9 build measures in the spec method the component hands its props to
  * (`LX/09TV;->A02`, called from `LX/09TU;->A16`), where the limit starts as the parameter the
- * component fills from that same field.
+ * component fills from that same field. 589's Android 9 build (`LX/09Es;->A11`) starts it as what a
+ * static int helper answers for that field, its writers at 765 and 2160 meeting at 766.
  */
 internal fun BytecodePatchContext.findCaptionFolds(): List<FoldInsert> {
     val components = sendersOf(CAPTION_TOGGLE).flatMap { toggled(it, CAPTION_TOGGLE) }.toSet()
@@ -529,11 +574,20 @@ internal fun BytecodePatchContext.findCaptionFolds(): List<FoldInsert> {
             handed != null && fromComponentField(caller, callerCode, call, handed, component)
         }
     }
+    // 589's Android 9 build (`LX/09Es;->A11`) hands the field to a static int helper (`LX/09F3;->A00`)
+    // and starts the limit as its answer, the field floored at 1 on its way there.
+    fun workedOutFromField(writer: Int): Boolean {
+        if (code[writer].opcode != Opcode.MOVE_RESULT) return false
+        val call = code.getOrNull(writer - 1)
+            ?.takeIf { it.opcode == Opcode.INVOKE_STATIC || it.opcode == Opcode.INVOKE_STATIC_RANGE } ?: return false
+        if (((call as ReferenceInstruction).reference as MethodReference).returnType != "I") return false
+        return arguments(call).any { fromComponentField(method, code, writer - 1, it, component, floored = true) }
+    }
     val startsFromField = writers.any { writer ->
         writer >= 0 && (code[writer].opcode == Opcode.IGET &&
             ((code[writer] as ReferenceInstruction).reference as FieldReference).let { field ->
                 field.type == "I" && field.definingClass == component
-            } || handedField(writer))
+            } || handedField(writer) || workedOutFromField(writer))
     }
     if (!startsFromField || -1 in writers) refuse("${where(method)} sets its caption's limit from $writers")
     val join = (writers.filter { it < at }.maxOrNull() ?: refuse("${where(method)} sets its caption's limit from $writers")) + 1

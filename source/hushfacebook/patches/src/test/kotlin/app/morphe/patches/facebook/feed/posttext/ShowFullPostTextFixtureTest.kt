@@ -15,7 +15,6 @@ import app.morphe.patches.facebook.feed.tableIndexAt
 import app.morphe.patches.facebook.feed.tableIndices
 import app.morphe.patches.facebook.misc.extension.SETTINGS_STATUS
 import app.morphe.patches.facebook.reels.resolveCalled
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -126,14 +125,29 @@ internal fun captionHelpers(components: Collection<ClassDef>): Set<String> = com
 }.toSet()
 
 /**
+ * The classes of the outlined static `(Z)Ljava/lang/Boolean;` calls [states] flip their flag through:
+ * 589 boxes the flipped "expanded" in `LX/07cJ;->A0l`.
+ */
+internal fun captionFlippers(states: Collection<ClassDef>): Set<String> = states.flatMap { it.methods }.flatMap { method ->
+    method.implementation?.instructions?.mapNotNull { instruction ->
+        ((instruction as? ReferenceInstruction)?.reference as? MethodReference)?.takeIf { call ->
+            (instruction.opcode == Opcode.INVOKE_STATIC || instruction.opcode == Opcode.INVOKE_STATIC_RANGE) &&
+                call.returnType == "Ljava/lang/Boolean;" && call.parameterTypes.map { it.toString() } == listOf("Z") &&
+                call.definingClass.startsWith("LX/")
+        }?.definingClass
+    }.orEmpty()
+}.toSet()
+
+/**
  * The classes the caption's finder reads out of [bundle]: the update's senders, the component, its
- * state classes and its [captionHelpers].
+ * state classes, its [captionHelpers] and the states' [captionFlippers].
  */
 internal fun captionTypes(bundle: File, found: List<Method>): Set<String> {
     val components = captionComponents(found)
     val componentClasses = FixtureDex.classes(bundle, components).values
+    val states = captionStates(componentClasses)
     return found.filter(::captionMarked).map { it.definingClass }.toSet() + components +
-        captionStates(componentClasses) + captionHelpers(componentClasses)
+        states + captionHelpers(componentClasses) + captionFlippers(FixtureDex.classes(bundle, states).values)
 }
 
 /**
@@ -162,11 +176,12 @@ class ShowFullPostTextFixtureTest {
             "arm64-v8a-minapi28-storeless" to Place("LX/042d;", 5, 0, "LX/030M;", "LX/041X;"),
         ),
         // 588, read 2026-11-18 from the dex: the same names on both ABIs, the cut's answer in v4 as on 587.
-        "588.0.0.42.55" to mapOf(
-            "arm64-v8a" to Place("LX/044q;", 4, 2, "LX/02lM;", "LX/043g;"),
-            "armeabi-v7a" to Place("LX/044q;", 4, 2, "LX/02lM;", "LX/043g;"),
-            // Read 2026-11-20: `LX/0474;->A07` casts the story into v1 and keeps `LX/047J;->A06`'s cut in v4.
-            "arm64-v8a-minapi28-storeless" to Place("LX/0474;", 4, 1, "LX/02mH;", "LX/045u;"),
+        // 589, read 2026-12-05: the same names on both ABIs, the story cast into v2 and the cut kept in
+        // v4, and the Android 9 build the same registers under its own names.
+        "589.0.0.103.55" to mapOf(
+            "arm64-v8a" to Place("LX/03qJ;", 4, 2, "LX/02qW;", "LX/03nn;"),
+            "armeabi-v7a" to Place("LX/03qJ;", 4, 2, "LX/02qW;", "LX/03nn;"),
+            "arm64-v8a-minapi28-storeless" to Place("LX/03rt;", 4, 2, "LX/02rH;", "LX/03pN;"),
         ),
     )
 
@@ -176,8 +191,11 @@ class ShowFullPostTextFixtureTest {
             "arm64-v8a-minapi28-storeless" to "LX/09bQ;"),
         "586.0.0.52.53" to mapOf("arm64-v8a" to "LX/09Dk;", "armeabi-v7a" to "LX/09Dk;",
             "arm64-v8a-minapi28-storeless" to "LX/09FO;"),
-        "588.0.0.42.55" to mapOf("arm64-v8a" to "LX/09Og;", "armeabi-v7a" to "LX/09Oj;",
-            "arm64-v8a-minapi28-storeless" to "LX/09TU;"),
+        "589.0.0.103.55" to mapOf(
+            "arm64-v8a" to "LX/09DQ;",
+            "armeabi-v7a" to "LX/09DQ;",
+            "arm64-v8a-minapi28-storeless" to "LX/09Es;",
+        ),
     )
 
     private fun Method.code(): List<Instruction> = implementation!!.instructions.toList()
@@ -195,7 +213,7 @@ class ShowFullPostTextFixtureTest {
     }
 
     private fun declaredBundles(): Map<String, List<File>> {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         return versions.associateWith { version -> Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") } }
     }
@@ -267,11 +285,17 @@ class ShowFullPostTextFixtureTest {
                 val patched = context.mutableClassDefBy(owner.type).methods.single {
                     it.name == cut.method.name && it.parameterTypes == cut.method.parameterTypes
                 }.code()
-                assertEquals("$name: two instructions for the hook", original.size + 2, patched.size)
+                assertEquals("$name: two instructions for the hook and two for plain text", original.size + 4, patched.size)
+                // Plain post text (#639): the post's text goes through the extension first thing.
+                val textRegister = cut.method.implementation!!.registerCount - cut.method.parameterTypes.size
+                assertTrue("$name: the text isn't made plain first", patched[0].names(PLAIN_TEXT))
+                assertEquals(textRegister to 1, (patched[0] as RegisterRangeInstruction).let { it.startRegister to it.registerCount })
+                assertEquals(Opcode.MOVE_RESULT_OBJECT, patched[1].opcode)
+                assertEquals(textRegister, (patched[1] as OneRegisterInstruction).registerA)
                 val calls = patched.withIndex().filter { it.value.names(CUT) }
                 assertEquals("$name: calls of the extension", 1, calls.size)
                 val (at, call) = calls.single()
-                assertEquals("$name: the hook's place", cut.hookIndex, at)
+                assertEquals("$name: the hook's place", cut.hookIndex + 2, at)
                 assertEquals("$name: the call", Opcode.INVOKE_STATIC, call.opcode)
                 val handed = call as FiveRegisterInstruction
                 assertEquals("$name: the cut and the story handed over", listOf(cut.register, cut.story),

@@ -1,3 +1,50 @@
+## [2.8.2](https://github.com/MorpheApp/morphe-patcher/compare/v2.8.1...v2.8.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* Update smali dependency ([05e0f8f](https://github.com/MorpheApp/morphe-patcher/commit/05e0f8f57d7165014492324c6e75a59b5028609a))
+
+## [2.8.1](https://github.com/MorpheApp/morphe-patcher/compare/v2.8.0...v2.8.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* Support a label after the last instruction in `addInstructions()` and `replaceInstructions()` ([734cdb8](https://github.com/MorpheApp/morphe-patcher/commit/734cdb8419bfdd019a68c9e19ac779fd44898fcf)), closes [#311](https://github.com/MorpheApp/morphe-patcher/issues/311)
+
+## [2.8.1-dev.1](https://github.com/MorpheApp/morphe-patcher/compare/v2.8.0...v2.8.1-dev.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* Support a label after the last instruction in `addInstructions()` and `replaceInstructions()` ([734cdb8](https://github.com/MorpheApp/morphe-patcher/commit/734cdb8419bfdd019a68c9e19ac779fd44898fcf)), closes [#311](https://github.com/MorpheApp/morphe-patcher/issues/311)
+
+# [2.8.0](https://github.com/MorpheApp/morphe-patcher/compare/v2.7.0...v2.8.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* Support external labels in `addInstructions()` and deprecate `addInstructionsWithLabels()` ([#308](https://github.com/MorpheApp/morphe-patcher/issues/308)) ([9d88cd7](https://github.com/MorpheApp/morphe-patcher/commit/9d88cd7dd40452ced45dc0db4ba9f9388f7552c6))
+
+
+### Features
+
+* Declare and use temporary registers without finding them ([#307](https://github.com/MorpheApp/morphe-patcher/issues/307)) ([c745d6b](https://github.com/MorpheApp/morphe-patcher/commit/c745d6bc22713bff4a2996b790d0f32aba50640f))
+
+# [2.8.0-dev.1](https://github.com/MorpheApp/morphe-patcher/compare/v2.7.1-dev.1...v2.8.0-dev.1) (2026-12-01)
+
+
+### Features
+
+* Declare and use temporary registers without finding them ([#307](https://github.com/MorpheApp/morphe-patcher/issues/307)) ([c745d6b](https://github.com/MorpheApp/morphe-patcher/commit/c745d6bc22713bff4a2996b790d0f32aba50640f))
+
+## [2.7.1-dev.1](https://github.com/MorpheApp/morphe-patcher/compare/v2.7.0...v2.7.1-dev.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* Support external labels in `addInstructions()` and deprecate `addInstructionsWithLabels()` ([#308](https://github.com/MorpheApp/morphe-patcher/issues/308)) ([9d88cd7](https://github.com/MorpheApp/morphe-patcher/commit/9d88cd7dd40452ced45dc0db4ba9f9388f7552c6))
+
 # [2.7.0](https://github.com/MorpheApp/morphe-patcher/compare/v2.6.0...v2.7.0) (2026-11-30)
 
 

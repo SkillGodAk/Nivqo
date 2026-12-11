@@ -13,7 +13,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.preference.ListPreference;
 import android.preference.Preference;
@@ -34,7 +33,6 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -90,6 +88,7 @@ import app.morphe.extension.facebook.menu.MenuTiles;
 import app.morphe.extension.facebook.misc.PostMenuItems;
 import app.morphe.extension.facebook.misc.RefreshRate;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
+import app.morphe.extension.facebook.misc.ReelsTextSize;
 import app.morphe.extension.facebook.misc.TextSize;
 import app.morphe.extension.facebook.theme.AccentColor;
 import app.morphe.extension.facebook.theme.AmoledBackground;
@@ -138,6 +137,7 @@ import app.morphe.extension.facebook.chats.ChatBackground;
 import app.morphe.extension.facebook.settings.ValueRows.PostAgeRow;
 import app.morphe.extension.facebook.settings.ValueRows.ReactionCeilingRow;
 import app.morphe.extension.facebook.settings.ValueRows.RefreshRateRow;
+import app.morphe.extension.facebook.settings.ValueRows.ReelsTextSizeRow;
 import app.morphe.extension.facebook.settings.ValueRows.TextSizeRow;
 import app.morphe.extension.facebook.settings.ValueRows.DownloadActionRow;
 import app.morphe.extension.facebook.settings.ValueRows.FeedsSubtabRow;
@@ -170,7 +170,6 @@ import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.shared.settings.StringSetting;
 import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
 import app.morphe.extension.shared.settings.preference.LogBufferManager;
-import app.morphe.extension.shared.settings.preference.QuickSetups;
 
 /**
  * The preference list, built in code rather than from an XML resource so the bundle adds no
@@ -695,7 +694,11 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
     @Nullable
     private static Preference missingRestoreTrustRow(Context context, Set<PatchFamily> build) {
         if (build.contains(PatchFamily.RESTORE_TRUST)) return null;
-        if (FamilySignatureTrust.thisBuildCarriesMetaKey(context)) return null;
+        if (FamilySignatureTrust.thisBuildCarriesMetaKey(context)) {
+            Logger.printDebug(() -> "Restore screens: not in this build, no warning since this install carries Meta's key");
+            return null;
+        }
+        Logger.printDebug(() -> "Restore screens: not in this build, warning shown on the settings page");
         Preference row = info(context, L10n.t("Profiles, photos and posts won't open"),
                 L10n.f("Patch again with %1$s selected. A patched Facebook needs it to open profiles, photos, posts and "
                         + "some of Facebook's Settings pages.", L10n.isolate(FamilyNames.RESTORE_TRUST)));
@@ -922,45 +925,6 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         Context context = getContext();
         FavoriteSwitchesScreen.noteTurned(context == null ? Utils.getContext() : context,
                 setting.key, Boolean.TRUE.equals(now));
-    }
-
-    /**
-     * Quick setups: Quiet, Privacy or Back to defaults, each changing its switches at once
-     * ({@link QuickSetupKeys}), then a toast saying how many changed. A switch that needs a restart
-     * brings up the restart row the way a tap on it would.
-     */
-    void showQuickSetups() {
-        Context context = getContext();
-        if (context == null) return;
-        List<Map<BooleanSetting, Boolean>> choices = Arrays.asList(
-                QuickSetupKeys.quiet(), QuickSetupKeys.privacy(), QuickSetupKeys.defaults());
-        CharSequence[] names = {L10n.t("Quiet"), L10n.t("Privacy"), L10n.t("Back to defaults")};
-        CharSequence[] details = {
-                L10n.t("Hides ads, suggestions, promos and prompts, and stops nagging notifications."),
-                L10n.t("Holds back usage reports and camera roll scans, removes link tracking, and hides your typing and screenshots."),
-                L10n.t("Puts every feature switch but Lock Facebook back the way it started.")};
-        ScreenColors colors = ScreenColors.current();
-        AlertDialog dialog = show(new AlertDialog.Builder(themed(context))
-                .setTitle(L10n.t("Quick setups"))
-                .setAdapter(new ChoiceCards(colors, names, details),
-                        (shown, which) -> applyQuickSetup(choices.get(which)))
-                .setNegativeButton(L10n.t("Cancel"), null));
-        ListView list = dialog == null ? null : dialog.getListView();
-        if (list != null) {
-            // The cards bring their own spacing and press ripple, as in the diagnostic report's choices.
-            list.setDivider(null);
-            list.setSelector(new ColorDrawable(Color.TRANSPARENT));
-        }
-    }
-
-    /** Applies one Quick setups choice to the switches on this page and says how many changed. */
-    int applyQuickSetup(Map<BooleanSetting, Boolean> values) {
-        PreferenceScreen screen = getPreferenceScreen();
-        if (screen == null) return 0;
-        // The tab bar's switches have no rows of their own, so their choice rows take them.
-        int changed = QuickSetups.apply(screen, values) + TabBarChoices.apply(this, values);
-        Utils.showToastLong(L10n.quantity(changed, "Changed %1$d setting", "Changed %1$d settings", changed));
-        return changed;
     }
 
     @Override
@@ -2483,6 +2447,43 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
     }
 
     /**
+     * Text size on the Reels tab (#649): Text size's, or a share of the phone's font size of its
+     * own. Like the Text size row, its values are the setting's own names and its summary says
+     * what the choice does.
+     */
+    static ReelsTextSizeRow reelsTextSizeRow(Context context) {
+        ReelsTextSizeRow row = new ReelsTextSizeRow(context);
+        row.setKey(Settings.REELS_TEXT_SIZE.key);
+        row.setTitle(L10n.t("Text size on the Reels tab"));
+        row.setDialogTitle(L10n.t("Text size on the Reels tab"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        ReelsTextSize.Size[] choices = ReelsTextSize.Size.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = reelsTextSizeLabel(choices[i]);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.REELS_TEXT_SIZE.savedValue().name());
+        return row;
+    }
+
+    /** What the list calls [size]: 100% reads as Facebook has it, as it does under Text size. */
+    static String reelsTextSizeLabel(ReelsTextSize.Size size) {
+        if (size.scale == null) return L10n.t("Same as Text size");
+        return textSizeLabel(size.scale);
+    }
+
+    /** What a choice does, for the row's summary. */
+    static String reelsTextSizeSummary(ReelsTextSize.Size size) {
+        if (size.scale == null) return L10n.t("Text on the Reels tab follows Text size, like the rest of Facebook.");
+        return L10n.f("Text on the Reels tab is %1$s of the size your phone's font size setting gives it, whatever "
+                + "Text size is set to. Restart Facebook to see the change.", size.scale.label());
+    }
+
+    /**
      * The reaction ceiling, with Hide posts by words in the build. Like the accent row, its values
      * are the setting's own names and its summary says what the choice does.
      */
@@ -2548,8 +2549,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return row;
     }
 
-    /** What the list calls [age]. */
-    static String postAgeLabel(PostAge age) {
+    /** What the list calls [age], and the Home tab's list of ages too (#669). */
+    public static String postAgeLabel(PostAge age) {
         switch (age) {
             case TWELVE_HOURS:
                 return L10n.t("12 hours");
@@ -2790,6 +2791,73 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
             return false;
         });
         return row;
+    }
+
+    /**
+     * Top bar color (#671): a color code for Home's top bar and the strip above it, or with [second]
+     * the one it fades into from left to right. What's saved is the code in capitals, blank for
+     * Facebook's own. No restart: the bar takes it as the next frame draws.
+     */
+    ValueRows.TopBarColorRow topBarColorRow(Context context, boolean second) {
+        StringSetting setting = second ? Settings.TOP_BAR_SECOND_COLOR : Settings.TOP_BAR_COLOR;
+        ValueRows.TopBarColorRow row = new ValueRows.TopBarColorRow(context, second);
+        row.setKey(setting.key);
+        String title = second ? L10n.t("Top bar second color") : L10n.t("Top bar color");
+        row.setTitle(title);
+        row.setDialogTitle(title);
+        row.setDialogMessage(second
+                ? L10n.t("A second color code (#RRGGBB) the top bar fades into from left to right, like #6A1B9A. "
+                        + "Leave it blank for one solid color.")
+                : L10n.t("A color code (#RRGGBB) for the top bar on Home and the strip above it, like #1E3A8A. Leave "
+                        + "it blank for Facebook's own."));
+        row.setPositiveButtonText(L10n.t("Save"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        EditText field = row.getEditText();
+        keepEditorInDialog(field, false);
+        field.setHint(second ? "#6A1B9A" : "#1E3A8A");
+        row.setText(setting.savedValue());
+        row.refused = why -> show(new AlertDialog.Builder(row.getContext())
+                .setTitle(title)
+                .setMessage(why)
+                .setPositiveButton(L10n.t("OK"), null));
+        row.setOnPreferenceChangeListener((preference, typed) -> {
+            String raw = typed == null ? "" : typed.toString();
+            String clean = MarkColors.stored(raw);
+            if (clean == null) return false;
+            if (clean.equals(raw)) return true;
+            // Keeps the code as it's saved in place of what was typed, as the Background color row does.
+            ((ValueRows.TopBarColorRow) preference).setText(clean);
+            return false;
+        });
+        return row;
+    }
+
+    /** Makes the two Top bar color rows each other's, so the first one's code shows in the second's summary. */
+    static void pairTopBarColorRows(ValueRows.TopBarColorRow first, ValueRows.TopBarColorRow second) {
+        first.other = second;
+        second.other = first;
+        second.describe();
+    }
+
+    /**
+     * What a Top bar color row says for [text], the code typed there, with [first] the first
+     * color's code. A code it refuses keeps Facebook's own.
+     */
+    static String topBarColorSummary(boolean second, @Nullable String text, @Nullable String first) {
+        String stored = MarkColors.stored(text);
+        boolean blank = stored == null || stored.isEmpty();
+        if (!second) {
+            return blank
+                    ? L10n.t("The top bar on Home keeps Facebook's color. Type a color code to change it.")
+                    : L10n.f("The top bar on Home and the strip above it are %1$s.", L10n.isolate(stored));
+        }
+        if (blank) return L10n.t("The top bar is one solid color. Type a second code to fade into it from left to right.");
+        String from = MarkColors.stored(first);
+        if (from == null || from.isEmpty()) {
+            return L10n.f("%1$s waits for a top bar color to fade from.", L10n.isolate(stored));
+        }
+        return L10n.f("The top bar fades from %1$s on the left to %2$s on the right.", L10n.isolate(from),
+                L10n.isolate(stored));
     }
 
     /** The key of the last chat's background row, which saves into that chat's line rather than a setting of its own. */
@@ -3312,6 +3380,23 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return L10n.f("Pictures beside comments show at %1$s dp.", ProfilePictures.commentSizeOf(text));
     }
 
+    /** Hide profile pictures' Picture size on reels row (#633). */
+    static ValueRows.PercentRow reelPictureSizeRow(Context context) {
+        return percentRow(context, Settings.REEL_PICTURE_SIZE, L10n.t("Picture size on reels"),
+                L10n.f("The profile picture next to a reel's author, in dp, from %1$s to %2$s. Facebook draws it at "
+                        + "%3$s to %4$s depending on where the reel plays. Leave it blank for Facebook's size.",
+                        ProfilePictures.REEL_SIZES_MIN, ProfilePictures.REEL_SIZES_MAX,
+                        ProfilePictures.FACEBOOK_REEL_DP_MIN, ProfilePictures.FACEBOOK_REEL_DP_MAX),
+                ProfilePictures.FACEBOOK_REEL_DP_MAX, HushfacebookPreferenceFragment::reelPictureSizeSummary);
+    }
+
+    /** What the Picture size on reels row says for [text], the digits typed there. */
+    static String reelPictureSizeSummary(String text) {
+        int chosen = ProfilePictures.reelChosen(text);
+        if (chosen == 0) return L10n.t("Pictures on reels show at Facebook's size.");
+        return L10n.f("Pictures on reels show at %1$s dp.", chosen);
+    }
+
     /** What the Emoji after the logo row says for [text], the emoji typed there. */
     static String logoEmojiSummary(String text) {
         String shown = LogoEmoji.clean(text);
@@ -3583,6 +3668,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
             ((TextSizeRow) listPreference).showSummary();
         } else if (listPreference instanceof RefreshRateRow) {
             ((RefreshRateRow) listPreference).showSummary();
+        } else if (listPreference instanceof ReelsTextSizeRow) {
+            ((ReelsTextSizeRow) listPreference).showSummary();
         } else if (listPreference instanceof NewRowMarkRow) {
             ((NewRowMarkRow) listPreference).showSummary();
         } else if (listPreference instanceof HeaderFontRow) {

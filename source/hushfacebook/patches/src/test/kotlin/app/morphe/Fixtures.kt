@@ -43,6 +43,13 @@ internal object Fixtures {
     fun apks(): List<File> = files { it.extension == "apk" }
 
     /**
+     * The Facebook versions the fixture tests read: every declared one. Each fixture test runs on
+     * every bundle of each, found by name.
+     */
+    fun versions(): Set<String> =
+        AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+
+    /**
      * The ABIs the declared Facebook builds are for, spelled the way Android and APKMirror spell them:
      * arm64-v8a, armeabi-v7a, x86, x86_64. A test that has to see every ABI compares against this, so
      * declaring or dropping a build moves the check with it.

@@ -32,7 +32,7 @@ object PatchMetadataLocalizer {
 
     private val zh = mapOf(
         "Friends no longer on your list" to Zh("不再是好友的名單", "每次滑到完整好友列表底端時，記錄本機好友名單，下次查看時顯示已不在名單中的人。無法區分刪除好友與帳號停用。"),
-        "Pick the app icon" to Zh("選擇應用程式圖示", "在設定內更換桌面圖示，不必重新修補；離開 Facebook 後生效。"),
+        "Pick the app icon" to Zh("選擇應用程式圖示", "在外觀設定切換桌面圖示，不必重新修補。可選擇修補時的圖示、Facebook 原本圖示、HushFacebook 彩色或黑白標誌，以及黑白配色的 Facebook 圖示。離開 Facebook 後生效，可能需從應用程式清單重新加入捷徑。"),
         "Save files to Downloads" to Zh("將檔案儲存至下載資料夾", "將從貼文下載的 PDF、文件等存到手機下載資料夾，方便檔案管理員開啟。預設開啟。"),
         "Search inside profiles" to Zh("搜尋個人檔案或粉絲專頁", "讓個人檔案與粉絲專頁頂部搜尋僅查詢該頁面內容。"),
         "Ask before messaging people you don't know" to Zh("傳訊給陌生人前確認", "傳訊給非好友時要求五秒內再次點擊傳送確認；群組、粉絲專頁與已傳訊給你的對象不受影響。"),
@@ -143,7 +143,7 @@ object PatchMetadataLocalizer {
         ),
         "Hide profile pictures" to Zh(
             "隱藏個人頭像",
-            "隱藏貼文或留言旁的個人頭像，讓文字內容佔用更多空間。"
+            "可隱藏貼文、留言與 Reels 的大頭貼，分別調整大小，或將貼文、留言、好友名單和 Reels 的大頭貼改成圓角方形。預設關閉。"
         ),
         "Hide story rings" to Zh(
             "隱藏限時動態外框",
@@ -155,7 +155,7 @@ object PatchMetadataLocalizer {
         ),
         "Post menu items" to Zh(
             "自訂貼文選單項目",
-            "可從貼文與 Reels 的更多選單中隱藏不常用項目，例如不感興趣或投放到裝置等。"
+            "可隱藏貼文與 Reels 三點選單不常用的項目，例如感興趣、不感興趣和投放。另可讓選單第一次點擊就完整展開，或改用霧面玻璃外觀。預設不隱藏任何項目。"
         ),
         "Saved button in search" to Zh(
             "搜尋列加入已儲存按鈕",
@@ -168,7 +168,7 @@ object PatchMetadataLocalizer {
         // New patches in November 2026 formal FB 0.21 / MSG 0.29
         "Clean up the story viewer" to Zh(
             "清理限時動態畫面",
-            "可隱藏限時動態的音樂與特效資訊、推薦回覆，並在畫面下方新增播放進度條。"
+            "可隱藏限時動態中的音樂與特效來源、訂閱與追蹤按鈕、建議回覆、回覆欄、接續卡片與推薦提問。也可加上底部進度條、以滑動取代立方體轉場，並為缺少時間的動態補上發布時間。預設關閉。"
         ),
         "Open in Facebook from the share menu" to Zh(
             "從分享選單用 Facebook 開啟",
@@ -184,7 +184,7 @@ object PatchMetadataLocalizer {
         ),
         "Search posts tab" to Zh(
             "恢復搜尋貼文分頁",
-            "將貼文篩選分頁重新加入 Facebook 搜尋結果，方便只查看貼文。"
+            "可在搜尋結果加回貼文與影片分頁，並移除 Meta AI 分頁。各項可在搜尋設定獨立切換。"
         ),
         "Story viewer taps" to Zh(
             "限時動態點按控制",
@@ -354,7 +354,7 @@ object PatchMetadataLocalizer {
         ),
         "Show full post text" to Zh(
             "顯示完整貼文內容",
-            "在動態消息直接展開貼文全文，不必再點選「查看更多」。"
+            "完整顯示貼文與 Reels 說明，點按文字可收合。可為 Reels 說明、Reels 或限時動態名稱，以及動態影片上疊加的名稱加上深色底框。長名稱可換行，貼文也可使用一般字型與大小。預設關閉。"
         ),
         "Tap shows the controls" to Zh(
             "點一下顯示播放控制",
@@ -519,7 +519,7 @@ object PatchMetadataLocalizer {
         ),
         "Comment sheet options" to Zh(
             "留言區介面選項",
-            "可關閉長按讚的表情反應選單、隱藏 GIF／貼圖按鈕、展開所有留言回覆，並隱藏相關社團推薦。"
+            "自訂留言介面，可停止捲動時長按誤觸心情選單，隱藏 GIF、貼圖、部分按鈕及徽章，展開或收合回覆、篩選留言，以及隱藏全螢幕影片或直播中的留言欄。預設關閉。"
         ),
         "Download any photo" to Zh(
             "儲存任何相片",
@@ -531,11 +531,11 @@ object PatchMetadataLocalizer {
         ),
         "Hide Meta AI comment summaries" to Zh(
             "隱藏 Meta AI 留言摘要",
-            "移除留言區頂端或貼文下方由 Meta AI 生成的留言摘要，保留原始留言。"
+            "隱藏留言面板上方與貼文下方的 Meta AI 摘要。貼文下方的留言預覽只顯示原留言，不附 Facebook 選出的回覆。預設關閉。"
         ),
         "Hide Meta upsells" to Zh(
             "隱藏 Meta 產品推廣",
-            "隱藏 Edits、Threads 跨平台發文、Meta Verified、虛擬人偶貼圖及 Imagine 等 Meta 產品推廣。"
+            "隱藏 Edits、Threads 跨平台發佈、Meta Verified、虛擬替身貼圖、Meta AI Imagine 和 Forum 等 Meta 產品推廣。可逐項開啟，預設關閉。"
         ),
         "Hide seen posts" to Zh(
             "隱藏已看過的貼文",
@@ -559,7 +559,7 @@ object PatchMetadataLocalizer {
         ),
         "Turn off auto-translation" to Zh(
             "關閉自動翻譯",
-            "讓貼文與 Reels 說明顯示原始語言，不由 Facebook 自動翻譯；手動點選查看翻譯仍可使用。"
+            "讓貼文、留言與 Reels 說明以原始語言顯示。「查看翻譯」仍可使用，也可另行隱藏貼文上的翻譯連結。預設關閉。"
         ),
         "Unlock app icons" to Zh(
             "解鎖 App 圖示",
@@ -618,7 +618,7 @@ object PatchMetadataLocalizer {
         ),
         "Block background-return feed refresh" to Zh(
             "返回時保留動態消息位置",
-            "在十分鐘內返回 Facebook 時保留原本的動態消息位置。下拉重新整理與重新啟動 App 仍會正常刷新。"
+            "返回 Facebook 時保留動態消息、粉絲專頁及個人檔案的捲動位置，預設限十分鐘內，可設為不限時間。另可讓返回鍵保留首頁位置，或按返回鍵時直接把 Facebook 移到背景。各選項預設關閉。"
         ),
         "Block promotional notifications" to Zh(
             "封鎖推廣通知",
@@ -626,7 +626,7 @@ object PatchMetadataLocalizer {
         ),
         "Clean up Reels" to Zh(
             "清理 Reels 介面",
-            "隱藏 Reels 的追蹤按鈕、留言與表情回應預覽，以及 Remix、使用範本、輪到你了、Stars 等按鈕；各項都有獨立開關。"
+            "自訂 Reels 介面，可隱藏追蹤、留言預覽、混搭、範本及推廣內容，也可隱藏按鈕、計數、音訊與標籤。支援保留原音、單次播放、填滿全螢幕、在收藏依序播放、顯示發布時間、自訂文字大小、淡出畫面元素以降低烙印，以及搭配關閉 HDR 亮度改用灰階。預設關閉。"
         ),
         "Default comment order" to Zh(
             "預設留言排序",
@@ -662,7 +662,7 @@ object PatchMetadataLocalizer {
         ),
         "Hide Menu promotions" to Zh(
             "隱藏功能表推廣內容",
-            "隱藏 Facebook 功能表中的「升級」與「Meta 旗下其他產品」區段。設定、使用說明、捷徑及其他功能表內容仍會保留。"
+            "移除選單的升級推廣、Meta 其他產品與 Muse 卡片。設定、說明和捷徑仍可使用。另可隱藏 Meta AI、捷徑、建立粉絲專頁或說明區，將設定與隱私保持展開，並個別隱藏遊戲、訂單及付款等項目。"
         ),
         "Hide Meta AI in search" to Zh(
             "在搜尋中隱藏 Meta AI",
@@ -694,7 +694,7 @@ object PatchMetadataLocalizer {
         ),
         "Hide sponsored Marketplace listings" to Zh(
             "隱藏 Marketplace 贊助刊登",
-            "移除 Marketplace 動態、搜尋結果與刊登詳情頁中的廣告與付費推廣內容，並阻止廣告專用請求與影片廣告載入。一般刊登與相關內容仍會保留。"
+            "移除 Marketplace 動態與搜尋結果中的廣告及加強曝光刊登。也可輸入包含、排除關鍵字或地點條件，用進階篩選按鈕編寫條件，或隱藏整個 Marketplace 動態。額外選項預設關閉。"
         ),
         "Hide sponsored posts" to Zh(
             "隱藏贊助貼文",
@@ -722,7 +722,7 @@ object PatchMetadataLocalizer {
         ),
         "Hide suggested stories" to Zh(
             "隱藏建議限時動態",
-            "移除限時動態列中來自你未追蹤人物或粉絲專頁的建議限時動態。好友、已追蹤粉絲專頁與「建立限時動態」仍會保留。"
+            "隱藏未追蹤的帳號與粉絲專頁的建議限時動態，以及從聯絡人尋找好友的卡片。也可隱藏建立動態、已追蹤專頁、認識的人或已看過的動態，只顯示已看過的動態，或把它們移到最後。搭配圓形限時動態列可在首頁把已看過的動態顯示為灰色。"
         ),
         "Hide the Get Messenger card" to Zh(
             "隱藏「取得 Messenger」卡片",
@@ -734,7 +734,7 @@ object PatchMetadataLocalizer {
         ),
         "Hushfacebook settings" to Zh(
             "Hushfacebook 設定",
-            "在 Facebook 中加入完整 Hushfacebook 設定，可開關功能、暫停、匯入／匯出設定與診斷資訊，並查看授權資訊。"
+            "在 Facebook 加入 HushFacebook 設定，可切換功能、暫停與備份。長按首頁標誌、其他分頁標題或桌面圖示即可開啟設定。修補時也能自訂應用程式名稱、圖示樣式、圖片、背景與通知圖示。其他修補依賴此項。"
         ),
         "Install beside Meta's apps" to Zh(
             "與 Meta App 共存",
@@ -782,7 +782,7 @@ object PatchMetadataLocalizer {
         ),
         "Tab bar at the bottom" to Zh(
             "分頁列置底",
-            "在目前把分頁列顯示於頂部的帳號上，將 Facebook 分頁列移到畫面底部。此開關預設關閉，請在「外觀」中開啟後重新啟動 Facebook。"
+            "可將分頁列移到頂部或底部，調整捲動時是否固定，讓大螢幕使用手機版配置或置中動態消息。也可設定頂部列的純色與漸層、首頁背景圖片、透明導覽列、狀態列和 Reels 分頁外觀，或自訂長按分頁及 Messenger 圖示的顯示。預設關閉，重新啟動 Facebook 後生效。"
         ),
         "Tag suggestions only after @" to Zh(
             "只有輸入 @ 後才顯示標註建議",
@@ -861,7 +861,7 @@ object PatchMetadataLocalizer {
         ),
         "Hold back analytics uploads" to Zh(
             "阻止分析資料上傳",
-            "阻止 Facebook 在背景上傳 App 使用分析資料，並略過裝置端模型學習工作。選取補丁後開關預設開啟，位於「隱私」，變更後需重新啟動 Facebook。"
+            "阻止 Facebook 在背景傳送使用報告和執行裝置上的學習工作。另可阻止為分享建議而掃描並上傳相簿照片及相關資訊，或停止長時間佔用動作感應器。各選項預設關閉，重新啟動 Facebook 後生效。"
         ),
         "Picture-in-picture" to Zh(
             "子母畫面",

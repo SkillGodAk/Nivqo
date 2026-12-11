@@ -23,6 +23,7 @@ import app.morphe.manager.R
 import app.morphe.manager.data.room.apps.installed.trackingKey
 import app.morphe.manager.domain.batch.BatchTarget
 import app.morphe.manager.domain.manager.*
+import app.morphe.manager.domain.bundles.RemotePatchBundle
 import app.morphe.manager.domain.repository.PatchBundleRepository
 import app.morphe.manager.ui.model.HomeAppItem
 import app.morphe.manager.ui.model.HomeAppStatus
@@ -260,6 +261,10 @@ fun HomeScreen(
 
     val blockedSources by homeViewModel.patchBundleRepository.blockedSources.collectAsStateWithLifecycle(emptyMap())
     val pendingSourceUpdates by homeViewModel.patchBundleRepository.pendingUpdates.collectAsStateWithLifecycle()
+    val nivqoSourceUpdates = allSources.filterIsInstance<RemotePatchBundle>()
+        .filter { it.enabled && PatchBundleRepository.isNivqoUpdateNotificationSource(it.uid, it.endpoint) }
+        .mapNotNull { source -> pendingSourceUpdates[source.uid]?.let { source.uid to it } }
+        .toMap()
 
     val metadataFetchErrors by homeViewModel.patchBundleRepository.metadataFetchErrors.collectAsStateWithLifecycle(emptyMap())
 
@@ -307,8 +312,8 @@ fun HomeScreen(
         blockedSources = AlertState.about(blockedSources.keys) { openPage(MainPage.SOURCES) },
         metadataErrors = AlertState.about(metadataFetchErrors.keys) { openPage(MainPage.SOURCES) },
         // By the versions waiting, so a newer release brings a swiped one back
-        sourceUpdates = AlertState.about(pendingSourceUpdates.map { (uid, version) -> "$uid:$version" }) {
-            homeViewModel.sources.downloadPendingUpdates()
+        sourceUpdates = AlertState.about(nivqoSourceUpdates.map { (uid, version) -> "$uid:$version" }) {
+            homeViewModel.sources.downloadPendingUpdates(nivqoSourceUpdates.keys)
         },
         // By what each app would be rebuilt for, so a newer version or another app brings a
         // swiped one back
@@ -366,8 +371,9 @@ fun HomeScreen(
                 val alertsTop by animateDpAsState(targetValue = alertsTopTarget, label = "alertsTop")
                 NotificationsOverlay(
                     alerts = alerts,
-                    // Only an update under way follows to the other pages
-                    showAlerts = pagerState.currentPage == MainPage.APPS.ordinal,
+                    // Only an update under way follows to the other pages. A selection or a reorder
+                    // leaves the whole list to the cards being picked or dragged
+                    showAlerts = pagerState.currentPage == MainPage.APPS.ordinal && !sectionState.isEditing,
                     modifier = Modifier
                         .widthIn(max = Defaults.ContentMaxWidth)
                         .align(Alignment.TopCenter)

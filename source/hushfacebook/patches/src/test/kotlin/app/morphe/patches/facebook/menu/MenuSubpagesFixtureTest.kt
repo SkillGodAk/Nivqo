@@ -8,7 +8,6 @@ import app.morphe.Fixtures
 import app.morphe.PatchContexts
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.Method
@@ -45,16 +44,26 @@ class MenuSubpagesFixtureTest {
      * The stack's methods asking for the page update, per build. 587 moved the push's and the pop's
      * shared body into one static taking the stack (`LX/0B3f;->A00` on arm64, `LX/0B37;->A00` on
      * 32-bit), so it has one where earlier builds have two. 588 is back to a push and a pop of their
-     * own (`LX/0AWY;->A00` and `A01`, 32-bit `LX/0AWb;`), each asking for the update.
+     * own (`LX/0AWY;->A00` and `A01`, 32-bit `LX/0AWb;`), each asking for the update, and 589 keeps
+     * the two. A build listed here has another count.
      */
-    private val pageChangeCounts = mapOf("588.0.0.42.55" to 2)
+    private val pageChangeCounts = emptyMap<String, Int>()
+
+    /** Builds whose Menu makes the stack's WeakReference through a static factory: 589 arm64 `LX/03fh;->A14`. */
+    private val weakFactoryBuilds = setOf("589.0.0.103.55")
+
+    /**
+     * Builds whose push and pop make the page update through a static factory: 589 arm64
+     * `LX/0Amp;->A0X`, which takes the empty array alone and loads the literal itself.
+     */
+    private val updateFactoryBuilds = setOf("589.0.0.103.55")
 
     private fun pageChangeCount(bundle: String): Int =
         pageChangeCounts.entries.singleOrNull { bundle.contains("-${it.key}-") }?.value ?: 2
 
     @Test
     fun `each declared bundle asks every Menu on the page stack for the page`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val bundles = versions.flatMap { version -> Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") } }
         val checked = mutableMapOf<String, String>()
@@ -65,6 +74,22 @@ class MenuSubpagesFixtureTest {
             val roots = holding.mapNotNull(::rootBinding)
             assertEquals("$name: root sections binding their page stack", 1, roots.size)
             val (build, binding) = roots.single()
+            // Positive control: what the build stores is a new WeakReference to the context, made in
+            // place or by a static factory doing only that.
+            val made = build.code()[binding.store - 2]
+            if (weakFactoryBuilds.any { name.contains("-$it-") }) {
+                val factory = made.method()
+                assertEquals("$name: the WeakReference factory call", Opcode.INVOKE_STATIC, made.opcode)
+                val body = FixtureDex.classes(bundle, setOf(factory!!.definingClass)).getValue(factory.definingClass)
+                    .methods.single { it.name == factory.name && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;") }
+                    .code()
+                assertEquals("$name: ${factory.name} only makes a WeakReference of its argument",
+                    listOf(Opcode.NEW_INSTANCE, Opcode.INVOKE_DIRECT, Opcode.RETURN_OBJECT), body.map { it.opcode })
+                assertEquals("$name: ${factory.name}'s constructor", listOf(WEAK_REFERENCE, "<init>"),
+                    body[1].method()?.let { listOf(it.definingClass, it.name) })
+            } else {
+                assertEquals("$name: a new WeakReference", Opcode.NEW_INSTANCE, made.opcode)
+            }
             val others = FixtureDex.classes(bundle, setOf(binding.contextType, binding.stack))
             assertEquals("$name: the context and the stack classes", 2, others.size)
             val context = PatchContexts.of((holding + others.values).distinctBy { it.type })
@@ -84,6 +109,26 @@ class MenuSubpagesFixtureTest {
             assertEquals("$name: two helpers added to the stack", stackBefore.methods.count() + 2, stack.methods.size)
             assertTrue("$name: the helpers are there",
                 stack.methods.map { it.name }.containsAll(listOf(BOUND_HELPER, OTHERS_HELPER)))
+            // The helper makes each update the way the push and pop do: 589 through a static factory.
+            val makers = stack.methods.single { it.name == OTHERS_HELPER }.code().mapNotNull { instruction ->
+                instruction.method()?.takeIf { it.returnType == found.update.type || it.definingClass == found.update.type }
+            }
+            if (updateFactoryBuilds.any { name.contains("-$it-") }) {
+                val factory = found.update.factory
+                assertNotNull("$name: no update factory", factory)
+                assertEquals("$name: the helper's update maker", listOf("$factory"), makers.map { "$it" })
+                val body = FixtureDex.classes(bundle, setOf(factory!!.definingClass)).getValue(factory.definingClass)
+                    .methods.single { "${it.definingClass}->${it.name}(${it.parameterTypes.joinToString("")})${it.returnType}" == "$factory" }
+                    .code()
+                // A factory taking the array alone loads the update's literal first, and the helper hands it the array alone too.
+                val literal = if (found.update.kind == null) listOf(Opcode.CONST_4) else emptyList()
+                assertEquals("$name: ${factory.name}'s parameters", if (found.update.kind == null) 1 else 2, factory.parameterTypes.size)
+                assertEquals("$name: ${factory.name} only makes a ${found.update.type}",
+                    literal + listOf(Opcode.NEW_INSTANCE, Opcode.INVOKE_DIRECT, Opcode.RETURN_OBJECT), body.map { it.opcode })
+            } else {
+                assertEquals("$name: an update factory", null, found.update.factory)
+                assertEquals("$name: the helper's update maker", listOf("<init>"), makers.map { it.name })
+            }
 
             val patchedBuild = context.mutableClassDefBy(build.definingClass).methods.like(build).code()
             assertEquals("$name: one instruction added to the children build", buildBefore.size + 1, patchedBuild.size)

@@ -11,7 +11,6 @@ import app.morphe.patches.facebook.feed.namesString
 import app.morphe.patches.facebook.feed.resolveStatic
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
 import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -50,11 +49,16 @@ class SettingsRowFixtureTest {
      * loggers on both ABIs (`LX/0D1G;->A09` and `A0A` on arm64). 588 folds them into arms of a
      * merged lambda of the row component, so its tap class has none left ([inlinedLogCalls]). Its
      * Android 9 build keeps 587's two in the tap class (`LX/0lAK;->A09` and `A0A`, read 2026-11-20).
+     * 589 does both again: folded on the phones, in the tap class on its Android 9 build.
      */
     private val loggerCount = mapOf(
         "585.0.0.47.54" to mapOf("arm64-v8a" to 0, "armeabi-v7a" to 0, "arm64-v8a-minapi28-storeless" to 0),
         "586.0.0.52.53" to mapOf("arm64-v8a" to 2, "armeabi-v7a" to 2, "arm64-v8a-minapi28-storeless" to 0),
-        "588.0.0.42.55" to mapOf("arm64-v8a" to 0, "armeabi-v7a" to 0, "arm64-v8a-minapi28-storeless" to 2),
+        "589.0.0.103.55" to mapOf(
+            "arm64-v8a" to 0,
+            "armeabi-v7a" to 0,
+            "arm64-v8a-minapi28-storeless" to 2,
+        ),
     )
 
     /**
@@ -63,7 +67,11 @@ class SettingsRowFixtureTest {
      * Android 9 build reads the id in no lambda: only the tap class and the row item touch it.
      */
     private val inlinedLogCalls = mapOf(
-        "588.0.0.42.55" to mapOf("arm64-v8a" to 2, "armeabi-v7a" to 2, "arm64-v8a-minapi28-storeless" to 0),
+        "589.0.0.103.55" to mapOf(
+            "arm64-v8a" to 2,
+            "armeabi-v7a" to 2,
+            "arm64-v8a-minapi28-storeless" to 0,
+        ),
     )
 
     private fun Method.instructionList() = implementation?.instructions?.toList().orEmpty()
@@ -96,7 +104,7 @@ class SettingsRowFixtureTest {
 
     @Test
     fun `each declared build has one row list, one row tap handler and the row item they share`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         val checked = mutableSetOf<String>()
         for (version in versions) {
             for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {

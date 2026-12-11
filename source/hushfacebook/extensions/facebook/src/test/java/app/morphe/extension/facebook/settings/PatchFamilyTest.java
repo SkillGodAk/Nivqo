@@ -205,6 +205,44 @@ public class PatchFamilyTest {
     }
 
     @Test
+    public void aTopBarColorAloneCountsAsTheTabBarFamilyBeingOn() {
+        try {
+            String line = PatchFamily.reportLines(EnumSet.of(PatchFamily.BOTTOM_TAB_BAR), false).get(0);
+            assertTrue(line, line.startsWith(FamilyNames.BOTTOM_TAB_BAR + ": disabled by its switch ("));
+            assertTrue(line, line.contains(Settings.TOP_BAR_COLOR.key + "=, " + Settings.TOP_BAR_SECOND_COLOR.key + "="));
+            Settings.TOP_BAR_SECOND_COLOR.save("#0000FF");
+            assertTrue("a second color alone is nothing", PatchFamily.reportLines(EnumSet.of(PatchFamily.BOTTOM_TAB_BAR), false)
+                    .get(0).startsWith(FamilyNames.BOTTOM_TAB_BAR + ": disabled by its switch ("));
+            Settings.TOP_BAR_COLOR.save("#1E3A8A");
+            line = PatchFamily.reportLines(EnumSet.of(PatchFamily.BOTTOM_TAB_BAR), false).get(0);
+            assertTrue(line, line.startsWith(FamilyNames.BOTTOM_TAB_BAR + ": on ("));
+            assertTrue(line, line.endsWith(Settings.TOP_BAR_COLOR.key + "=#1E3A8A, " + Settings.TOP_BAR_SECOND_COLOR.key + "=#0000FF)"));
+            assertTrue(PatchFamily.reportLines(EnumSet.of(PatchFamily.BOTTOM_TAB_BAR), true).get(0)
+                    .startsWith(FamilyNames.BOTTOM_TAB_BAR + ": disabled while paused (saved "));
+        } finally {
+            Settings.TOP_BAR_COLOR.resetToDefault();
+            Settings.TOP_BAR_SECOND_COLOR.resetToDefault();
+        }
+    }
+
+    @Test
+    public void aHomeFeedPictureAloneCountsAsTheTabBarFamilyBeingOnWithoutItsName() {
+        try {
+            String line = PatchFamily.reportLines(EnumSet.of(PatchFamily.BOTTOM_TAB_BAR), false).get(0);
+            assertTrue(line, line.contains(Settings.HOME_FEED_PICTURE.key + "=, "));
+            Settings.HOME_FEED_PICTURE.save("beach at night.jpg");
+            line = PatchFamily.reportLines(EnumSet.of(PatchFamily.BOTTOM_TAB_BAR), false).get(0);
+            assertTrue(line, line.startsWith(FamilyNames.BOTTOM_TAB_BAR + ": on ("));
+            assertTrue(line, line.contains(Settings.HOME_FEED_PICTURE.key + "=set, "));
+            assertFalse("the picture's name stays out of a shared report", line.contains("beach"));
+            assertTrue(PatchFamily.reportLines(EnumSet.of(PatchFamily.BOTTOM_TAB_BAR), true).get(0)
+                    .startsWith(FamilyNames.BOTTOM_TAB_BAR + ": disabled while paused (saved "));
+        } finally {
+            Settings.HOME_FEED_PICTURE.resetToDefault();
+        }
+    }
+
+    @Test
     public void hideRepostsAloneCountsAsTheFamilyBeingOn() {
         try {
             Settings.HIDE_REPOSTS.save(true);
@@ -496,7 +534,9 @@ public class PatchFamilyTest {
                         + "hushfacebook_show_reel_post_date=off, "
                         + "hushfacebook_reel_post_date_style=AGO, hushfacebook_reel_post_date_after_caption=off, hushfacebook_hide_reel_new_for_you=off, "
                         + "hushfacebook_hide_reel_sound_button=off, hushfacebook_reel_speaker_above_menu=off, "
-                        + "hushfacebook_hide_reel_audio_line=off, hushfacebook_hide_reel_ai_label=off, hushfacebook_hide_reel_hashtags=off, "
+                        + "hushfacebook_hide_reel_audio_line=off, hushfacebook_hide_reel_ai_label=off, "
+                        + "hushfacebook_hide_video_button_circles=off, hushfacebook_hide_video_skip_buttons=off, "
+                        + "hushfacebook_video_speaker_above_play=off, hushfacebook_hide_reel_hashtags=off, "
                         + "hushfacebook_hide_slow_connection_message=off, hushfacebook_hide_up_next=off, "
                         + "hushfacebook_hide_reel_fullscreen_pill=off, hushfacebook_hide_feed_video_buttons=off, hushfacebook_feed_videos_alone=off, "
                         + "hushfacebook_shared_reels_alone=off, hushfacebook_hide_shared_reel_friend_sheet=off, hushfacebook_watch_again_in_place=off, "
@@ -515,9 +555,9 @@ public class PatchFamilyTest {
                         + "hushfacebook_hide_share_group_buttons=on, hushfacebook_hide_share_people_row=off)",
                 PatchFamily.reportLines(EnumSet.of(PatchFamily.SHARE_SHEET_ITEMS), true).get(0));
         Settings.HIDE_SHARE_GROUP_BUTTONS.resetToDefault();
-        // Post menu items is set by its list, and Open the full post menu is saved beside it (#629).
+        // Post menu items is set by its list, and Open the full post menu and Frosted post menu are saved beside it (#629, #641).
         assertEquals("Post menu items: set by its list (hushfacebook_hidden_post_menu_items=, "
-                        + "hushfacebook_full_post_menu=off)",
+                        + "hushfacebook_full_post_menu=off, hushfacebook_frosted_post_menu=off)",
                 PatchFamily.reportLines(EnumSet.of(PatchFamily.POST_MENU_ITEMS), false).get(0));
         // Fold long text is set by its lists, and the comments' and reel captions' lists are saved beside the posts' (#497, #506).
         assertEquals("Fold long text: set by its list (hushfacebook_fold_post_text=FACEBOOK, hushfacebook_fold_comments=FACEBOOK, "

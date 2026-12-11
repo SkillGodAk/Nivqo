@@ -11,7 +11,6 @@ import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.namesString
 import app.morphe.patches.facebook.feed.resolveStatic
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
@@ -46,7 +45,7 @@ class SuggestedGroupsCardFixtureTest {
 
     @Test
     fun `each declared build asks the extension before laying out the suggested groups card`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         for (version in versions) {
@@ -107,7 +106,7 @@ class SuggestedGroupsCardFixtureTest {
 
     @Test
     fun `each declared build asks the extension before laying out the Groups tab's own suggestions`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         for (version in versions) {
@@ -124,9 +123,13 @@ class SuggestedGroupsCardFixtureTest {
                 }
                 val classes = (holders + FixtureDex.classes(bundle, askers.map { it.definingClass }.toSet()).values)
                     .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
-                // Positive control: what builds each layout loads the end-of-feed block's surface name.
-                val endOfFeed = FixtureDex.classesHolding(bundle, END_OF_FEED).flatMap { it.methods }
-                    .filter { method -> method.implementation?.instructions?.any { it.string() == END_OF_FEED } == true }
+                // Positive control: what builds each layout names the end-of-feed block's surface. 589's
+                // Android 9 build asks a string table for it (LX/0000;->A00 in LX/0VyR;->A0c).
+                val endTables = FixtureDex.classesHolding(bundle, END_OF_FEED).associateBy { it.type }
+                val endResolve: (MethodReference) -> Method? = { call -> endTables[call.definingClass]?.let { resolveStatic(it, call) } }
+                val endOfFeed = FixtureDex.methodsWhere(bundle, { dex -> dex.typeSection.any { it in endTables } }) { method ->
+                    namesString(method, END_OF_FEED, endResolve)
+                }
                 val context = PatchContexts.of(classes)
                 val layouts = GROUPS_TAB_SUGGESTIONS.map { label ->
                     val found = context.groupsTabSuggestionLayouts(label)
@@ -166,7 +169,7 @@ class SuggestedGroupsCardFixtureTest {
 
     @Test
     fun `each declared build hands the Discover page's read to the extension`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         for (version in versions) {
@@ -220,8 +223,52 @@ class SuggestedGroupsCardFixtureTest {
     }
 
     @Test
+    fun `each declared build asks the extension before laying out the Discover subtab`() {
+        val versions = Fixtures.versions()
+        assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val classes = FixtureDex.classesHolding(bundle, DISCOVER_SUBTAB_QUERY)
+                    .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
+                val context = PatchContexts.of(classes)
+                val renders = context.discoverSubtabRenders()
+                assertEquals("$name: Discover subtab renders", 1, renders.size)
+                val render = renders.single()
+                assertEquals("$name: a Litho render", "render", render.name)
+                // Positive control: it lays out the subtab's own list of groups, by the view name it logs.
+                assertTrue("$name: ${render.definingClass} doesn't lay out the subtab's groups",
+                    render.code().any { it.string() == DISCOVER_SUBTAB_LIST })
+                // The fragment and the data fetch load the same query but draw nothing, so neither is taken.
+                val drawing = classes.filter { owner -> owner.methods.any { it.name == "render" } }.map { it.type }
+                assertEquals("$name: one class holding the query draws", listOf(render.definingClass), drawing)
+                val code = render.code()
+
+                context.hookGroupsDiscoverSubtab()
+                val patched = context.mutableClassDefBy(render.definingClass).methods
+                    .single { patchedMethod ->
+                        patchedMethod.name == render.name &&
+                            patchedMethod.parameterTypes.map(CharSequence::toString) == render.parameterTypes.map(CharSequence::toString)
+                    }.code()
+                assertEquals("$name: five instructions added", code.size + 5, patched.size)
+                assertEquals("$name: the extension asked first", HIDES_DISCOVER_SUBTAB,
+                    ((patched[0] as ReferenceInstruction).reference as MethodReference).toString())
+                assertEquals("$name: the guard",
+                    listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.CONST_4, Opcode.RETURN_OBJECT),
+                    patched.subList(0, 5).map { it.opcode })
+                assertEquals("$name: null returned on a yes", (patched[3] as OneRegisterInstruction).registerA,
+                    (patched[4] as OneRegisterInstruction).registerA)
+                assertEquals("$name: the rest is Facebook's", code.map { it.opcode }, patched.drop(5).map { it.opcode })
+                checked += version
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+    }
+
+    @Test
     fun `the extension has the hooks`() {
-        for (reference in listOf(HIDES_GROUPS_CARD, HIDES_GROUPS_TAB_SUGGESTIONS, FILTERS_DISCOVER_PAGE)) {
+        for (reference in listOf(HIDES_GROUPS_CARD, HIDES_GROUPS_TAB_SUGGESTIONS, FILTERS_DISCOVER_PAGE, HIDES_DISCOVER_SUBTAB)) {
             val type = reference.substringBefore("->")
             val name = reference.substringAfter("->").substringBefore("(")
             val hook = ExtensionDex.classDef(type).methods.singleOrNull { it.name == name }

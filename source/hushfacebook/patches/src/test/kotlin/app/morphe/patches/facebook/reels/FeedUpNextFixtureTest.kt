@@ -10,7 +10,6 @@ import app.morphe.PatchContexts
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.holdsString
 import app.morphe.patches.facebook.search.branchTarget
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -34,6 +33,13 @@ import org.junit.Test
  * store the way a room already set does. Reads the fixture bundles from HUSHFACEBOOK_FIXTURE_DIR and skips without it.
  */
 class FeedUpNextFixtureTest {
+    /**
+     * The bundles whose Up next setter is inlined into the feed video attachment's lambda, as 586's
+     * and 588's Android 9 builds had it. 589's Android 9 build keeps it on its own, as the phones'
+     * do (read 2026-12-06).
+     */
+    private val inlinedSetterBundles = emptySet<String>()
+
     private fun Method.body(): List<Instruction> = implementation?.instructions?.toList().orEmpty()
 
     private fun Instruction.called() = ((this as? ReferenceInstruction)?.reference as? MethodReference)?.toString()
@@ -54,7 +60,7 @@ class FeedUpNextFixtureTest {
 
     @Test
     fun `each declared build's Up next lookup and getter ask the extension first`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         val abis = mutableSetOf<String>()
@@ -72,9 +78,7 @@ class FeedUpNextFixtureTest {
                 assertTrue("$name: a lookup for another class was taken", upNextLookups("LX/other;", controller.methods).isEmpty())
                 val setters = classes.flatMap { classDef -> upNextInsetSetters(classDef.methods).map { classDef to it } }
                 val inlined = classes.flatMap { classDef -> classDef.methods.filter { upNextRoomGuard(it) != null }.map { classDef to it } }
-                // The phone builds keep the setter on its own. The Android 9 build inlines it into the
-                // feed video attachment's lambda.
-                val inlinedBuild = name.substringAfter("-$version-").contains("-minapi")
+                val inlinedBuild = name in inlinedSetterBundles
                 assertEquals("$name: static (…FI)V methods calling $OVERLAID_ASPECT_RATIO", if (inlinedBuild) 0 else 1, setters.size)
                 assertEquals("$name: methods the setter is inlined into", if (inlinedBuild) 1 else 0, inlined.size)
                 val (setterOwner, setter) = (setters + inlined).single()

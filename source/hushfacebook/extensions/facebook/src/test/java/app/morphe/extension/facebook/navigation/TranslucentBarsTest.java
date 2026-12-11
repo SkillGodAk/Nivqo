@@ -15,6 +15,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
@@ -754,6 +755,30 @@ public class TranslucentBarsTest {
         assertEquals("a row of reels isn't the feed", SEE_THROUGH, screen.topHolder.getBackground().getAlpha());
     }
 
+    /**
+     * #588: as the main screen starts, the bar can draw before the feed is laid out under it. The
+     * look then finds no feed and the bar is see-through over what becomes the feed's padding, a
+     * strip, so the next look comes a tenth of a second later instead of a second.
+     */
+    @Test
+    public void aFeedLaidOutJustAfterTheFirstLookIsFoundWithinATenthOfASecond() {
+        TranslucentBarsForTests screen = new TranslucentBarsForTests();
+        screen.bars.update();
+        assertEquals("with no feed yet the bar is see-through", SEE_THROUGH, screen.topHolder.getBackground().getAlpha());
+
+        RecyclerView feed = new RecyclerView(screen.activity, true);
+        View first = new View(screen.activity);
+        FrameLayout.LayoutParams firstRow = new FrameLayout.LayoutParams(720, 400);
+        firstRow.topMargin = 88;
+        feed.addView(first, firstRow);
+        screen.page.addView(feed, new FrameLayout.LayoutParams(720, 1600));
+        screen.layOut();
+        ShadowLooper.idleMainLooper(TranslucentBars.FEED_RETRY_MS + 1, TimeUnit.MILLISECONDS);
+        screen.bars.update();
+        assertEquals("the feed's padding under the bar keeps Facebook's own alpha", 255,
+                screen.topHolder.getBackground().getAlpha());
+    }
+
     @Test
     public void withTheTabBarAtTheTopBothRowsOfTheOneHolderGoSeeThrough() {
         TranslucentBarsForTests.TabBarOnTop screen = new TranslucentBarsForTests.TabBarOnTop();
@@ -1052,12 +1077,13 @@ public class TranslucentBarsTest {
         assertEquals("blurred at a quarter of the size", 180, frost.blur.getRight());
         assertEquals(19, frost.blur.getBottom());
         int kept = TranslucentBars.seeThrough(255, true);
-        assertEquals((kept << 24) | 0x242526, TranslucentBars.stripTint(strip));
-        assertEquals("Facebook's own colour stays under it", TranslucentBarsForTests.TOP_COLOUR,
-                ((ColorDrawable) strip.getBackground()).getColor());
+        assertEquals((kept << 24) | 0x242526, frost.tint);
+        assertEquals("Facebook's own colour is clear under it, which the frost draws (#671)", 0,
+                Color.alpha(((ColorDrawable) strip.getBackground()).getColor()));
+        assertSame("and the strip is still found", strip, screen.bars.stripNow(screen.window, 75));
 
         Tracking turned = new Tracking();
-        TranslucentBars.StripFrost.turnOver(turned, frost.blur, 75, 0x80123456);
+        TranslucentBars.StripFrost.turnOver(turned, frost.blur, 720, 75, 0x80123456, null, new Paint(), new Rect());
         assertEquals("drawn back over the whole strip", new Rect(0, -1, 720, 75), turned.nodes.get(0));
         assertTrue("upside down, the band's top row along the strip's bottom", turned.turned.get(0));
         assertEquals("then the tint over it", 1, turned.colours.size());
@@ -1070,10 +1096,36 @@ public class TranslucentBarsTest {
 
         screen.bars.frostStrip(screen.window, null, 75);
         assertNull("no top bar over a page, the strip as Facebook paints it", screen.bars.strip);
+        assertEquals("its own colour back", TranslucentBarsForTests.TOP_COLOUR,
+                ((ColorDrawable) strip.getBackground()).getColor());
         screen.bars.frostStrip(screen.window, screen.page, 75);
         assertNotNull(screen.bars.strip);
         screen.bars.giveBack();
         assertNull("the switch going off takes it away", screen.bars.strip);
+    }
+
+    @Test
+    @Config(sdk = 34)
+    public void withNoBlurTheStripKeepsItsColorInsteadOfAReflection() {
+        // Discussion #674: at Blur strength 0 the band under the strip was still drawn turned over,
+        // a sharp mirror of the posts under the top bar, which read as a reflection over the bar.
+        // Nothing of the feed runs behind the strip, so with no blur it keeps Facebook's own color.
+        Settings.SEE_THROUGH_BLUR.save("0");
+        Settings.SEE_THROUGH_OPACITY.save("0");
+        TranslucentBarsForTests screen = new TranslucentBarsForTests();
+        View strip = screen.strip(75, TranslucentBarsForTests.TOP_COLOUR);
+        screen.bars.frostStrip(screen.window, screen.page, 75);
+        assertNull("no copy of the posts turned over", screen.bars.strip);
+        assertEquals("Facebook's own color", TranslucentBarsForTests.TOP_COLOUR,
+                ((ColorDrawable) strip.getBackground()).getColor());
+
+        Settings.SEE_THROUGH_BLUR.save("100");
+        screen.bars.frostStrip(screen.window, screen.page, 75);
+        assertNotNull("a blur brings the frost back", screen.bars.strip);
+        Settings.SEE_THROUGH_BLUR.save("0");
+        screen.bars.frostStrip(screen.window, screen.page, 75);
+        assertNull("and no blur takes it away again", screen.bars.strip);
+        assertEquals(TranslucentBarsForTests.TOP_COLOUR, ((ColorDrawable) strip.getBackground()).getColor());
     }
 
     @Test
@@ -1086,7 +1138,7 @@ public class TranslucentBarsTest {
         TranslucentBars.Frost frost = new TranslucentBars.Frost(screen.page, 47f);
         frost.update(new Rect(0, 75, 720, 163), 1f, 1, 0f);
         TranslucentBars.StripFrost stripFrost = new TranslucentBars.StripFrost(strip, screen.page, 47f);
-        stripFrost.update(0x80242526, 1);
+        stripFrost.update(0x80242526, 1, null);
         Tracking canvas = new Tracking();
         canvas.hardware = true;
         // #553: a view the copy draws rebuilds its own drawing on a canvas of its own, and a frost

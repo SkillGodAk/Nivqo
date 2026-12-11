@@ -101,7 +101,11 @@ import app.morphe.extension.shared.settings.BooleanSetting;
  *       {@link #hideUpNextVideos} is asked first thing in the hand-out, and true answers an empty
  *       list, Facebook's own answer for a video with nothing lined up (#367). The player also keeps
  *       the bar's height empty under the seek bar from the first frame. {@link #skipUpNextRoom} is
- *       asked first thing where that height is stored, and true leaves none (#375).
+ *       asked first thing where that height is stored, and true leaves none (#375). Open feed videos
+ *       on their own answers true to all three as well, so a feed video it keeps to itself has no
+ *       video lined up for its end screen to play next (#681). The Shorts viewer's UP NEXT pill stays
+ *       Hide Up next's alone, since Open feed videos on their own keeps the reel it names out of
+ *       that viewer already.
  *   <li>Each tile of the feed's Reels row plays a short clip of its reel that Facebook picks, and
  *       a clip it can't use comes out as the first second, played over and over (#228).
  *       {@link #allowsPreviewClip} is handed the last check before the tile asks for its clip, and
@@ -175,6 +179,10 @@ public final class ReelDeclutter {
     static final String AI_LABEL_ATTRIBUTION = "XFBFBShortsGenAITransparencyAttribution";
     /** Counted under its own name each time a reel's attribution list is handed over without its AI label. */
     static final String AI_LABEL_ROUTE = "Reel AI label";
+    /** Counted under its own name each time Facebook words a reel's AI label for the line under its author. */
+    static final String AI_WORDS_ROUTE = "Reel AI label words";
+    /** Counted under its own name each time Facebook builds a reel's "AI content" button for the line under its author. */
+    static final String AI_BUTTON_ROUTE = "Reel AI label button";
 
     /** Counted under its own name for each reel caption built, and each run of hashtags left off one (#594). */
     static final String HASHTAGS_ROUTE = "Reel caption hashtags";
@@ -442,10 +450,59 @@ public final class ReelDeclutter {
     }
 
     /**
+     * Injection point, right before Facebook hands back its words for a reel's GenAI attribution, the
+     * label on the line under the author (#574): the words, "AI content" or "AI info", or null while
+     * Hide the AI content label on reels is on. Facebook words that label from the attribution itself,
+     * whichever list it came in, and leaves out a label it gets no words for. Never throws: anything
+     * going wrong answers the words it was handed.
+     */
+    @Nullable
+    public static String aiLabelWords(@Nullable String words) {
+        try {
+            HookStatus.invoked(FamilyNames.REEL_DECLUTTER);
+            if (words == null) return null;
+            FeedFilterCounters.sawList(AI_WORDS_ROUTE, 1);
+            if (!Utils.settingsReady() || !Settings.HIDE_REEL_AI_LABEL.get()) return words;
+            FeedFilterCounters.removed(AI_WORDS_ROUTE, 1, AI_LABEL_ATTRIBUTION);
+            logOnce(AI_WORDS_ROUTE, () -> "Reel AI label: left off the line under the author");
+            return null;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.REEL_DECLUTTER, "reel AI label words", failure);
+            return words;
+        }
+    }
+
+    /**
+     * Injection point, right before Facebook hands back the "AI content" or "AI info" button it built
+     * for the line under a reel's author (#574): whether to leave it out, as Facebook does for a reel
+     * that isn't labeled. Facebook builds that button from the reel's own AI fields, not from its
+     * attributions, so the attribution filters never see it. Never throws: anything going wrong keeps
+     * Facebook's button.
+     *
+     * @param button the button Facebook built, or null when the reel has none.
+     */
+    public static boolean hideAiLabelButton(@Nullable Object button) {
+        try {
+            HookStatus.invoked(FamilyNames.REEL_DECLUTTER);
+            if (button == null) return false;
+            FeedFilterCounters.sawList(AI_BUTTON_ROUTE, 1);
+            if (!Utils.settingsReady() || !Settings.HIDE_REEL_AI_LABEL.get()) return false;
+            FeedFilterCounters.removed(AI_BUTTON_ROUTE, 1, AI_LABEL_ATTRIBUTION);
+            logOnce(AI_BUTTON_ROUTE, () -> "Reel AI label: left the AI content button off the line under the author");
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.REEL_DECLUTTER, "reel AI label button", failure);
+            return false;
+        }
+    }
+
+    /**
      * Injection point, right after the builder of a reel caption's text is handed the caption (#594),
-     * so the collapsed caption, the open one and its dark box all start from what this answers. The
-     * caption without its hashtag runs while Hide hashtags in reel captions is on ({@link ReelHashtags}),
-     * or the one Facebook gave. Never throws: a failure answers Facebook's caption.
+     * so the collapsed caption, the open one and its dark box all start from what this answers. The open
+     * description some reels show instead, a title above the caption, puts its text into the same builder
+     * on its own, and each of those puts comes here too. The caption without its hashtag runs while Hide
+     * hashtags in reel captions is on ({@link ReelHashtags}), or the one Facebook gave. Never throws: a
+     * failure answers Facebook's caption.
      *
      * @param caption the caption Facebook put into the builder, null or empty for a reel without one.
      */
@@ -846,7 +903,7 @@ public final class ReelDeclutter {
      * video never gets one. Never throws: false looks it up.
      */
     public static boolean skipUpNextFetch() {
-        return hidesUpNext(UP_NEXT_FETCH, "Up next: not looked up");
+        return hidesUpNext(UP_NEXT_FETCH, "Up next: not looked up", true);
     }
 
     /**
@@ -856,7 +913,7 @@ public final class ReelDeclutter {
      * throws: false hands out what was found.
      */
     public static boolean hideUpNextVideos() {
-        return hidesUpNext(UP_NEXT_VIDEOS, "Up next: no video handed out");
+        return hidesUpNext(UP_NEXT_VIDEOS, "Up next: no video handed out", true);
     }
 
     /**
@@ -865,7 +922,7 @@ public final class ReelDeclutter {
      * keeps no room, Facebook's own state for a video with no bar. Never throws: false keeps it.
      */
     public static boolean skipUpNextRoom() {
-        return hidesUpNext(UP_NEXT_ROOM, "Up next: no room kept under the seek bar");
+        return hidesUpNext(UP_NEXT_ROOM, "Up next: no room kept under the seek bar", true);
     }
 
     /**
@@ -881,7 +938,7 @@ public final class ReelDeclutter {
      */
     public static boolean hideUpNextPill(@Nullable View pill, @Nullable Integer kind, int peekKind, int nextKind) {
         boolean upNext = kind != null && (kind == peekKind || kind == nextKind);
-        if (!upNext || !hidesUpNext(UP_NEXT_PILL, "Up next: pill not shown")) {
+        if (!upNext || !hidesUpNext(UP_NEXT_PILL, "Up next: pill not shown", false)) {
             showHiddenPill(pill);
             if (upNext) CommentSheetOptions.upNextPillShown();
             return false;
@@ -915,12 +972,18 @@ public final class ReelDeclutter {
         }
     }
 
-    private static boolean hidesUpNext(String kind, String message) {
+    /**
+     * Whether the Up next [kind] goes: with Hide Up next on, or, for a [feedAlone] kind, with Open
+     * feed videos on their own on, since the UP NEXT bar and its end screen only come with a video
+     * opened from a feed (#681).
+     */
+    private static boolean hidesUpNext(String kind, String message, boolean feedAlone) {
         try {
             HookStatus.invoked(FamilyNames.REEL_DECLUTTER);
             FeedFilterCounters.sawList(UP_NEXT_ROUTE, 1);
             FeedFilterCounters.sawKind(UP_NEXT_ROUTE, kind);
-            boolean hide = Utils.settingsReady() && Settings.HIDE_UP_NEXT.get();
+            boolean hide = Utils.settingsReady()
+                    && (Settings.HIDE_UP_NEXT.get() || feedAlone && Settings.FEED_VIDEOS_ALONE.get());
             if (hide) {
                 FeedFilterCounters.removed(UP_NEXT_ROUTE, 1, kind);
                 logOnce(kind, () -> message);
@@ -1706,17 +1769,23 @@ public final class ReelDeclutter {
      * Injection point, in the reel footer, handed the speaker button Facebook just built, or null
      * when it built none (#190). Answers null while the switch is on, so the footer's own null check
      * leaves the button out. Asks {@link #showsSoundButton}, so both places the speaker can come
-     * from answer to one switch and count the same way.
+     * from answer to one switch and count the same way. Answers null too while the video controls
+     * build the speaker above the play button instead ({@link PausedReelButtons#takesFooterSpeaker}, #665).
      *
      * @param button the speaker button's component, or null.
      */
     public static Object soundButton(Object button) {
+        if (button != null && PausedReelButtons.takesFooterSpeaker()) return null;
         return button == null || showsSoundButton(true) ? button : null;
     }
 
-    /** Whether Move the speaker above the three dots is on. */
+    /**
+     * Whether Move the speaker above the three dots is on, and Speaker above the play button doesn't
+     * take the speaker to the video controls first (#665).
+     */
     private static boolean movesSpeaker() {
-        return Utils.settingsReady() && Settings.REEL_SPEAKER_ABOVE_MENU.get();
+        return Utils.settingsReady() && Settings.REEL_SPEAKER_ABOVE_MENU.get()
+                && !PausedReelButtons.takesFooterSpeaker();
     }
 
     /** The mark for the reel, or null. Call with {@link #MOVED_SPEAKERS} held. */

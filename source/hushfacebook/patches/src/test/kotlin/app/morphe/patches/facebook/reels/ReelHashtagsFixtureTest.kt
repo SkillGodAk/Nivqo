@@ -20,8 +20,8 @@ import app.morphe.patches.facebook.feed.posttext.CAPTION_DESCRIPTION
 import app.morphe.patches.facebook.feed.posttext.CAPTION_ROLE
 import app.morphe.patches.facebook.feed.posttext.findCaptionBuild
 import app.morphe.patches.facebook.feed.posttext.loadsString
+import app.morphe.patches.facebook.feed.posttext.writes
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
-import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.ControlFlow
 import app.morphe.util.RegisterLiveness
 import app.morphe.util.namedRegisters
@@ -29,6 +29,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -61,7 +62,7 @@ class ReelHashtagsFixtureTest {
     private fun Instruction.names(call: String) = (this as? ReferenceInstruction)?.reference?.toString() == call
 
     private fun declaredBundles(): Map<String, List<File>> {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         return versions.associateWith { version -> Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") } }
     }
@@ -302,6 +303,229 @@ class ReelHashtagsFixtureTest {
                 assertTrue("$name: nothing branches past the page label hook", nothingBranchesOnto(patchedRow, read + 1..read + 2))
                 assertEquals("$name: two instructions for the page label", rowCode.count { it.opcode != Opcode.NOP } + 2,
                     rowPatched.count { it.opcode != Opcode.NOP })
+                checked += version
+                abis += name.substringAfter("-$version-").substringBefore(".apkm")
+            }
+        }
+        assertEquals("a declared build has no fixture", declaredBundles().keys, checked)
+        assertEquals("an ABI went unchecked", Fixtures.declaredAbis(), Fixtures.abisOf(abis))
+    }
+
+    /**
+     * #594: the open description some reels show their caption in, a component of its own that never
+     * calls the caption builder (588 `LX/0RLO;`), hands each text it puts into its text builder to the
+     * extension, and its row's label too, on every declared build and ABI. Each put becomes the
+     * extension call on its value and puts the answer into the same field from a register nothing still
+     * needs, so every way to a put goes through the extension.
+     */
+    @Test
+    fun `each declared build hands a reel's open description to the extension`() {
+        val checked = mutableSetOf<String>()
+        val abis = mutableSetOf<String>()
+        for ((version, bundles) in declaredBundles()) {
+            for (bundle in bundles) {
+                val name = bundle.name
+                val builders = FixtureDex.methodsWhere(bundle, { true }) {
+                    !it.definingClass.startsWith(EXTENSION_CLASSES) && captionBuilder(it)
+                }
+                assertEquals("$name: static methods building a reel caption's text", 1, builders.size)
+                val host = FixtureDex.classes(bundle, setOf(builders.single().definingClass)).values.toList()
+                val descriptions = naming(bundle, OPEN_DESCRIPTION)
+                val putOwners = descriptions.classes.flatMap { owner -> owner.methods.flatMap { method ->
+                    method.implementation?.instructions?.toList().orEmpty().filter { it.opcode == Opcode.IPUT_OBJECT }
+                        .mapNotNull { it.field()?.takeIf { field -> field.type == CHAR_SEQUENCE_TYPE }?.definingClass }
+                } }.toSet()
+                val classes = (host + descriptions.classes + FixtureDex.classes(bundle, putOwners).values).distinctBy { it.type }
+                val byType = classes.associateBy { it.type }
+                val extension = ExtensionDex.classDef(declutter)
+
+                // Read off the unpatched dex: the one method naming the description that puts a text into the
+                // caption builder's text field, once or twice, and labels its row once.
+                val before = PatchContexts.of(classes)
+                val text = before.findCaptionBuild().text
+                val renders = descriptions.classes.flatMap { owner ->
+                    owner.methods.filter { descriptions.names(it) && textPuts(it, text).isNotEmpty() }
+                }
+                assertEquals("$name: one render of a reel's open description puts its text", 1, renders.size)
+                val render = mutableIn(before, renders.single())
+                val renderCode = render.code()
+                val texts = textPuts(render, text)
+                assertTrue("$name: it puts its text once or twice, not ${texts.size} times", texts.size in 1..2)
+                val labels = labelPuts(render) { byType[it] }
+                assertEquals("$name: it labels its row once", 1, labels.size)
+
+                val context = PatchContexts.of(classes + extension)
+                context.hideDescriptionHashtags()
+                val patched = mutableIn(context, render)
+                val patchedCode = patched.code()
+                val liveness = RegisterLiveness.of(patched)
+                for ((hook, puts) in listOf(CAPTION_TEXT to texts, CAPTION_LABEL to labels)) {
+                    val asks = patchedCode.indices.filter { patchedCode[it].names(hook) }
+                    assertEquals("$name: one call of $hook per put", puts.size, asks.size)
+                    for ((ask, put) in asks.zip(puts.sorted())) {
+                        val original = renderCode[put] as TwoRegisterInstruction
+                        assertEquals("$name: the call at $ask hands over the put's value", listOf(original.registerA), patchedCode[ask].namedRegisters())
+                        assertEquals("$name: its answer comes back", Opcode.MOVE_RESULT_OBJECT, patchedCode[ask + 1].opcode)
+                        val answer = (patchedCode[ask + 1] as OneRegisterInstruction).registerA
+                        assertTrue("$name: into a register the put can name", answer < 16)
+                        assertEquals("$name: then the put", Opcode.IPUT_OBJECT, patchedCode[ask + 2].opcode)
+                        val moved = patchedCode[ask + 2] as TwoRegisterInstruction
+                        assertEquals("$name: of the answer into the same builder", answer to original.registerB, moved.registerA to moved.registerB)
+                        assertEquals("$name: and the same field", renderCode[put].field().toString(), patchedCode[ask + 2].field().toString())
+                        assertTrue("$name: nothing branches past the call at $ask", nothingBranchesOnto(patched, ask + 1..ask + 2))
+                        assertTrue("$name: the answer's register held nothing still needed", answer !in liveness.liveInto(ask + 3))
+                    }
+                }
+                assertEquals("$name: two instructions per put", renderCode.count { it.opcode != Opcode.NOP } + 2 * (texts.size + labels.size),
+                    patchedCode.count { it.opcode != Opcode.NOP })
+
+                // Negative controls: an extension without captionText, or no open description, stops this part.
+                val bare = ImmutableClassDef(
+                    extension.type, extension.accessFlags, extension.superclass, extension.interfaces, extension.sourceFile,
+                    extension.annotations, extension.fields.toList(), extension.methods.filter { it.name != "captionText" },
+                )
+                assertThrows("$name: hooked with no captionText in the extension", PatchException::class.java) {
+                    PatchContexts.of(classes + bare).hideDescriptionHashtags()
+                }
+                assertThrows("$name: hooked with no open description", PatchException::class.java) {
+                    PatchContexts.of(host + extension).hideDescriptionHashtags()
+                }
+                checked += version
+                abis += name.substringAfter("-$version-").substringBefore(".apkm")
+            }
+        }
+        assertEquals("a declared build has no fixture", declaredBundles().keys, checked)
+        assertEquals("an ABI went unchecked", Fixtures.declaredAbis(), Fixtures.abisOf(abis))
+    }
+
+    /** The register each of [method]'s declared parameters arrives in, a long or double taking two. */
+    private fun parameterRegistersOf(method: Method): List<Int> {
+        val sizes = method.parameterTypes.map { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
+        var register = method.implementation!!.registerCount - sizes.sum()
+        return sizes.map { size -> register.also { register += size } }
+    }
+
+    /**
+     * Which of [method]'s parameters v[register] holds at [at]: its own register untouched from the top,
+     * or the last write before [at] a move-object from one. Null for anything else.
+     */
+    private fun parameterAt(method: Method, code: List<Instruction>, at: Int, register: Int): Int? {
+        val write = (at - 1 downTo 0).firstOrNull { writes(code[it], register) }
+        val source = when {
+            write == null -> register
+            code[write].opcode in setOf(Opcode.MOVE_OBJECT, Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_16) ->
+                (code[write] as TwoRegisterInstruction).registerB
+            else -> return null
+        }
+        return parameterRegistersOf(method).indexOf(source).takeIf { it >= 0 }
+    }
+
+    /** Whether [instruction] makes an object from two CharSequences. */
+    private fun wrapsTwo(instruction: Instruction): Boolean {
+        val call = (instruction as? ReferenceInstruction)?.reference as? MethodReference ?: return false
+        return instruction.opcode == Opcode.INVOKE_DIRECT && call.name == "<init>" &&
+            call.parameterTypes.map { it.toString() } == listOf(CHAR_SEQUENCE_TYPE, CHAR_SEQUENCE_TYPE)
+    }
+
+    /**
+     * #594: the other method building a reel's caption, a static sibling of the caption builder the
+     * Reels footer calls behind a server switch (588 `LX/09GM;->A01`), wraps the caption with its label
+     * for the large text viewer and hands the caption to a text component of its own. It takes both
+     * in the parameters the builder takes them in, and first thing each goes through the extension and
+     * back into the register it arrived in, on every declared build and ABI. 589 reuses the caption's
+     * register for an int later on, so the hook has to read it there.
+     */
+    @Test
+    fun `each declared build hands the other way a reel caption is built to the extension`() {
+        val checked = mutableSetOf<String>()
+        val abis = mutableSetOf<String>()
+        for ((version, bundles) in declaredBundles()) {
+            for (bundle in bundles) {
+                val name = bundle.name
+                val builders = FixtureDex.methodsWhere(bundle, { true }) {
+                    !it.definingClass.startsWith(EXTENSION_CLASSES) && captionBuilder(it)
+                }
+                assertEquals("$name: static methods building a reel caption's text", 1, builders.size)
+                val host = builders.single().definingClass
+                val classes = FixtureDex.classes(bundle, setOf(host)).values.toList()
+                val extension = ExtensionDex.classDef(declutter)
+
+                // Read off the unpatched dex: the parameters the builder takes the caption (the value its text
+                // field gets) and the label (the one it reads as a string) in.
+                val caption = PatchContexts.of(classes).findCaptionBuild()
+                val builderCode = caption.builder.code()
+                val put = builderCode[caption.textIndex] as TwoRegisterInstruction
+                val textParameter = parameterAt(caption.builder, builderCode, caption.textIndex, put.registerA)
+                assertNotNull("$name: the builder puts one of its parameters into the caption's text", textParameter)
+                val labelParameter = parameterRegistersOf(caption.builder).indexOf(captionLabelRead(caption.builder).register)
+                assertTrue("$name: the builder's label is one of its parameters", labelParameter >= 0)
+
+                // The one other static method of the builder's class, taking that class first, that loads the
+                // caption's role and description but not the builder's component, and wraps two CharSequences.
+                val siblings = classes.single { it.type == host }.methods.filter { method ->
+                    AccessFlags.STATIC.isSet(method.accessFlags) && method.implementation != null &&
+                        method.parameterTypes.firstOrNull()?.toString() == host &&
+                        loadsString(method, CAPTION_ROLE) && loadsString(method, CAPTION_DESCRIPTION) &&
+                        !loadsString(method, CAPTION_COMPONENT) && method.code().any { wrapsTwo(it) }
+                }
+                assertEquals("$name: other methods building a reel caption", 1, siblings.size)
+                val sibling = siblings.single()
+                val siblingCode = sibling.code()
+                val wraps = siblingCode.indices.filter { wrapsTwo(siblingCode[it]) }
+                assertEquals("$name: it wraps the caption with its label once", 1, wraps.size)
+                val wrap = siblingCode[wraps.single()] as FiveRegisterInstruction
+                assertEquals("$name: the label, then the caption, in the parameters the builder takes them in",
+                    listOf(labelParameter, textParameter),
+                    listOf(wrap.registerD, wrap.registerE).map { parameterAt(sibling, siblingCode, wraps.single(), it) })
+                val registers = parameterRegistersOf(sibling)
+                val text = registers[textParameter!!]
+                val label = registers[labelParameter]
+                assertEquals("$name: both are CharSequences", listOf(CHAR_SEQUENCE_TYPE, CHAR_SEQUENCE_TYPE),
+                    listOf(textParameter, labelParameter).map { sibling.parameterTypes[it].toString() })
+
+                // In the patch's order: the builder's hooks first, then this one.
+                val context = PatchContexts.of(classes + extension)
+                context.hideCaptionHashtags()
+                val other = context.findOtherCaptionBuild()
+                assertEquals("$name: the finder's method", sibling.name to sibling.parameterTypes.map { it.toString() },
+                    other.method.name to other.method.parameterTypes.map { it.toString() })
+                assertEquals("$name: the finder's registers", text to label, other.text to other.label)
+                context.hideOtherCaptionHashtags()
+
+                val patchedMethod = mutableIn(context, sibling)
+                val patched = patchedMethod.code()
+                for ((at, pair) in listOf(0 to (CAPTION_TEXT to text), 2 to (CAPTION_LABEL to label))) {
+                    val (hook, register) = pair
+                    assertTrue("$name: instruction $at asks $hook", patched[at].names(hook))
+                    assertEquals("$name: handing over v$register", register to 1,
+                        (patched[at] as RegisterRangeInstruction).let { it.startRegister to it.registerCount })
+                    assertEquals("$name: its answer kept", Opcode.MOVE_RESULT_OBJECT, patched[at + 1].opcode)
+                    assertEquals("$name: back in v$register", register, (patched[at + 1] as OneRegisterInstruction).registerA)
+                }
+                assertTrue("$name: nothing branches onto the hooks", nothingBranchesOnto(patchedMethod, 0..4))
+                assertEquals("$name: the rest is Facebook's", siblingCode.filter { it.opcode != Opcode.NOP }.map { it.opcode },
+                    patched.drop(4).filter { it.opcode != Opcode.NOP }.map { it.opcode })
+
+                // Negative controls: an extension without either call, or no other method building a caption,
+                // stops this part.
+                for (missing in listOf("captionText", "captionLabel")) {
+                    val bare = ImmutableClassDef(
+                        extension.type, extension.accessFlags, extension.superclass, extension.interfaces, extension.sourceFile,
+                        extension.annotations, extension.fields.toList(), extension.methods.filter { it.name != missing },
+                    )
+                    assertThrows("$name: hooked with no $missing in the extension", PatchException::class.java) {
+                        PatchContexts.of(classes + bare).hideOtherCaptionHashtags()
+                    }
+                }
+                val alone = classes.map { owner ->
+                    if (owner.type != host) owner else ImmutableClassDef(
+                        owner.type, owner.accessFlags, owner.superclass, owner.interfaces, owner.sourceFile,
+                        owner.annotations, owner.fields.toList(), owner.methods.filter { it != sibling },
+                    )
+                }
+                assertThrows("$name: hooked with no other method building a caption", PatchException::class.java) {
+                    PatchContexts.of(alone + extension).hideOtherCaptionHashtags()
+                }
                 checked += version
                 abis += name.substringAfter("-$version-").substringBefore(".apkm")
             }

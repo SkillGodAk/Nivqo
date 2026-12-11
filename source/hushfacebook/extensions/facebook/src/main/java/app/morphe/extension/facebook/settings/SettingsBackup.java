@@ -63,6 +63,7 @@ import app.morphe.extension.facebook.misc.OpeningPause;
 import app.morphe.extension.facebook.misc.PostMenuItems;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
 import app.morphe.extension.facebook.misc.RefreshRate;
+import app.morphe.extension.facebook.misc.ReelsTextSize;
 import app.morphe.extension.facebook.misc.TextSize;
 import app.morphe.extension.facebook.feed.PostAge;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
@@ -110,7 +111,9 @@ import app.morphe.extension.shared.settings.StringSetting;
  * action, tab, comment order or lock time this build doesn't offer, or comes from a newer version changes
  * nothing.
  * <p>The release check stays out of the file: it puts the phone online, so it's switched on
- * from the phone's own screen, never by a file.
+ * from the phone's own screen, never by a file. So do the names of the Home header picture and
+ * the Home feed picture (#230, #672): only this install holds their shrunk copies, and a name
+ * alone would point at nothing on another phone.
  *
  * <p>Call the file and preference work on a worker thread. An export reads what it writes on the
  * main thread first ({@link Saved}), so its file is one whole set of choices.
@@ -165,6 +168,7 @@ public final class SettingsBackup {
             Settings.RETURN_REFRESH_NO_LIMIT,
             Settings.BACK_KEEPS_HOME,
             Settings.HIDE_BACK_REMINDER,
+            Settings.BACK_LEAVES_FACEBOOK,
             Settings.HIDE_AI_DETECTED_POSTS,
             Settings.HIDE_AI_LABELLED_POSTS,
             Settings.HIDE_META_AI_FEED_UNITS,
@@ -207,6 +211,8 @@ public final class SettingsBackup {
             Settings.HIDE_FEED_PROFILE_PICTURES,
             Settings.HIDE_COMMENT_PROFILE_PICTURES,
             Settings.SQUARE_PROFILE_PICTURES,
+            Settings.HIDE_REEL_PROFILE_PICTURES,
+            Settings.SQUARE_REEL_PROFILE_PICTURES,
             Settings.HIDE_SEEN_POSTS,
             Settings.SEEN_POSTS_COME_BACK_ONCE,
             Settings.HIDE_META_AI_QUESTIONS,
@@ -214,7 +220,9 @@ public final class SettingsBackup {
             Settings.HIDE_POST_SONGS,
             Settings.BOLD_POST_TIMES,
             Settings.SHOW_FULL_POST_TEXT,
+            Settings.PLAIN_POST_TEXT,
             Settings.SHOW_FULL_NAMES,
+            Settings.SHOW_FULL_REEL_NAMES,
             Settings.SHOW_FULL_REEL_CAPTIONS,
             Settings.DIM_OPEN_REEL_CAPTIONS,
             Settings.DIM_FOLDED_REEL_CAPTIONS,
@@ -227,6 +235,7 @@ public final class SettingsBackup {
             Settings.SEE_WHO_SHARED,
             Settings.PHOTO_CAROUSEL,
             Settings.TURN_OFF_AUTO_TRANSLATION,
+            Settings.HIDE_SEE_TRANSLATION,
             Settings.TRANSLATE_EVERY_COMMENT,
             Settings.HIDE_FEEDS_HEADER,
             Settings.HIDE_SPONSORED_STORIES,
@@ -240,6 +249,7 @@ public final class SettingsBackup {
             Settings.SEEN_STORIES_LAST,
             Settings.SHOW_ONLY_WATCHED_STORIES,
             Settings.HIDE_PASSED_STORIES,
+            Settings.GRAY_WATCHED_STORIES,
             Settings.BLOCK_STORY_AUTO_ADVANCE,
             Settings.LOOP_STORIES,
             Settings.VIEW_STORIES_ANONYMOUSLY,
@@ -255,6 +265,7 @@ public final class SettingsBackup {
             Settings.HIDE_STORY_FOLLOW,
             Settings.HIDE_STORY_REPLY_BAR,
             Settings.HIDE_STORY_UP_NEXT,
+            Settings.HIDE_STORY_INTEREST_PROMPT,
             Settings.HIDE_STORY_CREATE_CARDS,
             Settings.STORY_PROGRESS_BAR,
             Settings.STORY_FLAT_SLIDE,
@@ -294,6 +305,7 @@ public final class SettingsBackup {
             Settings.MARKETPLACE_ADVANCED_SEARCH,
             Settings.MARKETPLACE_FILTERS_BUTTON,
             Settings.MARKETPLACE_LISTING_DATE,
+            Settings.HIDE_MARKETPLACE_FEED,
             Settings.SHOW_SELLER_VIEW_PROFILE,
             Settings.REMOVE_LISTING_GAP,
             Settings.BLOCK_GAME_ADS,
@@ -335,6 +347,9 @@ public final class SettingsBackup {
             Settings.HIDE_REEL_NEW_FOR_YOU,
             Settings.HIDE_REEL_SOUND_BUTTON,
             Settings.REEL_SPEAKER_ABOVE_MENU,
+            Settings.HIDE_VIDEO_BUTTON_CIRCLES,
+            Settings.HIDE_VIDEO_SKIP_BUTTONS,
+            Settings.VIDEO_SPEAKER_ABOVE_PLAY,
             Settings.HIDE_REEL_AUDIO_LINE,
             Settings.HIDE_REEL_AI_LABEL,
             Settings.HIDE_REEL_HASHTAGS,
@@ -362,6 +377,7 @@ public final class SettingsBackup {
             Settings.PROFILE_REELS_SORT_BUTTONS,
             Settings.HOLD_ANALYTICS_UPLOADS,
             Settings.HOLD_CAMERA_ROLL_PROCESSING,
+            Settings.HOLD_MOTION_SENSORS,
             Settings.ALLOW_SCREENSHOTS,
             Settings.TURN_OFF_HAPTICS,
             Settings.HIDE_DATA_MODE_BANNER,
@@ -404,6 +420,7 @@ public final class SettingsBackup {
             Settings.DEFAULT_COMMENT_ORDER,
             Settings.HIDE_META_AI_SUMMARIES,
             Settings.LIKE_ONLY,
+            Settings.SKIP_HOLD_THAT_STOPS_SCROLL,
             Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS,
             Settings.PLAIN_COMMENT_EMOJI,
             Settings.HIDE_COMMENT_STICKERS,
@@ -413,6 +430,8 @@ public final class SettingsBackup {
             Settings.HIDE_HELD_COMMENT_COPY,
             Settings.HIDE_HELD_COMMENT_REPORT,
             Settings.HIDE_HELD_COMMENT_HIDE,
+            Settings.HIDE_HELD_COMMENT_SHARE,
+            Settings.HIDE_HELD_COMMENT_EDIT_HISTORY,
             Settings.KEEP_COMMENT_KEYBOARD_CLOSED,
             Settings.KEEP_COMMENTS_CLOSED_ON_TEXT_TAP,
             Settings.HIDE_COMMENT_BOX_LINE,
@@ -445,6 +464,7 @@ public final class SettingsBackup {
             Settings.TAP_TO_PLAY_REELS_AFTER_FIRST,
             Settings.TAP_TO_PLAY_STORIES,
             Settings.TAP_TO_PLAY_SEARCH,
+            Settings.KEEP_REELS_PLAYING_UNDER_MENU,
             Settings.INLINE_FEED_VIDEO_CONTROLS,
             Settings.FEED_VIDEO_CAST_BUTTON,
             Settings.FEED_VIDEO_SEEK_BAR,
@@ -453,6 +473,7 @@ public final class SettingsBackup {
             Settings.FEED_VIDEO_SEEK_BAR_EDGE,
             Settings.FEED_VIDEO_SEEK_BAR_THIN,
             Settings.FEED_VIDEO_SEEK_BAR_FLAT_DRAG,
+            Settings.FEED_VIDEO_SEEK_BAR_SIDEWAYS,
             Settings.FEED_VIDEO_SEEK_BAR_TIMES,
             Settings.FEED_VIDEO_SEEK_BAR_LENGTH,
             Settings.FEED_VIDEO_FULL_PLAYER_BUTTON,
@@ -497,6 +518,7 @@ public final class SettingsBackup {
             Settings.HIDE_SHARE_GROUP_BUTTONS,
             Settings.HIDE_SHARE_PEOPLE_ROW,
             Settings.FULL_POST_MENU,
+            Settings.FROSTED_POST_MENU,
             Settings.STOP_UPDATE_PROMPTS,
             Settings.DOWNLOAD_STORIES,
             Settings.SAVE_STORY_PHOTOS,
@@ -511,6 +533,7 @@ public final class SettingsBackup {
             Settings.POST_MENU_PHOTO_SAVE,
             Settings.POST_MENU_PHOTO_SEARCH,
             Settings.MARKETPLACE_PHOTO_SAVE,
+            Settings.COPY_FEED_PHOTOS,
             Settings.SAVE_FILES_TO_DOWNLOADS,
             Settings.OPEN_IN_ANOTHER_APP,
             Settings.POST_MENU_DOWNLOAD_FIRST,
@@ -527,6 +550,9 @@ public final class SettingsBackup {
             Settings.SETTINGS_SHORTCUT,
             Settings.SETTINGS_LOGO_PRESS,
             Settings.SETTINGS_MENU_ROW,
+            Settings.CATEGORY_GRID,
+            Settings.CATEGORY_OWN_PAGE,
+            Settings.DESCRIPTIONS_BEHIND_INFO,
             Settings.APP_LOCK,
             Settings.SAVE_CRASH_FILE,
             Settings.CLOSE_WHEN_LEFT,
@@ -571,12 +597,15 @@ public final class SettingsBackup {
             Settings.HIDE_TAB_BAR_LINE,
             Settings.TAB_BAR_IN_GROUPS,
             Settings.PROFILE_TAB_ACTIVITY_LOG,
+            Settings.HOME_TAB_SETTINGS,
+            Settings.HOME_TAB_POST_AGE,
             Settings.TRANSLUCENT_BARS,
             Settings.ROUNDED_TAB_BAR,
             Settings.GLASS_TAB_BAR,
             Settings.HIDE_STATUS_BAR,
             Settings.CENTER_FEED_ON_BIG_SCREENS,
             Settings.LIGHT_REELS_TAB_BARS,
+            Settings.LIGHT_TAB_BAR_IN_DARK_MODE,
             Settings.HIDE_MESSENGER_BUTTON,
             Settings.HIDE_MESSENGER_COUNT,
             Settings.HIDE_FACEBOOK_LOGO,
@@ -612,11 +641,13 @@ public final class SettingsBackup {
             Settings.HIDE_AVATAR_UPSELLS,
             Settings.HIDE_META_AI_IMAGINE,
             Settings.HIDE_META_AI_POST_BUTTONS,
+            Settings.HIDE_FORUM_OFFER,
             Settings.HIDE_META_AI_IN_SEARCH,
             Settings.DONT_SAVE_SEARCH_HISTORY,
             Settings.SEARCH_DATE_RANGE,
             Settings.SEARCH_POSTS_TAB,
             Settings.SEARCH_VIDEOS_TAB,
+            Settings.HIDE_META_AI_SEARCH_TAB,
             Settings.SEARCH_SAVED_BUTTON,
             Settings.SEARCH_INSIDE_PROFILES,
             Settings.BLOCK_TRENDING_VIDEO_NOTIFICATIONS,
@@ -740,6 +771,25 @@ public final class SettingsBackup {
     static final StringSetting BADGE = Settings.BADGE_COLOR;
     static final StringSetting LOGO = Settings.LOGO_COLOR;
     static final StringSetting TAB = Settings.TAB_COLOR;
+
+    /**
+     * Top bar color and its second color (#671), each held in a file the same way: blank, or
+     * {@code #RRGGBB} in capitals that {@link MarkColors} takes. Anything else refuses the whole file.
+     */
+    static final StringSetting TOP_BAR = Settings.TOP_BAR_COLOR;
+    static final StringSetting TOP_BAR_SECOND = Settings.TOP_BAR_SECOND_COLOR;
+
+    /** Those two, in the order Settings declares them. */
+    static final List<StringSetting> TOP_BAR_COLORS = Collections.unmodifiableList(Arrays.asList(TOP_BAR, TOP_BAR_SECOND));
+
+    /** The Top bar color row a file names [name], or null for any other name. */
+    @Nullable
+    static StringSetting topBarColorNamed(String name) {
+        for (StringSetting colour : TOP_BAR_COLORS) {
+            if (colour.key.equals(name)) return colour;
+        }
+        return null;
+    }
 
     /**
      * Home header text, held in a file as its row keeps it: blank, or one line {@link HeaderText}
@@ -914,6 +964,12 @@ public final class SettingsBackup {
     static final EnumSetting<RefreshRate.Rate> REFRESH_RATE = Settings.REFRESH_RATE;
 
     /**
+     * Text size on the Reels tab (#649), held in a file as its {@link ReelsTextSize.Size#fileValue}.
+     * Anything else refuses the whole file, as a text size does.
+     */
+    static final EnumSetting<ReelsTextSize.Size> REELS_TEXT_SIZE = Settings.REELS_TEXT_SIZE;
+
+    /**
      * The accent color, held in a file as its {@link AccentColor.Preset#fileValue}. Anything else
      * refuses the whole file, as a text size does.
      */
@@ -984,12 +1040,13 @@ public final class SettingsBackup {
     static final StringSetting TAB_BAR_HEIGHT = Settings.TAB_BAR_HEIGHT;
     static final StringSetting POST_PICTURE_SIZE = Settings.POST_PICTURE_SIZE;
     static final StringSetting COMMENT_PICTURE_SIZE = Settings.COMMENT_PICTURE_SIZE;
+    static final StringSetting REEL_PICTURE_SIZE = Settings.REEL_PICTURE_SIZE;
     static final StringSetting BOX_DARKNESS = Settings.TEXT_BOX_DARKNESS;
 
     /** Those number rows, in the order Settings declares them. */
     static final List<StringSetting> NUMBERS = Collections.unmodifiableList(
             Arrays.asList(TRAY_SIZE, DIM_TO, OPACITY, BLUR, TAB_BAR_WIDTH, TAB_BAR_HEIGHT, POST_PICTURE_SIZE,
-                    COMMENT_PICTURE_SIZE, BOX_DARKNESS));
+                    COMMENT_PICTURE_SIZE, REEL_PICTURE_SIZE, BOX_DARKNESS));
 
     /** The most digits a number row's field takes. */
     static final int MAX_NUMBER_DIGITS = 3;
@@ -1018,9 +1075,9 @@ public final class SettingsBackup {
 
     /** The settings a file carries that aren't switches, in the order Settings declares them. */
     static final List<Setting<?>> VALUES = Collections.unmodifiableList(
-            Arrays.<Setting<?>>asList(HIDDEN, KEPT, SOURCES, FEED_TYPES, CEILING, AGE, TRAY_SIZE, CLEAN_RETURN, BURN_IN, BURN_IN_WAIT, DIM_TO, GRAY_OVER, DATE_STYLE, REELS_ORDER, HOLD_REACTION, COMMENTS_HEIGHT, WATCHED_KEEP, CHAT_BACKGROUND, SHARE_ITEMS, POST_MENU_ITEMS, MENU_TILES, HOME_FEED, TAB_ORDER, OPACITY, BLUR, TAB_BAR_WIDTH, TAB_BAR_HEIGHT, BACKGROUND, LIGHT_BACKGROUND, HEADER_TEXT, HEADER_FONT, POST_PICTURE_SIZE, COMMENT_PICTURE_SIZE, SEEN_KEEP, FOLD_POSTS, FOLD_COMMENTS, FOLD_REEL_CAPTIONS, BOX_DARKNESS, TO, FOLDER, VIDEO_SUBFOLDER, PHOTO_SUBFOLDER, QUALITY,
+            Arrays.<Setting<?>>asList(HIDDEN, KEPT, SOURCES, FEED_TYPES, CEILING, AGE, TRAY_SIZE, CLEAN_RETURN, BURN_IN, BURN_IN_WAIT, DIM_TO, GRAY_OVER, DATE_STYLE, REELS_ORDER, HOLD_REACTION, COMMENTS_HEIGHT, WATCHED_KEEP, CHAT_BACKGROUND, SHARE_ITEMS, POST_MENU_ITEMS, MENU_TILES, HOME_FEED, TAB_ORDER, OPACITY, BLUR, TOP_BAR, TOP_BAR_SECOND, TAB_BAR_WIDTH, TAB_BAR_HEIGHT, BACKGROUND, LIGHT_BACKGROUND, HEADER_TEXT, HEADER_FONT, POST_PICTURE_SIZE, COMMENT_PICTURE_SIZE, REEL_PICTURE_SIZE, SEEN_KEEP, FOLD_POSTS, FOLD_COMMENTS, FOLD_REEL_CAPTIONS, BOX_DARKNESS, TO, FOLDER, VIDEO_SUBFOLDER, PHOTO_SUBFOLDER, QUALITY,
                     FILE_NAME, PHOTO_NAME, ACTION, APP, START, SUBTAB, ORDER, PLAYBACK, REELS_QUALITY, STORIES_QUALITY, VIDEO_BUFFER,
-                    QUIET_FROM, QUIET_UNTIL, LOCK_AFTER, PAUSE_LENGTH, BREAK_AFTER, BREAK_LENGTH, TEXT_SIZE, REFRESH_RATE, NEW_ROW_MARK, ACCENT, ACCENT_CUSTOM, LOGO_EMOJI,
+                    QUIET_FROM, QUIET_UNTIL, LOCK_AFTER, PAUSE_LENGTH, BREAK_AFTER, BREAK_LENGTH, TEXT_SIZE, REELS_TEXT_SIZE, REFRESH_RATE, NEW_ROW_MARK, ACCENT, ACCENT_CUSTOM, LOGO_EMOJI,
                     BADGE, LOGO, TAB));
 
     /** The longest name or value a file holds that isn't a word list, far past a package name. */
@@ -1159,6 +1216,7 @@ public final class SettingsBackup {
         private static final String GRAY_OVER_NAME = "gray_reels_over";
         private static final String NEW_ROW_MARK_NAME = "new_row_mark";
         private static final String REFRESH_RATE_NAME = "refresh_rate";
+        private static final String REELS_TEXT_SIZE_NAME = "reels_text_size";
         private static final String DATE_STYLE_NAME = "reel_post_date_style";
         private static final String COMMENTS_HEIGHT_NAME = "comments_height";
 
@@ -1301,6 +1359,8 @@ public final class SettingsBackup {
         String logoEmoji;
         /** The number rows the file holds ({@link #NUMBERS}), each as its row stores it. Filled as it's read. */
         final Map<StringSetting, String> numbers = new LinkedHashMap<>();
+        /** The Top bar colors the file holds ({@link #TOP_BAR_COLORS}), each as its row keeps it. Filled as it's read. */
+        final Map<StringSetting, String> topBarColors = new LinkedHashMap<>();
         /** The Custom accent color the file holds, the same way. */
         @Nullable
         String accentCustom;
@@ -1340,6 +1400,9 @@ public final class SettingsBackup {
         /** The refresh rate the file holds, the same way. */
         @Nullable
         RefreshRate.Rate refreshRate;
+        /** The Reels tab's text size the file holds, the same way. */
+        @Nullable
+        ReelsTextSize.Size reelsTextSize;
         /** How the file says a reel's post date reads, the same way. */
         @Nullable
         ReelDateStyle dateStyle;
@@ -1593,6 +1656,7 @@ public final class SettingsBackup {
             String logoEmojiChange = logoEmojiChange();
             if (logoEmojiChange != null) changes.put(LOGO_EMOJI, logoEmojiChange);
             changes.putAll(numberChanges());
+            changes.putAll(topBarColorChanges());
             String accentCustomChange = accentCustomChange();
             if (accentCustomChange != null) changes.put(ACCENT_CUSTOM, accentCustomChange);
             ReelsOrder reelsOrderChange = reelsOrderChange();
@@ -1619,6 +1683,8 @@ public final class SettingsBackup {
             if (newRowMarkChange != null) changes.put(NEW_ROW_MARK, newRowMarkChange);
             RefreshRate.Rate refreshRateChange = refreshRateChange();
             if (refreshRateChange != null) changes.put(REFRESH_RATE, refreshRateChange);
+            ReelsTextSize.Size reelsTextSizeChange = reelsTextSizeChange();
+            if (reelsTextSizeChange != null) changes.put(REELS_TEXT_SIZE, reelsTextSizeChange);
             ReelDateStyle dateStyleChange = dateStyleChange();
             if (dateStyleChange != null) changes.put(DATE_STYLE, dateStyleChange);
             CommentsHeight commentsHeightChange = commentsHeightChange();
@@ -1915,6 +1981,16 @@ public final class SettingsBackup {
             return changed;
         }
 
+        /** The Top bar colors this file changes, each with the code it sets, in the order Settings declares them. */
+        Map<StringSetting, String> topBarColorChanges() {
+            Map<StringSetting, String> changed = new LinkedHashMap<>();
+            for (StringSetting colour : TOP_BAR_COLORS) {
+                String value = topBarColors.get(colour);
+                if (value != null && !value.equals(colour.savedValue())) changed.put(colour, value);
+            }
+            return changed;
+        }
+
         /** The emoji after the logo this file sets, or null when it names none or the one already set. */
         @Nullable
         String logoEmojiChange() {
@@ -2007,6 +2083,12 @@ public final class SettingsBackup {
             return refreshRate == null || refreshRate == REFRESH_RATE.savedValue() ? null : refreshRate;
         }
 
+        /** The Reels tab's text size after this file, the same way. */
+        @Nullable
+        ReelsTextSize.Size reelsTextSizeChange() {
+            return reelsTextSize == null || reelsTextSize == REELS_TEXT_SIZE.savedValue() ? null : reelsTextSize;
+        }
+
         /** How a reel's post date reads after this file, the same way. */
         @Nullable
         ReelDateStyle dateStyleChange() {
@@ -2079,6 +2161,7 @@ public final class SettingsBackup {
             if (headerFont != null) state.putString(HEADER_FONT_NAME, headerFont.fileValue);
             if (logoEmoji != null) state.putString(LOGO_EMOJI_NAME, logoEmoji);
             for (Map.Entry<StringSetting, String> number : numbers.entrySet()) state.putString(number.getKey().key, number.getValue());
+            for (Map.Entry<StringSetting, String> colour : topBarColors.entrySet()) state.putString(colour.getKey().key, colour.getValue());
             if (accentCustom != null) state.putString(ACCENT_CUSTOM_NAME, accentCustom);
             if (reelsOrder != null) state.putString(REELS_ORDER_NAME, reelsOrder.fileValue);
             if (burnIn != null) state.putString(BURN_IN_NAME, burnIn.fileValue);
@@ -2092,6 +2175,7 @@ public final class SettingsBackup {
             if (grayOver != null) state.putString(GRAY_OVER_NAME, grayOver.fileValue);
             if (newRowMark != null) state.putString(NEW_ROW_MARK_NAME, newRowMark.fileValue);
             if (refreshRate != null) state.putString(REFRESH_RATE_NAME, refreshRate.fileValue);
+            if (reelsTextSize != null) state.putString(REELS_TEXT_SIZE_NAME, reelsTextSize.fileValue);
             if (dateStyle != null) state.putString(DATE_STYLE_NAME, dateStyle.fileValue);
             if (commentsHeight != null) state.putString(COMMENTS_HEIGHT_NAME, commentsHeight.fileValue);
             state.putInt(UNKNOWN, unknown);
@@ -2180,6 +2264,7 @@ public final class SettingsBackup {
             read.grayOver = GrayOver.fromFile(state.get(GRAY_OVER_NAME));
             read.newRowMark = NewRowMark.fromFile(state.get(NEW_ROW_MARK_NAME));
             read.refreshRate = RefreshRate.Rate.fromFile(state.get(REFRESH_RATE_NAME));
+            read.reelsTextSize = ReelsTextSize.Size.fromFile(state.get(REELS_TEXT_SIZE_NAME));
             read.dateStyle = ReelDateStyle.fromFile(state.get(DATE_STYLE_NAME));
             read.commentsHeight = CommentsHeight.fromFile(state.get(COMMENTS_HEIGHT_NAME));
             Object background = state.get(BACKGROUND_NAME);
@@ -2205,6 +2290,10 @@ public final class SettingsBackup {
                 Object value = state.get(number.key);
                 if (isNumber(value)) read.numbers.put(number, (String) value);
             }
+            for (StringSetting colour : TOP_BAR_COLORS) {
+                Object value = state.get(colour.key);
+                if (isMarkColor(value)) read.topBarColors.put(colour, (String) value);
+            }
             Object accentCustom = state.get(ACCENT_CUSTOM_NAME);
             read.accentCustom = isAccentCustom(accentCustom) ? (String) accentCustom : null;
             if (read.hidden != null && read.kept != null && !read.wordListsFit()) return null;
@@ -2217,8 +2306,8 @@ public final class SettingsBackup {
      * paused Facebook is answered, so exporting while paused keeps what the person chose.
      *
      * <p>Making one is a single pass on the calling thread, and the settings screen changes what's
-     * saved on the main thread: a Quick setup flips its switches one after another in one step
-     * there, and the two word lists are saved there one at a time. So an export makes its own on
+     * saved on the main thread: Reset to defaults saves a page's switches in one batch there, and
+     * the two word lists are saved there one at a time. So an export makes its own on
      * the main thread, where none of that can be halfway, and the file holds what was saved when
      * the person asked for it. Read on a worker instead, as exports once were, the values could
      * straddle such a change and make a file nobody chose. They never change afterwards, which
@@ -2284,6 +2373,7 @@ public final class SettingsBackup {
             switches.put(TEXT_SIZE.key, of(TEXT_SIZE).fileValue);
             switches.put(NEW_ROW_MARK.key, of(NEW_ROW_MARK).fileValue);
             switches.put(REFRESH_RATE.key, of(REFRESH_RATE).fileValue);
+            switches.put(REELS_TEXT_SIZE.key, of(REELS_TEXT_SIZE).fileValue);
             switches.put(ACCENT.key, of(ACCENT).fileValue);
             switches.put(CEILING.key, of(CEILING).fileValue);
             switches.put(AGE.key, of(AGE).fileValue);
@@ -2316,6 +2406,10 @@ public final class SettingsBackup {
             switches.put(HEADER_FONT.key, of(HEADER_FONT).fileValue);
             switches.put(LOGO_EMOJI.key, LogoEmoji.clean(of(LOGO_EMOJI)));
             for (StringSetting number : NUMBERS) switches.put(number.key, fileNumber(of(number)));
+            for (StringSetting colour : TOP_BAR_COLORS) {
+                String stored = MarkColors.stored(of(colour));
+                switches.put(colour.key, stored == null ? "" : stored);
+            }
             String accentCustom = AccentColor.customStored(of(ACCENT_CUSTOM));
             switches.put(ACCENT_CUSTOM.key, accentCustom == null ? "" : accentCustom);
             return new JSONObject()
@@ -2468,6 +2562,7 @@ public final class SettingsBackup {
         HeaderFont headerFont = null;
         String logoEmoji = null;
         Map<StringSetting, String> numbers = new LinkedHashMap<>();
+        Map<StringSetting, String> topBarColors = new LinkedHashMap<>();
         String accentCustom = null;
         ReelsOrder reelsOrder = null;
         BurnInMode burnIn = null;
@@ -2481,6 +2576,7 @@ public final class SettingsBackup {
         GrayOver grayOver = null;
         NewRowMark newRowMark = null;
         RefreshRate.Rate refreshRate = null;
+        ReelsTextSize.Size reelsTextSize = null;
         ReelDateStyle dateStyle = null;
         CommentsHeight commentsHeight = null;
         Boolean legacyFullHeight = null;
@@ -2623,6 +2719,13 @@ public final class SettingsBackup {
                 numbers.put(number, (String) value);
                 continue;
             }
+            StringSetting topBarColor = topBarColorNamed(name);
+            if (topBarColor != null) {
+                Object value = values.opt(name);
+                if (!isMarkColor(value)) throw new Rejected(Reason.VALUE, "Not a color code: " + name);
+                topBarColors.put(topBarColor, (String) value);
+                continue;
+            }
             if (ACCENT_CUSTOM.key.equals(name)) {
                 Object value = values.opt(name);
                 if (!isAccentCustom(value)) throw new Rejected(Reason.VALUE, "Not a color code: " + name);
@@ -2704,6 +2807,11 @@ public final class SettingsBackup {
             if (REFRESH_RATE.key.equals(name)) {
                 refreshRate = RefreshRate.Rate.fromFile(values.opt(name));
                 if (refreshRate == null) throw new Rejected(Reason.VALUE, "Not a refresh rate: " + name);
+                continue;
+            }
+            if (REELS_TEXT_SIZE.key.equals(name)) {
+                reelsTextSize = ReelsTextSize.Size.fromFile(values.opt(name));
+                if (reelsTextSize == null) throw new Rejected(Reason.VALUE, "Not a Reels text size: " + name);
                 continue;
             }
             if (DATE_STYLE.key.equals(name)) {
@@ -2923,6 +3031,7 @@ public final class SettingsBackup {
         read.headerFont = headerFont;
         read.logoEmoji = logoEmoji;
         read.numbers.putAll(numbers);
+        read.topBarColors.putAll(topBarColors);
         read.accentCustom = accentCustom;
         read.reelsOrder = reelsOrder;
         read.burnIn = burnIn;
@@ -2936,6 +3045,7 @@ public final class SettingsBackup {
         read.grayOver = grayOver;
         read.newRowMark = newRowMark;
         read.refreshRate = refreshRate;
+        read.reelsTextSize = reelsTextSize;
         read.dateStyle = dateStyle;
         read.commentsHeight = commentsHeight;
         return read;

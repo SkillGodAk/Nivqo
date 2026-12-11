@@ -266,6 +266,9 @@ final class AppPages {
             upsells.addPreference(toggle(context, Settings.HIDE_META_AI_POST_BUTTONS,
                     L10n.t("Hides the other Meta AI buttons Facebook puts under posts. The post's next button shows instead, if "
                             + "it has one.")));
+            upsells.addPreference(toggle(context, Settings.HIDE_FORUM_OFFER,
+                    L10n.t("Closes Facebook's offer to install the Forum app when you go into a group, the way its close "
+                            + "button would. Groups work as before.")));
         }
     }
 
@@ -312,6 +315,8 @@ final class AppPages {
                 search.addPreference(toggle(context, Settings.SEARCH_VIDEOS_TAB,
                         L10n.t("Puts Videos in the row over search results, next to Posts, so you can see only videos "
                                 + "for what you searched.")));
+                search.addPreference(toggle(context, Settings.HIDE_META_AI_SEARCH_TAB,
+                        L10n.t("Takes Meta AI out of the row over search results.")));
             }
             if (build.contains(PatchFamily.SEARCH_SAVED_BUTTON)) {
                 search.addPreference(toggle(context, Settings.SEARCH_SAVED_BUTTON,
@@ -344,6 +349,10 @@ final class AppPages {
             marketplace.addPreference(toggle(context, Settings.MARKETPLACE_LISTING_DATE,
                     L10n.t("A listing's page says how long ago it was listed and the date, under its price and next to its place. "
                             + "Facebook only shows it for new listings.")));
+            // Read as each answer of the home feed starts, so a change shows the next time it loads (#643).
+            marketplace.addPreference(toggle(context, Settings.HIDE_MARKETPLACE_FEED,
+                    L10n.t("Marketplace opens without the feed of listings it picks for you, so you go straight to "
+                            + "searching. Search results still show.")));
         }
         if (build.contains(PatchFamily.SELLER_VIEW_PROFILE)) {
             // Read as a seller's page opens, so a change shows on the next one.
@@ -711,6 +720,11 @@ final class AppPages {
                     L10n.t("Stops the camera roll processing behind sharing suggestions, which goes through your photos "
                             + "and videos and uploads photos and details about them, and stops the report of how many you "
                             + "have. Restart Facebook to see the change.")));
+            // Facebook registers its motion listeners as it starts.
+            privacy.addPreference(toggle(context, Settings.HOLD_MOTION_SENSORS,
+                    L10n.t("Stops Facebook keeping the motion sensor busy the whole time it's open, for shake to report "
+                            + "and the phone movement details it collects, so phone gestures like a flashlight shake "
+                            + "keep working. Shake to report stops. Restart Facebook to see the change.")));
         }
         if (build.contains(PatchFamily.EXTERNAL_BROWSER)) {
             privacy.addPreference(toggle(context, Settings.HOLD_LINK_HISTORY,

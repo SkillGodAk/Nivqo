@@ -59,12 +59,6 @@ public final class MessengerIcon {
     /** Counted when Facebook's built-in Chats activity refused to start. */
     static final String CHATS_REFUSED = "Facebook Chats refused to start";
 
-    /**
-     * Counted when, with the switch off, a copy of Facebook opened a copy of Messenger where Facebook
-     * would have opened Meta's Messenger installed beside it (#595).
-     */
-    static final String OPENED_COPY = "opened the Messenger copy over Meta's";
-
     /** Facebook's own package name. Running under any other, this is a copy of Facebook (#595). */
     static final String FACEBOOK = "com.facebook.katana";
 
@@ -266,16 +260,6 @@ public final class MessengerIcon {
         }
         Intent launch = packages.getLaunchIntentForPackage(MessengerCard.MESSENGER);
         return launch != null ? launch : copyLaunch(packages, self);
-    }
-
-    /**
-     * Whether Facebook, running as [self], would pass over a copy of Messenger with the switch off:
-     * [self] is a copy of Facebook, and Meta's Messenger, which Facebook hands the tap to, is
-     * installed beside a copy. Without Meta's Messenger, Facebook opens its own Chats, and that stays.
-     */
-    static boolean passesOverCopy(PackageManager packages, @Nullable String self) {
-        return isFacebookCopy(self) && packages.getLaunchIntentForPackage(MessengerCard.MESSENGER) != null
-                && copyLaunch(packages, self) != null;
     }
 
     /** Whether [self], the running app's package, is a copy of Facebook under another name. */

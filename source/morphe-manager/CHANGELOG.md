@@ -1,3 +1,47 @@
+## [2.10.2](https://github.com/MorpheApp/morphe-manager/compare/v2.10.1...v2.10.2) (2026-12-03)
+
+### Bug Fixes
+
+* Update smali dependency ([8618ce1](https://github.com/MorpheApp/morphe-manager/commit/8618ce192e6b86bdd5fc715a4ba5e348d9bf34ba))
+
+## [2.10.1](https://github.com/MorpheApp/morphe-manager/compare/v2.10.0...v2.10.1) (2026-12-02)
+
+### Bug Fixes
+
+* Update Patcher dependency ([6101559](https://github.com/MorpheApp/morphe-manager/commit/6101559508908610fee24b676cd4cb94ee80a8f3))
+
+## [2.10.0](https://github.com/MorpheApp/morphe-manager/compare/v2.9.0...v2.10.0) (2026-12-02)
+
+### Features
+
+* Run the patcher JVM on the bionic OpenJDK of Termux ([#1565](https://github.com/MorpheApp/morphe-manager/issues/1565)) ([24ed6b7](https://github.com/MorpheApp/morphe-manager/commit/24ed6b71f1a4e7aa83d04f6034ee5f1380e15d05))
+
+### Bug Fixes
+
+* Apply the patch of the build being patched when names repeat ([e0931b8](https://github.com/MorpheApp/morphe-manager/commit/e0931b868f7912af63267917593daccdfef833d0))
+* Install right away when the conflicting app is already gone ([204de05](https://github.com/MorpheApp/morphe-manager/commit/204de054305ec6cfc62cd63c078c9db5095ad331))
+* Narrow patches to a build only by their own source's form factors ([dee6b79](https://github.com/MorpheApp/morphe-manager/commit/dee6b79f5e249a01082e261eb3fe9512122d274e))
+* Stop reorder drags from jumping the list to the top ([b78d567](https://github.com/MorpheApp/morphe-manager/commit/b78d5671652829021fcf56d4d4d940e9a38685e6))
+
+## [2.9.1-dev.3](https://github.com/MorpheApp/morphe-manager/compare/v2.9.1-dev.2...v2.9.1-dev.3) (2026-12-01)
+
+### Bug Fixes
+
+* Install right away when the conflicting app is already gone ([204de05](https://github.com/MorpheApp/morphe-manager/commit/204de054305ec6cfc62cd63c078c9db5095ad331))
+
+## [2.9.1-dev.2](https://github.com/MorpheApp/morphe-manager/compare/v2.9.1-dev.1...v2.9.1-dev.2) (2026-12-01)
+
+### Bug Fixes
+
+* Apply the patch of the build being patched when names repeat ([e0931b8](https://github.com/MorpheApp/morphe-manager/commit/e0931b868f7912af63267917593daccdfef833d0))
+* Stop reorder drags from jumping the list to the top ([b78d567](https://github.com/MorpheApp/morphe-manager/commit/b78d5671652829021fcf56d4d4d940e9a38685e6))
+
+## [2.9.1-dev.1](https://github.com/MorpheApp/morphe-manager/compare/v2.9.0...v2.9.1-dev.1) (2026-11-30)
+
+### Bug Fixes
+
+* Narrow patches to a build only by their own source's form factors ([dee6b79](https://github.com/MorpheApp/morphe-manager/commit/dee6b79f5e249a01082e261eb3fe9512122d274e))
+
 ## Nivqo 2.9.1 (2026-12-01)
 
 ### Fixes
@@ -7,6 +51,7 @@
 * Reject release APKs when Android/JVM embedded Patcher versions disagree with 2.7.0, or included offline MPPs are incompatible.
 * Use Nivqo product name in outdated-patcher warnings.
 * Preserve the original signing identity, Nivqo-only OTA, and same 277 signed patches.
+
 
 ## [2.9.0](https://github.com/MorpheApp/morphe-manager/compare/v2.8.0...v2.9.0) (2026-11-30)
 

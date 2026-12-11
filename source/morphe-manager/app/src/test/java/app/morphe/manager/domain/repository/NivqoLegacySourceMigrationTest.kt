@@ -2,6 +2,7 @@ package app.morphe.manager.domain.repository
 
 import app.morphe.manager.data.room.bundles.PatchBundleEntity
 import app.morphe.manager.data.room.bundles.Source
+import app.morphe.manager.util.SourceUrl
 import app.morphe.manager.util.isNewerVersion
 import io.ktor.http.Url
 import org.junit.Assert.assertFalse
@@ -27,9 +28,15 @@ class NivqoLegacySourceMigrationTest {
         assertTrue(PatchBundleRepository.isRetiredMorpheEntity(
             entity(0, Source.Remote(Url("https://github.com/SkillGodAk/Nivqo")), "Custom name")
         ))
-        assertTrue(PatchBundleRepository.isRetiredMorpheEntity(
-            entity(15, Source.Remote(Url("https://github.com/MorpheApp/morphe-patches")))
-        ))
+    }
+
+    @Test fun manuallyAddedMorpheSurvivesReloadAfterItsManifestNameIsRead() {
+        val endpoint = SourceUrl.normalizeBundleUrl("https://github.com/MorpheApp/morphe-patches")
+        val source = Source.from(endpoint)
+        assertTrue(source is Source.Remote)
+        assertFalse(PatchBundleRepository.isRetiredMorpheEntity(entity(15, source, "")))
+        assertFalse(PatchBundleRepository.isRetiredMorpheEntity(entity(15, source)))
+        assertFalse(PatchBundleRepository.isNivqoUpdateNotificationSource(15, endpoint))
     }
 
     @Test fun customSourcesAndNivqoOfficialSourcesRemain() {

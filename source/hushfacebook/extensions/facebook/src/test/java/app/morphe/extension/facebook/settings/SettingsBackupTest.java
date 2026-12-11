@@ -92,6 +92,7 @@ import app.morphe.extension.facebook.media.RecentlyWatched;
 import app.morphe.extension.facebook.misc.OpeningPause;
 import app.morphe.extension.facebook.misc.PostMenuItems;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
+import app.morphe.extension.facebook.misc.ReelsTextSize;
 import app.morphe.extension.facebook.misc.RefreshRate;
 import app.morphe.extension.facebook.misc.TextSize;
 import app.morphe.extension.facebook.theme.AccentColor;
@@ -163,6 +164,9 @@ public class SettingsBackupTest {
         out.put("hushfacebook_header_picture",
                 "it names the picture at the top of Home, whose shrunk copy only this install holds. A settings file "
                         + "can't carry the picture itself, and the name alone would point at nothing on another phone.");
+        out.put("hushfacebook_home_feed_picture",
+                "it names the picture behind the Home feed (#672), whose shrunk copy only this install holds, the "
+                        + "same as the header picture.");
         out.put("hushfacebook_in_app_proxy",
                 "it names a proxy on this phone or its network, often a VLESS app's local port. On a phone "
                         + "without that proxy, Facebook couldn't connect at all.");
@@ -199,8 +203,7 @@ public class SettingsBackupTest {
                 BaseSettings.DEBUG_LOG_FILTERS, BaseSettings.DEBUG_STACKTRACE, BaseSettings.DEBUG_TOAST_ON_ERROR,
                 BaseSettings.CAPTURE_JAVA_CRASHES, BaseSettings.MORPHE_LANGUAGE, BaseSettings.SHOW_MENU_ICONS,
                 BaseSettings.FIRST_TIME_APP_LAUNCHED, BaseSettings.EXPERIMENTAL_APP_CONFIRMED,
-                BaseSettings.CHECK_ENVIRONMENT_WARNINGS_ISSUED, BaseSettings.HIDE_QUICK_SETUPS,
-                BaseSettings.SETTINGS_LANGUAGE);
+                BaseSettings.CHECK_ENVIRONMENT_WARNINGS_ISSUED, BaseSettings.SETTINGS_LANGUAGE);
     }
 
     private static final String EXPORT_ROW = "action_export_settings";
@@ -262,6 +265,7 @@ public class SettingsBackupTest {
         Settings.TEXT_SIZE.resetToDefault();
         Settings.NEW_ROW_MARK.resetToDefault();
         Settings.REFRESH_RATE.resetToDefault();
+        Settings.REELS_TEXT_SIZE.resetToDefault();
         Settings.ACCENT_COLOR.resetToDefault();
         Settings.VIDEO_SUBFOLDER.resetToDefault();
         Settings.PHOTO_SUBFOLDER.resetToDefault();
@@ -286,11 +290,14 @@ public class SettingsBackupTest {
         Settings.STORIES_TRAY_SIZE.resetToDefault();
         Settings.BURN_IN_LEVEL.resetToDefault();
         Settings.SEE_THROUGH_OPACITY.resetToDefault();
+        Settings.TOP_BAR_COLOR.resetToDefault();
+        Settings.TOP_BAR_SECOND_COLOR.resetToDefault();
         Settings.TAB_BAR_WIDTH.resetToDefault();
         Settings.TAB_BAR_HEIGHT.resetToDefault();
         Settings.TEXT_BOX_DARKNESS.resetToDefault();
         Settings.POST_PICTURE_SIZE.resetToDefault();
         Settings.COMMENT_PICTURE_SIZE.resetToDefault();
+        Settings.REEL_PICTURE_SIZE.resetToDefault();
         Settings.SEEN_MENU_TILES.resetToDefault();
         Settings.SEEN_SHARE_ITEMS.resetToDefault();
         Settings.HIDDEN_POST_MENU_ITEMS.resetToDefault();
@@ -338,13 +345,13 @@ public class SettingsBackupTest {
         for (Setting<?> setting : SettingsBackup.VALUES) {
             assertFalse(setting.key + " is carried and kept out at once", VALUES_STAY_OUT.containsKey(setting.key));
         }
-        assertEquals(Arrays.<Setting<?>>asList(Settings.HIDDEN_WORDS, Settings.KEPT_WORDS, Settings.HIDDEN_SOURCES, Settings.HIDDEN_FEED_TYPES, Settings.HIDE_POSTS_OVER_REACTIONS, Settings.HIDE_POSTS_OLDER_THAN, Settings.STORIES_TRAY_SIZE, Settings.REEL_CLEAN_RETURN, Settings.BURN_IN_GUARD, Settings.BURN_IN_WAIT, Settings.BURN_IN_LEVEL, Settings.GRAY_REELS_OVER, Settings.REEL_POST_DATE_STYLE, Settings.REELS_ORDER, Settings.HOLD_REACTION, Settings.COMMENTS_HEIGHT, Settings.RECENTLY_WATCHED_KEEP, Settings.CHAT_BACKGROUND_COLOR, Settings.HIDDEN_SHARE_ITEMS, Settings.HIDDEN_POST_MENU_ITEMS, Settings.HIDDEN_MENU_TILES, Settings.HOME_FEED, Settings.TAB_ORDER, Settings.SEE_THROUGH_OPACITY, Settings.SEE_THROUGH_BLUR, Settings.TAB_BAR_WIDTH, Settings.TAB_BAR_HEIGHT, Settings.AMOLED_BACKGROUND, Settings.AMOLED_LIGHT_BACKGROUND, Settings.HEADER_TEXT, Settings.HEADER_TEXT_FONT, Settings.POST_PICTURE_SIZE, Settings.COMMENT_PICTURE_SIZE, Settings.SEEN_POSTS_KEEP, Settings.FOLD_POST_TEXT, Settings.FOLD_COMMENTS, Settings.FOLD_REEL_CAPTIONS, Settings.TEXT_BOX_DARKNESS, Settings.SAVE_TO,
+        assertEquals(Arrays.<Setting<?>>asList(Settings.HIDDEN_WORDS, Settings.KEPT_WORDS, Settings.HIDDEN_SOURCES, Settings.HIDDEN_FEED_TYPES, Settings.HIDE_POSTS_OVER_REACTIONS, Settings.HIDE_POSTS_OLDER_THAN, Settings.STORIES_TRAY_SIZE, Settings.REEL_CLEAN_RETURN, Settings.BURN_IN_GUARD, Settings.BURN_IN_WAIT, Settings.BURN_IN_LEVEL, Settings.GRAY_REELS_OVER, Settings.REEL_POST_DATE_STYLE, Settings.REELS_ORDER, Settings.HOLD_REACTION, Settings.COMMENTS_HEIGHT, Settings.RECENTLY_WATCHED_KEEP, Settings.CHAT_BACKGROUND_COLOR, Settings.HIDDEN_SHARE_ITEMS, Settings.HIDDEN_POST_MENU_ITEMS, Settings.HIDDEN_MENU_TILES, Settings.HOME_FEED, Settings.TAB_ORDER, Settings.SEE_THROUGH_OPACITY, Settings.SEE_THROUGH_BLUR, Settings.TOP_BAR_COLOR, Settings.TOP_BAR_SECOND_COLOR, Settings.TAB_BAR_WIDTH, Settings.TAB_BAR_HEIGHT, Settings.AMOLED_BACKGROUND, Settings.AMOLED_LIGHT_BACKGROUND, Settings.HEADER_TEXT, Settings.HEADER_TEXT_FONT, Settings.POST_PICTURE_SIZE, Settings.COMMENT_PICTURE_SIZE, Settings.REEL_PICTURE_SIZE, Settings.SEEN_POSTS_KEEP, Settings.FOLD_POST_TEXT, Settings.FOLD_COMMENTS, Settings.FOLD_REEL_CAPTIONS, Settings.TEXT_BOX_DARKNESS, Settings.SAVE_TO,
                 Settings.SAVE_FOLDER, Settings.VIDEO_SUBFOLDER, Settings.PHOTO_SUBFOLDER, Settings.DOWNLOAD_QUALITY,
                 Settings.FILENAME_TEMPLATE, Settings.PHOTO_FILENAME_TEMPLATE, Settings.DOWNLOAD_ACTION, Settings.SEND_TO_APP,
                 Settings.START_TAB, Settings.FEEDS_SUBTAB, Settings.COMMENT_ORDER, Settings.PLAYBACK_QUALITY,
                 Settings.REELS_PLAYBACK_QUALITY, Settings.STORIES_PLAYBACK_QUALITY, Settings.VIDEO_BUFFER, Settings.QUIET_HOURS_FROM,
                 Settings.QUIET_HOURS_UNTIL, Settings.APP_LOCK_AFTER, Settings.OPENING_PAUSE_LENGTH, Settings.BREAK_AFTER,
-                Settings.BREAK_LENGTH, Settings.TEXT_SIZE, Settings.REFRESH_RATE, Settings.NEW_ROW_MARK, Settings.ACCENT_COLOR, Settings.ACCENT_CUSTOM, Settings.LOGO_EMOJI, Settings.BADGE_COLOR, Settings.LOGO_COLOR, Settings.TAB_COLOR), SettingsBackup.VALUES);
+                Settings.BREAK_LENGTH, Settings.TEXT_SIZE, Settings.REELS_TEXT_SIZE, Settings.REFRESH_RATE, Settings.NEW_ROW_MARK, Settings.ACCENT_COLOR, Settings.ACCENT_CUSTOM, Settings.LOGO_EMOJI, Settings.BADGE_COLOR, Settings.LOGO_COLOR, Settings.TAB_COLOR), SettingsBackup.VALUES);
         assertEquals(Settings.SAVE_TO, SettingsBackup.TO);
         assertEquals(Settings.HIDDEN_WORDS, SettingsBackup.HIDDEN);
         assertEquals(Settings.KEPT_WORDS, SettingsBackup.KEPT);
@@ -379,6 +386,7 @@ public class SettingsBackupTest {
         assertEquals(Settings.QUIET_HOURS_UNTIL, SettingsBackup.QUIET_UNTIL);
         assertEquals(Settings.TEXT_SIZE, SettingsBackup.TEXT_SIZE);
         assertEquals(Settings.REFRESH_RATE, SettingsBackup.REFRESH_RATE);
+        assertEquals(Settings.REELS_TEXT_SIZE, SettingsBackup.REELS_TEXT_SIZE);
         assertEquals(Settings.NEW_ROW_MARK, SettingsBackup.NEW_ROW_MARK);
         assertEquals(Settings.HEADER_TEXT_FONT, SettingsBackup.HEADER_FONT);
         assertEquals(Settings.ACCENT_COLOR, SettingsBackup.ACCENT);
@@ -1588,6 +1596,72 @@ public class SettingsBackupTest {
         assertEquals("#12AB9F", SettingsBackup.Snapshot.fromBundle(state).accentCustom);
         state.putString("accent_custom", "#12ab9f");
         assertNull(SettingsBackup.Snapshot.fromBundle(state).accentCustom);
+    }
+
+    /**
+     * Top bar color and its second color (#671) go out and come back as their rows keep them, and a
+     * code written any other way refuses the whole file, as a Badge color does.
+     */
+    @Test
+    public void theTopBarColorsRoundTripAsTheirRowsKeepThem() throws Exception {
+        Settings.TOP_BAR_COLOR.save("#1E3A8A");
+        Settings.TOP_BAR_SECOND_COLOR.save(" 6a1b9a ");
+        String file = SettingsBackup.create();
+        JSONObject written = new JSONObject(file).getJSONObject("settings");
+        assertEquals("#1E3A8A", written.get(SettingsBackup.TOP_BAR.key));
+        assertEquals("#6A1B9A", written.get(SettingsBackup.TOP_BAR_SECOND.key));
+        Settings.TOP_BAR_COLOR.resetToDefault();
+        Settings.TOP_BAR_SECOND_COLOR.resetToDefault();
+
+        SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+        assertEquals(2, snapshot.topBarColorChanges().size());
+        assertEquals(2, SettingsBackup.apply(snapshot));
+        assertEquals("#1E3A8A", Settings.TOP_BAR_COLOR.savedValue());
+        assertEquals("#6A1B9A", Settings.TOP_BAR_SECOND_COLOR.savedValue());
+        assertEquals("a file read back is the file", file, SettingsBackup.create());
+        assertEquals(0, SettingsBackup.parse(file).changes().size());
+        assertEquals("The Top bar color row will be set to #1E3A8A.",
+                SettingsBackupPreference.topBarColorSentence(SettingsBackup.TOP_BAR, "#1E3A8A")
+                        .replace(String.valueOf((char) 0x2068), "").replace(String.valueOf((char) 0x2069), ""));
+        assertEquals("The Top bar second color row will go back to its default.",
+                SettingsBackupPreference.topBarColorSentence(SettingsBackup.TOP_BAR_SECOND, "")
+                        .replace(String.valueOf((char) 0x2068), "").replace(String.valueOf((char) 0x2069), ""));
+
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"#1e3a8a", "1E3A8A", "#801E3A8A", "navy", 5, true, JSONObject.NULL}) {
+            for (StringSetting colour : SettingsBackup.TOP_BAR_COLORS) {
+                JSONObject hostile = new JSONObject(file);
+                hostile.getJSONObject("settings").put(colour.key, refused);
+                try {
+                    SettingsBackup.parse(hostile.toString());
+                    fail("a file with the top bar color " + printable(String.valueOf(refused)) + " was read");
+                } catch (SettingsBackup.Rejected rejected) {
+                    assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+                }
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        JSONObject blank = new JSONObject(file);
+        blank.getJSONObject("settings").put(SettingsBackup.TOP_BAR_SECOND.key, "");
+        assertEquals(1, SettingsBackup.apply(SettingsBackup.parse(blank.toString())));
+        assertEquals("", Settings.TOP_BAR_SECOND_COLOR.savedValue());
+
+        // An older file without them leaves them as they are.
+        Settings.TOP_BAR_COLOR.save("#101010");
+        JSONObject older = new JSONObject(file);
+        older.getJSONObject("settings").remove(SettingsBackup.TOP_BAR.key);
+        older.getJSONObject("settings").remove(SettingsBackup.TOP_BAR_SECOND.key);
+        SettingsBackup.apply(SettingsBackup.parse(older.toString()));
+        assertEquals("#101010", Settings.TOP_BAR_COLOR.savedValue());
+
+        Settings.TOP_BAR_COLOR.save("not a color");
+        assertEquals("", new JSONObject(SettingsBackup.create()).getJSONObject("settings").get(SettingsBackup.TOP_BAR.key));
+
+        Bundle state = snapshot.toBundle();
+        assertEquals("#6A1B9A", SettingsBackup.Snapshot.fromBundle(state).topBarColors.get(SettingsBackup.TOP_BAR_SECOND));
+        state.putString(SettingsBackup.TOP_BAR_SECOND.key, "#6a1b9a");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).topBarColors.get(SettingsBackup.TOP_BAR_SECOND));
     }
 
     /**
@@ -3457,6 +3531,62 @@ public class SettingsBackupTest {
     }
 
     /**
+     * Text size on the Reels tab (#649) goes out as its file value and comes back only as one this
+     * build offers, with a sentence in the preview: anything else, or a value that isn't text,
+     * refuses the file, and a file from before it was carried leaves it alone.
+     */
+    @Test
+    public void theReelsTextSizeRoundTripsAndComesBackOnlyAsOneThisBuildOffers() throws Exception {
+        for (ReelsTextSize.Size choice : ReelsTextSize.Size.values()) {
+            ReelsTextSize.Size other = choice == ReelsTextSize.Size.P130 ? ReelsTextSize.Size.P85 : ReelsTextSize.Size.P130;
+            Settings.REELS_TEXT_SIZE.save(choice);
+            String file = SettingsBackup.create();
+            assertEquals(choice.fileValue, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.REELS_TEXT_SIZE.key));
+            Settings.REELS_TEXT_SIZE.save(other);
+
+            SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+            assertEquals(choice, snapshot.reelsTextSize);
+            assertEquals(choice, snapshot.reelsTextSizeChange());
+            Map<Setting<?>, Object> expected = new LinkedHashMap<>();
+            expected.put(SettingsBackup.REELS_TEXT_SIZE, choice);
+            assertEquals(expected, snapshot.changes());
+            assertEquals(1, SettingsBackup.apply(snapshot));
+            assertEquals(choice, Settings.REELS_TEXT_SIZE.savedValue());
+            assertEquals("a file read back is the file", file, SettingsBackup.create());
+            assertEquals("the same size again changes nothing", 0, SettingsBackup.parse(file).changes().size());
+            Bundle state = SettingsBackup.parse(file).toBundle();
+            assertEquals("a preview kept across a rebuild keeps it", choice, SettingsBackup.Snapshot.fromBundle(state).reelsTextSize);
+        }
+
+        Settings.REELS_TEXT_SIZE.save(ReelsTextSize.Size.P120);
+        String file = SettingsBackup.create();
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"P130", "SAME", "130%", "75", "", 130, true, JSONObject.NULL,
+                new JSONObject(), new org.json.JSONArray()}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.REELS_TEXT_SIZE.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the Reels text size " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        SettingsBackup.Snapshot older = SettingsBackup.parse(fileWith(Settings.HIDE_SUGGESTED_POSTS, false));
+        assertNull(older.reelsTextSize);
+        assertNull(older.reelsTextSizeChange());
+        SettingsBackup.apply(older);
+        assertEquals(ReelsTextSize.Size.P120, Settings.REELS_TEXT_SIZE.savedValue());
+
+        assertEquals("Text on the Reels tab will follow Text size.",
+                SettingsBackupPreference.reelsTextSizeSentence(ReelsTextSize.Size.SAME));
+        assertEquals("Text on the Reels tab will be 130% of the size your phone's font size setting gives it.",
+                SettingsBackupPreference.reelsTextSizeSentence(ReelsTextSize.Size.P130));
+    }
+
+    /**
      * Mark new settings goes out as its file value and comes back only as one this build offers,
      * with a sentence in the preview: anything else, or a value that isn't text, refuses the file.
      */
@@ -4197,59 +4327,94 @@ public class SettingsBackupTest {
     }
 
     /**
-     * An export asked for just before a Quick setup, whose worker gets to run only once the setup
-     * is halfway down its rows. A worker reading the switches at that moment finds some of the
-     * setup's switches on and the rest still off, a mix nobody chose, and that's where exports used
-     * to read them. The file holds every switch as it was when the export was asked for, and an
-     * export asked for after the setup holds all of it.
+     * An export asked for just before Reset to defaults, whose worker gets to run as the reset's
+     * first switch is announced. The reset saves the page's switches in one batch, so a worker
+     * reading then finds every one of them back and never a mix nobody chose. The file holds every
+     * switch as it was when the export was asked for, and an export asked for after the reset holds
+     * all of it.
      */
     @Test
-    public void anExportOverlappingAQuickSetupHoldsTheChoicesFromBeforeIt() throws Exception {
-        for (BooleanSetting setting : QuickSetupKeys.QUIET) setting.save(false);
+    public void anExportOverlappingAResetToDefaultsHoldsTheChoicesFromBeforeIt() throws Exception {
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
             Activity activity = controller.get();
-            HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
+            SettingsDialog dialog = SettingsL10nTest.show(activity);
+            HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(dialog);
             List<BooleanSetting> flipped = new ArrayList<>();
-            for (BooleanSetting setting : QuickSetupKeys.QUIET) {
-                Preference row = page.findPreference(setting.key);
-                if (row instanceof TwoStatePreference && !((TwoStatePreference) row).isChecked()) flipped.add(setting);
+            for (Preference section : page.sections()) {
+                if ("News feed".contentEquals(section.getTitle())) {
+                    switchesOnByDefault((android.preference.PreferenceGroup) section, flipped);
+                }
             }
-            assertTrue("Quiet flips too few rows here to stop between two of them", flipped.size() >= 3);
-            String middle = flipped.get(flipped.size() / 2).key;
+            assertTrue("News feed has too few switches on by default to reset", flipped.size() >= 3);
+            for (BooleanSetting setting : flipped) setting.save(false);
+            page.refreshSwitches();
+            page.navigation.navigate("News feed");
+            ShadowLooper.idleMainLooper();
+            Set<String> keys = new HashSet<>();
+            for (BooleanSetting setting : flipped) keys.add(setting.key);
             String before = SettingsBackup.create();
-            Uri uri = SettingsFileProvider.put(AUTHORITY, "during-setup.json", new byte[0]);
+            Uri uri = SettingsFileProvider.put(AUTHORITY, "during-reset.json", new byte[0]);
             ShadowActivity.IntentForResult picker = tap(activity, page, EXPORT_ROW);
 
             String[] midway = new String[1];
             try (WorkerPoolForTests held = WorkerPoolForTests.hold()) {
-                // Each row's write is announced on this thread as it lands, with the setup still going.
-                SharedPreferences.OnSharedPreferenceChangeListener betweenRows = (changed, key) -> {
-                    if (midway[0] == null && middle.equals(key)) midway[0] = letTheExportRunAndRead(held);
+                // Each switch's write is announced on this thread, the first one with the reset still going.
+                SharedPreferences.OnSharedPreferenceChangeListener landed = (changed, key) -> {
+                    if (midway[0] == null && keys.contains(key)) midway[0] = letTheExportRunAndRead(held);
                 };
-                Setting.preferences.preferences.registerOnSharedPreferenceChangeListener(betweenRows);
+                Setting.preferences.preferences.registerOnSharedPreferenceChangeListener(landed);
                 try {
                     shadowOf(answering).receiveResult(picker.intent, Activity.RESULT_OK, new Intent().setData(uri));
-                    page.applyQuickSetup(QuickSetupKeys.quiet());
+                    tapListRow(dialog, SettingsNavigation.RESET);
                 } finally {
-                    Setting.preferences.preferences.unregisterOnSharedPreferenceChangeListener(betweenRows);
+                    Setting.preferences.preferences.unregisterOnSharedPreferenceChangeListener(landed);
                 }
             }
             settle();
             String after = SettingsBackup.create();
 
-            assertNotNull("the export's worker never ran inside the Quick setup", midway[0]);
+            assertNotNull("the export's worker never ran inside the reset", midway[0]);
             assertEquals(0, switchesOn(before, flipped));
             assertEquals(flipped.size(), switchesOn(after, flipped));
-            int mixed = switchesOn(midway[0], flipped);
-            assertTrue("a worker reading halfway through found " + mixed + " of " + flipped.size()
-                    + " switches on, which is no mix", mixed > 0 && mixed < flipped.size());
-            assertEquals("the file holds part of a Quick setup", before,
+            assertEquals("a worker reading during the reset found it halfway", flipped.size(),
+                    switchesOn(midway[0], flipped));
+            assertEquals("the file holds part of a reset", before,
                     new String(SettingsFileProvider.get(uri), StandardCharsets.UTF_8));
 
-            Uri later = SettingsFileProvider.put(AUTHORITY, "after-setup.json", new byte[0]);
+            Uri later = SettingsFileProvider.put(AUTHORITY, "after-reset.json", new byte[0]);
             export(activity, page, later);
             assertEquals(after, new String(SettingsFileProvider.get(later), StandardCharsets.UTF_8));
         }
+    }
+
+    /** The switches in [group] that are on until changed, which a backup carries. */
+    private static void switchesOnByDefault(android.preference.PreferenceGroup group, List<BooleanSetting> into) {
+        for (int i = 0; i < group.getPreferenceCount(); i++) {
+            Preference row = group.getPreference(i);
+            if (row instanceof android.preference.PreferenceScreen) continue;
+            if (row instanceof android.preference.PreferenceGroup) {
+                switchesOnByDefault((android.preference.PreferenceGroup) row, into);
+                continue;
+            }
+            Setting<?> setting = row.hasKey() ? Setting.getSettingFromPath(row.getKey()) : null;
+            if (row instanceof TwoStatePreference && setting instanceof BooleanSetting
+                    && Boolean.TRUE.equals(setting.defaultValue) && SettingsBackup.ALLOWLIST.contains(setting)) {
+                into.add((BooleanSetting) setting);
+            }
+        }
+    }
+
+    /** Taps the row [key] on the settings screen's list. */
+    private static void tapListRow(SettingsDialog dialog, String key) {
+        ListView list = dialog.getView().findViewById(android.R.id.list);
+        for (int at = 0; at < list.getCount(); at++) {
+            if (!key.equals(((Preference) list.getItemAtPosition(at)).getKey())) continue;
+            android.view.View row = list.getAdapter().getView(at, null, list);
+            assertTrue(list.performItemClick(row, at, list.getAdapter().getItemId(at)));
+            ShadowLooper.idleMainLooper();
+            return;
+        }
+        fail("no row " + key);
     }
 
     /**
@@ -4415,7 +4580,7 @@ public class SettingsBackupTest {
             assertEquals(1, ReopenSettingsAfterRestart.changesWaiting(activity));
             assertTrue(AbstractPreferenceFragment.restartPending.contains(Settings.USE_SYSTEM_FONT.key));
             page.navigation.search("system font");
-            assertTrue("the imported change has no visible restart action", visibleKey(page, SettingsNavigation.RESTART));
+            assertTrue("the imported change has no visible restart action", restartButtonShown(page));
         }
     }
 
@@ -4437,7 +4602,7 @@ public class SettingsBackupTest {
                     ReopenSettingsAfterRestart.changesWaiting(activity));
             assertFalse(AbstractPreferenceFragment.restartPending.contains(Settings.USE_SYSTEM_FONT.key));
             page.navigation.search("system font");
-            assertFalse(visibleKey(page, SettingsNavigation.RESTART));
+            assertFalse(restartButtonShown(page));
         }
     }
 
@@ -4506,12 +4671,11 @@ public class SettingsBackupTest {
         }
     }
 
-    private static boolean visibleKey(HushfacebookPreferenceFragment page, String key) {
-        ListView list = page.getView().findViewById(android.R.id.list);
-        for (int index = 0; index < list.getCount(); index++) {
-            if (key.equals(((Preference) list.getItemAtPosition(index)).getKey())) return true;
-        }
-        return false;
+    /** Whether the green Tap to apply changes button shows under the page. */
+    private static boolean restartButtonShown(HushfacebookPreferenceFragment page) {
+        android.view.View bar = page.getParentFragment().getView().findViewWithTag(SettingsDialog.RESTART_BAR);
+        assertNotNull("no green button under the page", bar);
+        return bar.getVisibility() == android.view.View.VISIBLE;
     }
 
     /** A file that moves only the folder says where saves will go, before and after. */

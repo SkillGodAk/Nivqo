@@ -10,11 +10,11 @@ import app.morphe.PatchContexts
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.holdsString
 import app.morphe.patches.facebook.feed.isStringTable
+import app.morphe.patches.facebook.feed.isStringTableCall
 import app.morphe.patches.facebook.feed.namesString
 import app.morphe.patches.facebook.feed.resolveStatic
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -46,7 +46,11 @@ import org.junit.Test
  * move reaches. Reads the fixture bundles from HUSHFACEBOOK_FIXTURE_DIR and skips without it.
  */
 class StoryViewerCleanupFixtureTest {
-    private val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+    private val versions = Fixtures.versions()
+
+    // Whether a build clears the Up next flag in a merged lambda the card's render makes (589's early
+    // 707827143 build, LX/0cSx;, case 14) rather than in a static of the card, as the declared builds do.
+    private val upNextInLambda = mapOf("589.0.0.103.55" to false)
 
     private fun Method.code() = implementation!!.instructions.toList()
     private fun Instruction.reference() = (this as ReferenceInstruction).reference.toString()
@@ -120,7 +124,10 @@ class StoryViewerCleanupFixtureTest {
                     listOf(creditLine, rotating, suggestions).map { it.superclass }.distinct().size)
                 val plain = plainSubtitleField(rotating)
                 assertNotNull("$name: the turning credit line keeps no plain subtitle from its first argument", plain)
-                val flags = labelFlags(rotating)
+                // 589 asks a string table for one label, so the render's tables go along.
+                val tables = FixtureDex.classes(bundle, renderOf(rotating)!!.code().filter(::isStringTableCall)
+                    .map { ((it as ReferenceInstruction).reference as MethodReference).definingClass }.toSet())
+                val flags = labelFlags(rotating) { call -> tables[call.definingClass]?.let { resolveStatic(it, call) } }
                 assertNotNull("$name: the turning credit line tests no flag before each of its labels", flags)
                 assertTrue("$name: a label flag isn't a boolean the turning credit line declares", flags!!.all { flag ->
                     rotating.fields.any { it.name == flag.name && it.type == "Z" && !AccessFlags.STATIC.isSet(it.accessFlags) }
@@ -129,7 +136,7 @@ class StoryViewerCleanupFixtureTest {
                     plainSubtitleField(creditLine) == null)
 
                 val originals = listOf(creditLine, rotating, suggestions).associate { it.type to renderOf(it)!!.code() }
-                val context = PatchContexts.of(listOf(creditLine, rotating, suggestions))
+                val context = PatchContexts.of(listOf(creditLine, rotating, suggestions) + tables.values)
                 context.cleanUpStoryViewer()
                 fun patched(classDef: ClassDef) = context.mutableClassDefBy(classDef.type).methods.single {
                     it.name == "render" && it.parameterTypes.size == 1
@@ -486,18 +493,24 @@ class StoryViewerCleanupFixtureTest {
             for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
                 val name = bundle.name
                 val card = component(bundle, UP_NEXT_CARD)
-                val flag = upNextFlag(card)
-                assertNotNull("$name: the Up next card clears no one flag", flag)
+                val made = card.methods.flatMap { method ->
+                    method.implementation?.instructions?.filter { it.opcode == Opcode.NEW_INSTANCE }?.map { it.reference() }.orEmpty()
+                }.toSet()
+                val lambdas = FixtureDex.classes(bundle, made)
+                val dismiss = upNextDismiss(card) { lambdas[it] }
+                assertNotNull("$name: the Up next card clears no one flag", dismiss)
+                assertEquals("$name: the Up next flag cleared in a lambda", upNextInLambda.getValue(version), dismiss!!.owner != card.type)
+                val flag = dismiss.flag
                 val field = flag.toString()
                 val writers = FixtureDex.methodsWhere(bundle, dexFilter = { dex ->
                     dex.fieldSection.any { it.toString() == field }
-                }) { flagWrites(it, flag!!).isNotEmpty() }
+                }) { flagWrites(it, flag).isNotEmpty() }
                 val owners = writers.map { it.definingClass }.toSet()
                 // Positive controls: the card's dismiss and the state's builder write the flag too, and
                 // the patch has to tell them from the page.
-                assertTrue("$name: the Up next card doesn't clear its flag", card.type in owners)
-                assertTrue("$name: the state's builder doesn't copy the flag", flag!!.definingClass in owners)
-                val pages = writers.filter { it.definingClass != card.type && it.definingClass != flag.definingClass }
+                assertTrue("$name: the Up next card doesn't clear its flag", dismiss.owner in owners)
+                assertTrue("$name: the state's builder doesn't copy the flag", flag.definingClass in owners)
+                val pages = writers.filter { it.definingClass != dismiss.owner && it.definingClass != flag.definingClass }
                 assertEquals("$name: methods setting the Up next flag besides the card and the builder", 1, pages.size)
                 val page = pages.single()
                 val original = page.code()
@@ -529,6 +542,122 @@ class StoryViewerCleanupFixtureTest {
                     val after = context.mutableClassDefBy(type).methods.single { it.signature() == signature }.code().unpadded()
                     assertEquals("$name: $type->$signature changed", before, after)
                 }
+                checked += version
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+    }
+
+    /**
+     * #544: the Up next card at the end of the first person's stories, "Choose whose stories to watch
+     * next.". The check the viewer asks before it moves on from someone's last story says no first
+     * thing on a yes, and the factory building the card's overlay answers null first thing, both the
+     * answers Facebook gives itself when the card isn't due.
+     */
+    @Test
+    fun `each declared build's Up next chooser asks the extension first`() {
+        assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val holders = FixtureDex.classesHolding(bundle, UP_NEXT_CHOOSER_SWIPED)
+                    .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
+                val check = upNextChooserCheck(holders)
+                assertNotNull("$name: no one check holds for the Up next chooser", check)
+                val checkCode = check!!.code()
+                // Positive control: Facebook's own check says no when the chooser isn't due.
+                assertTrue("$name: the check never says no itself", returnsFalse(checkCode))
+                // A Redex-merged method would dispatch on a switch, and an early answer would stop its siblings too.
+                assertTrue("$name: the check dispatches on a switch",
+                    checkCode.none { it.opcode == Opcode.PACKED_SWITCH || it.opcode == Opcode.SPARSE_SWITCH })
+
+                val overlays = FixtureDex.classesHolding(bundle, UP_NEXT_CHOOSER)
+                    .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }.filter(::isUpNextChooser)
+                assertEquals("$name: overlays naming themselves $UP_NEXT_CHOOSER", 1, overlays.size)
+                val overlay = overlays.single().type
+                val factories = FixtureDex.methodsWhere(bundle, { dex -> dex.typeSection.any { it.toString() == overlay } }) {
+                    it.returnType == overlay && it.implementation != null
+                }
+                assertEquals("$name: methods answering the chooser's overlay", 1, factories.size)
+                val factory = factories.single()
+                val factoryCode = factory.code()
+                // Positive control: Facebook's own factory builds nothing when the chooser isn't due.
+                assertTrue("$name: the factory never answers null itself", returnsNull(factoryCode))
+
+                val classes = FixtureDex.classes(bundle, setOf(check.definingClass, factory.definingClass)).values + overlays
+                val context = PatchContexts.of(classes.distinctBy { it.type })
+                context.skipUpNextChooser()
+
+                val code = context.mutableClassDefBy(check.definingClass).methods.single { it.signature() == check.signature() }.code()
+                assertEquals("$name: the check says no on a yes",
+                    listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.CONST_4, Opcode.RETURN),
+                    code.take(5).map { it.opcode })
+                assertEquals("$name: the check asks its own switch", HIDE_UP_NEXT_CHOOSER, code[0].reference())
+                assertEquals("$name: the check's early answer isn't no", 0, (code[3] as NarrowLiteralInstruction).narrowLiteral)
+                assertEquals("$name: the check answers another register",
+                    (code[3] as OneRegisterInstruction).registerA, (code[4] as OneRegisterInstruction).registerA)
+                assertTrue("$name: a no doesn't go to Facebook's check", branchesPast(code, 5))
+                assertEquals("$name: the rest of the check is Facebook's", checkCode.unpadded(), code.drop(5).unpadded())
+
+                val made = context.mutableClassDefBy(factory.definingClass).methods.single { it.signature() == factory.signature() }.code()
+                assertEquals("$name: the factory builds nothing on a yes",
+                    listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.CONST_4, Opcode.RETURN_OBJECT),
+                    made.take(5).map { it.opcode })
+                assertEquals("$name: the factory asks its own switch", HIDE_UP_NEXT_CHOOSER, made[0].reference())
+                assertTrue("$name: the factory's early answer isn't null", answersNull(made.subList(3, 5)))
+                assertTrue("$name: a no doesn't go to Facebook's factory", branchesPast(made, 5))
+                assertEquals("$name: the rest of the factory is Facebook's", factoryCode.unpadded(), made.drop(5).unpadded())
+                checked += version
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+    }
+
+    /**
+     * #490: the one method putting up the "Are you interested in stories from ...?" question over a
+     * Page's story asks the extension right after it takes down an earlier question, and on a yes
+     * returns before it pauses the story, logs the impression or builds anything.
+     */
+    @Test
+    fun `each declared build's stories interest question asks the extension after the take-down`() {
+        assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val shows = FixtureDex.methodsWhere(bundle, { dex -> dex.typeSection.any { it.toString() == "Lcom/facebook/litho/LithoView;" } }) {
+                    !it.definingClass.startsWith(EXTENSION_PACKAGE) && isInterestPromptShow(it)
+                }
+                assertEquals("$name: methods putting up the stories interest question", 1, shows.size)
+                val show = shows.single()
+                val stock = show.code()
+                // Positive control: Facebook's own method adds the question to the screen.
+                assertTrue("$name: the method never adds the question", stock.any {
+                    ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name == "addView"
+                })
+                val cleared = interestPromptCleared(show)
+                assertNotNull("$name: the method doesn't take down an earlier question first", cleared)
+                // The take-down passes false, so it posts nothing that would pause or resume the story.
+                val flag = (stock[cleared!!] as FiveRegisterInstruction).registerD
+                val flagSet = stock.take(cleared).last { it is OneRegisterInstruction && it.registerA == flag }
+                assertEquals("$name: the take-down doesn't pass false", 0, (flagSet as NarrowLiteralInstruction).narrowLiteral)
+
+                val context = PatchContexts.of(FixtureDex.classes(bundle, setOf(show.definingClass)).values.toList())
+                context.hideInterestPrompt()
+                val code = context.mutableClassDefBy(show.definingClass).methods.single { it.signature() == show.signature() }.code()
+                val at = cleared + 1
+                assertEquals("$name: the take-down isn't Facebook's own", stock.take(at).map { it.opcode }, code.take(at).map { it.opcode })
+                assertEquals("$name: the method doesn't stop on a yes",
+                    listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.RETURN_VOID),
+                    code.subList(at, at + 4).map { it.opcode })
+                assertEquals("$name: the method asks another switch", HIDE_INTEREST_PROMPT, code[at].reference())
+                assertEquals("$name: the method checks another register than the answer",
+                    (code[at + 1] as OneRegisterInstruction).registerA, (code[at + 2] as OneRegisterInstruction).registerA)
+                val starts = offsets(code)
+                assertEquals("$name: a no doesn't go on to Facebook's question",
+                    starts[at + 4], starts[at + 2] + (code[at + 2] as OffsetInstruction).codeOffset)
+                assertEquals("$name: the rest of the method isn't Facebook's", stock.drop(at).unpadded(), code.drop(at + 4).unpadded())
                 checked += version
             }
         }
@@ -677,9 +806,11 @@ class StoryViewerCleanupFixtureTest {
         for (version in versions) {
             for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
                 val name = bundle.name
-                val classes = FixtureDex.classesHolding(bundle, CREATE_CARD_SOURCES[0])
+                // 589 asks a static of its own for the "ats_tile" tag; that static holds it, so it's in here.
+                val classes = CREATE_CARD_SOURCES.flatMap { FixtureDex.classesHolding(bundle, it) }
                     .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
-                val source = createCardSource(classes)
+                val byType = classes.associateBy { it.type }
+                val source = createCardSource(classes) { byType[it] }
                 assertNotNull("$name: no one story list source tags its card $CREATE_CARD_SOURCES", source)
                 val list = source!!.parameterRegisterNumber(source.parameterTypes.size - 1)
                 val original = source.code()
@@ -1200,7 +1331,8 @@ class StoryViewerCleanupFixtureTest {
             STORY_VIEWER_CLEANUP to HIDE_CREATE_STORY_CARD, STORY_VIEWER_CLEANUP to HIDE_SONG_PILL,
             STORY_VIEWER_CLEANUP to WITHOUT_CREATE_CARDS, STORY_VIEWER_CLEANUP to IS_CREATE_CARD,
             STORY_VIEWER_CLEANUP to CUBE_TURN, STORY_PROGRESS_BAR to SEGMENTS_MOVED,
-            STORY_VIEWER_CLEANUP to HIDE_FOLLOW, STORY_VIEWER_CLEANUP to SHOW_UP_NEXT, STORY_VIEWER_CLEANUP to HIDE_REPLY_BAR,
+            STORY_VIEWER_CLEANUP to HIDE_FOLLOW, STORY_VIEWER_CLEANUP to SHOW_UP_NEXT, STORY_VIEWER_CLEANUP to HIDE_UP_NEXT_CHOOSER,
+            STORY_VIEWER_CLEANUP to HIDE_REPLY_BAR, STORY_VIEWER_CLEANUP to HIDE_INTEREST_PROMPT,
             STORY_VIEWER_CLEANUP to HIDE_STORY_TIME, STORY_VIEWER_CLEANUP to SHOWS_TIME_LINE,
             STORY_VIEWER_CLEANUP to SHOWS_TIME_BESIDE_LABEL, STORY_VIEWER_CLEANUP to WITH_STORY_TIME)) {
             val method = ExtensionDex.classDef(owner).methods.singleOrNull {

@@ -11,7 +11,6 @@ import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.layout.theme.branchTargets
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
-import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.RegisterLiveness
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -46,6 +45,9 @@ import java.io.File
  * Reads the fixture bundles from HUSHFACEBOOK_FIXTURE_DIR and skips without it.
  */
 class PreSearchSectionsFixtureTest {
+    /** The bundles whose first page builder answers its list as an Object: 589's Android 9 build. */
+    private val objectAnswers = setOf("facebook-589.0.0.103.55-arm64-v8a-minapi28-storeless.apkm")
+
     private fun Method.code(): List<Instruction> = implementation!!.instructions.toList()
 
     private fun Instruction.call() = (this as? ReferenceInstruction)?.reference as? MethodReference
@@ -87,7 +89,7 @@ class PreSearchSectionsFixtureTest {
 
     @Test
     fun `each declared build hands each pre-search entry to the extension`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         val abis = mutableSetOf<String>()
@@ -200,7 +202,7 @@ class PreSearchSectionsFixtureTest {
 
     /** Runs [check] on every declared build's bundles, then asserts each build and ABI was seen. */
     private fun forEachBundle(check: (name: String, bundle: File, entry: String, classes: List<ClassDef>) -> Unit) {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         val abis = mutableSetOf<String>()
@@ -233,8 +235,11 @@ class PreSearchSectionsFixtureTest {
      * the one loop body too (2026-11-20).
      */
     private val querySites = mapOf(
-        AppCompatibilities.FACEBOOK_TARGET_VERSION to
-            mapOf("arm64-v8a" to listOf(1), "armeabi-v7a" to listOf(1), "arm64-v8a-minapi28-storeless" to listOf(1)),
+        "589.0.0.103.55" to mapOf(
+            "arm64-v8a" to listOf(1),
+            "armeabi-v7a" to listOf(1),
+            "arm64-v8a-minapi28-storeless" to listOf(1),
+        ),
     )
 
     /** Asserts [patched] is [code] with [hook]'s three instructions at [at], keeping [kept] cast back to [type]. */
@@ -264,7 +269,8 @@ class PreSearchSectionsFixtureTest {
         val site = sites.single()
         val code = site.method.code()
         // Positive control: the builder answers a list, and each module it reads goes into one.
-        assertEquals("$name: the builder answers a list", "Lcom/google/common/collect/ImmutableList;", site.method.returnType)
+        assertEquals("$name: the builder answers a list",
+            if (name in objectAnswers) "Ljava/lang/Object;" else "Lcom/google/common/collect/ImmutableList;", site.method.returnType)
         val added = code[site.read + 5]
         assertEquals("$name: the module goes into a list",
             listOf("add", site.module), listOf(added.call()?.name, (added as? FiveRegisterInstruction)?.registers()?.getOrNull(1)))

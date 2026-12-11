@@ -124,6 +124,18 @@ final class HushfacebookPages {
                     L10n.t("Press and hold the profile tab to open your Activity log instead of switching accounts. "
                             + "On accounts with a Menu tab in its place, that tab does it. You can still switch "
                             + "accounts from the Menu.")));
+            // Asked on each long press, so a change shows on the next one.
+            tabs.addPreference(toggle(context, Settings.HOME_TAB_SETTINGS,
+                    L10n.t("Press and hold the Home tab to open these settings. A tap on Home works as before. "
+                            + "With this off, Facebook treats holding Home as a tap.")));
+            // Hide posts older than is Hide posts by words' list, so this one comes with it. Asked
+            // on each long press, so a change shows on the next one.
+            if (build.contains(PatchFamily.POST_WORDS)) {
+                tabs.addPreference(toggle(context, Settings.HOME_TAB_POST_AGE,
+                        L10n.f("Press and hold the Home tab to choose %1$s from a short list over your feed, and "
+                                + "Home loads again with it. If holding Home opens these settings too, they're the "
+                                + "list's last row.", L10n.isolate(L10n.t("Hide posts older than")))));
+            }
             subheading(tabs, L10n.t("Top bar"));
             // Asked each time Facebook moves the top bar, so it takes effect on the next scroll.
             tabs.addPreference(toggle(context, Settings.KEEP_TOP_BAR,
@@ -172,8 +184,8 @@ final class HushfacebookPages {
                         ? L10n.t("No dot or count on Feeds, Gaming, Events and the other tabs not listed here. "
                                 + "The Reels tab has its own switch.")
                         : tab == TabBadges.Tab.MENU
-                        ? L10n.t("No dot or count on this tab, or by the arrow next to your name at the top of Menu. "
-                                + "Menu still shows what's new when you open it.")
+                        ? L10n.t("No dot or count on this tab, or by the arrow next to your name at the top of Menu "
+                                + "and your profile. Menu still shows what's new when you open it.")
                         : L10n.t("No dot or count on this tab. Its page still shows what's new when you open it.")));
             }
             tabs.addPreference(toggle(context, Settings.HIDE_APP_ICON_COUNT,
@@ -278,6 +290,12 @@ final class HushfacebookPages {
             // Asked as each frame draws too, so a new number shows when these settings close (#425).
             appearance.addPreference(HushfacebookPreferenceFragment.opacityRow(context));
             appearance.addPreference(HushfacebookPreferenceFragment.blurRow(context));
+            // Asked as each frame of the main screen draws, with See-through bars on or off (#671).
+            ValueRows.TopBarColorRow topBarColor = page.topBarColorRow(context, false);
+            ValueRows.TopBarColorRow topBarSecondColor = page.topBarColorRow(context, true);
+            HushfacebookPreferenceFragment.pairTopBarColorRows(topBarColor, topBarSecondColor);
+            appearance.addPreference(topBarColor);
+            appearance.addPreference(topBarSecondColor);
             // Asked as each frame of the main screen draws, so a change shows right away (#344).
             appearance.addPreference(toggle(context, Settings.ROUNDED_TAB_BAR,
                     L10n.t("With the tab bar at the bottom, it gets round ends and sits a little smaller, just above "
@@ -302,6 +320,10 @@ final class HushfacebookPages {
             appearance.addPreference(toggle(context, Settings.LIGHT_REELS_TAB_BARS,
                     L10n.t("In light mode, the Reels tab keeps the same light status bar, top bar and tab bar as the "
                             + "other tabs, instead of turning them dark.")));
+            // Asked each time Facebook picks the tab bar's colours (#641).
+            appearance.addPreference(toggle(context, Settings.LIGHT_TAB_BAR_IN_DARK_MODE,
+                    L10n.t("In dark mode, the tab bar keeps its light mode look, with dark icons. With See-through bars "
+                            + "on, it turns into light frosted glass. The Reels tab keeps its dark tab bar.")));
         }
         if (build.contains(PatchFamily.CARRIER_BANNERS)) {
             // Asked each time Facebook shows its carrier banner, which it does as screens open and the mode changes.
@@ -346,6 +368,23 @@ final class HushfacebookPages {
             appearance.addPreference(picture.wayBack);
             picture.show();
         }
+        if (build.contains(PatchFamily.BOTTOM_TAB_BAR)) {
+            // The main screen's frame asks for it, so a new picture shows when these settings close (#672).
+            PictureRow feedPicture = new PictureRow(page, context, HeaderPicturePreference.FEED);
+            feedPicture.wayBack = new PictureRow(page, context, HeaderPicturePreference.FEED_REMOVE);
+            appearance.addPreference(feedPicture);
+            appearance.addPreference(feedPicture.wayBack);
+            feedPicture.show();
+        }
+        // The settings entry's own, so every build has them, and a pause leaves them as they are.
+        // This screen reads them as it draws, so a change shows at once.
+        subheading(appearance, L10n.t("Settings screen"));
+        appearance.addPreference(toggle(context, Settings.CATEGORY_OWN_PAGE,
+                L10n.t("Opens each section on a page of its own. Off, a section opens under its row.")));
+        appearance.addPreference(toggle(context, Settings.CATEGORY_GRID,
+                L10n.t("Shows the sections as tiles in two columns instead of rows.")));
+        appearance.addPreference(toggle(context, Settings.DESCRIPTIONS_BEHIND_INFO,
+                L10n.t("Shows each switch by its name alone. Tap the ? next to a name to read what it does.")));
     }
 
     /** Built-in changes: what the patches picked in Morphe Manager do, which no switch changes. */

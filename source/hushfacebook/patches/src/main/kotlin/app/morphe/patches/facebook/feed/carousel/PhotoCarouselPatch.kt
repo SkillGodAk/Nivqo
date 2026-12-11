@@ -178,13 +178,18 @@ internal class AlbumLayouts(val names: Method, val applies: Method, val feedAnsw
 
 private fun ReferenceInstruction.method() = reference as? MethodReference
 
-/** Whether [instruction] is Kotlin's take under its Redex name: a static (Iterable, int) List. */
+/**
+ * Whether [instruction] is Kotlin's take under its Redex name: a static (Iterable, int) List, or an
+ * Iterator on 589 (`LX/0anx;->A0q` on arm64), whose render walks the taken photos into a list itself.
+ */
 internal fun isTake(instruction: Instruction): Boolean {
     if (instruction.opcode != Opcode.INVOKE_STATIC) return false
     val call = (instruction as ReferenceInstruction).method() ?: return false
-    return call.returnType == "Ljava/util/List;" &&
+    return call.returnType in TAKE_ANSWERS &&
         call.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Iterable;", "I")
 }
+
+private val TAKE_ANSWERS = setOf("Ljava/util/List;", "Ljava/util/Iterator;")
 
 /**
  * The row's own component render and the index of its one take (#484). The row's plugin creates
@@ -242,6 +247,11 @@ private fun isFeedCheck(instruction: Instruction): Boolean {
     return call.returnType == "Z" && parameters.size == 1 && parameters[0].startsWith("L") && parameters[0] != "Ljava/lang/Object;"
 }
 
+/** What ends a case of the check of whether a layout applies: a return, or a goto to one. */
+private val CASE_ENDS = setOf(
+    Opcode.RETURN, Opcode.RETURN_OBJECT, Opcode.RETURN_VOID, Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32,
+)
+
 /**
  * Reads [holder]'s album layouts around [names]. Throws when the check of whether a layout applies
  * isn't the one static (props, int) boolean with a switch, when the row has no case in it, or when
@@ -261,9 +271,9 @@ internal fun albumLayouts(names: Method, holder: ClassDef): AlbumLayouts {
         ?: throw PatchException("$PATCH: ${applies.definingClass}->${applies.name} has no case for the swipeable row ($key)")
     val code = applies.implementation!!.instructions.toList()
     val start = byAddress.keys.indexOf(target)
-    val end = (start until code.size).firstOrNull {
-        code[it].opcode == Opcode.RETURN || code[it].opcode == Opcode.RETURN_OBJECT || code[it].opcode == Opcode.RETURN_VOID
-    } ?: throw PatchException("$PATCH: the swipeable row's case doesn't return")
+    // 589 ends the case with a goto to a return the cases share.
+    val end = (start until code.size).firstOrNull { code[it].opcode in CASE_ENDS }
+        ?: throw PatchException("$PATCH: the swipeable row's case doesn't return")
     val check = (start until end).lastOrNull { isFeedCheck(code[it]) }
         ?: throw PatchException("$PATCH: the swipeable row's case asks no feed check")
     val answer = code.getOrNull(check + 1) as? OneRegisterInstruction

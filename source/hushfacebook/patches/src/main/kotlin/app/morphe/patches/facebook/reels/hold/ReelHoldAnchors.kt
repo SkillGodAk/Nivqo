@@ -500,7 +500,8 @@ internal fun isReelLockGesture(method: Method): Boolean =
 
 /**
  * The gates in [gesture]: an if-eqz jumping over a block that reads a caller context and whose last
- * call shows what it built, a virtual call taking nothing and answering nothing.
+ * call shows what it built, a virtual call taking nothing and answering nothing, or (589,
+ * `LX/06WK;->A05` calling `LX/01BB;->A1N`) a static void call taking the caller context first.
  */
 internal fun reelLockPopupGates(gesture: Method): List<Int> {
     val code = gesture.code
@@ -510,11 +511,15 @@ internal fun reelLockPopupGates(gesture: Method): List<Int> {
         if (target <= index + 1) return@filter false
         val last = code[target - 1]
         val show = (last as? ReferenceInstruction)?.reference as? MethodReference ?: return@filter false
-        last.opcode == Opcode.INVOKE_VIRTUAL && show.returnType == "V" && show.parameterTypes.isEmpty() &&
-            (index until target).any { at ->
-                val read = code[at]
-                read.opcode == Opcode.SGET_OBJECT && ((read as ReferenceInstruction).reference as FieldReference).type == CALLER_CONTEXT
-            }
+        val shows = show.returnType == "V" && when (last.opcode) {
+            Opcode.INVOKE_VIRTUAL -> show.parameterTypes.isEmpty()
+            Opcode.INVOKE_STATIC -> show.parameterTypes.firstOrNull()?.toString() == CALLER_CONTEXT
+            else -> false
+        }
+        shows && (index until target).any { at ->
+            val read = code[at]
+            read.opcode == Opcode.SGET_OBJECT && ((read as ReferenceInstruction).reference as FieldReference).type == CALLER_CONTEXT
+        }
     }
 }
 
@@ -594,16 +599,17 @@ internal const val HOLD_CHIP_SHOWS = "$LOCK_HINT_CLASS->holdChipShows(Z)Z"
 internal data class StateUpdate(val case: Int, val type: String)
 
 /** The updates of [component]'s state that [method] makes, when it's the feed video hold logging [FEED_HOLD_LOG]. */
-internal fun holdChipUpdates(method: Method, component: String): List<StateUpdate> =
-    if (holdsString(method, FEED_HOLD_LOG)) stateUpdates(method, component) else emptyList()
+internal fun holdChipUpdates(method: Method, component: String, methodOf: (MethodReference) -> Method? = { null }): List<StateUpdate> =
+    if (holdsString(method, FEED_HOLD_LOG)) stateUpdates(method, component, methodOf) else emptyList()
 
 /**
  * The updates of [component]'s state that [method] makes: each const-class of [component] handed
  * straight to a call taking an update, the class and a name, with the update made before it from an
  * object array and a constant case number, by its constructor (587's hold) or a static factory
- * (587's 2x tip, LX/04UN;->A0Y).
+ * (587's 2x tip, LX/04UN;->A0Y). 589's hold calls a static taking the array alone, which makes the
+ * update with its own case number (LX/0Ame;->A0T, case 3); [methodOf] finds its body.
  */
-internal fun stateUpdates(method: Method, component: String): List<StateUpdate> {
+internal fun stateUpdates(method: Method, component: String, methodOf: (MethodReference) -> Method? = { null }): List<StateUpdate> {
     val code = method.code
     return code.indices.mapNotNull { at ->
         val load = code[at]
@@ -620,7 +626,8 @@ internal fun stateUpdates(method: Method, component: String): List<StateUpdate> 
             ?: return@mapNotNull null
         if (registers[2] != (load as OneRegisterInstruction).registerA) return@mapNotNull null
         val update = parameters[0]
-        val made = (at - 1 downTo 0).firstOrNull { caseRegister(code, it, update, registers[1]) != null } ?: return@mapNotNull null
+        val made = (at - 1 downTo 0).firstOrNull { caseRegister(code, it, update, registers[1]) != null }
+            ?: return@mapNotNull arrayFactoryCase(code, at, update, registers[1], methodOf)?.let { StateUpdate(it, update) }
         val caseRegister = caseRegister(code, made, update, registers[1])!!
         val case = (made - 1 downTo 0).firstOrNull { (code[it] as? OneRegisterInstruction)?.registerA == caseRegister && code[it].opcode.setsRegister() }
             ?.let { code[it] as? NarrowLiteralInstruction }?.narrowLiteral ?: return@mapNotNull null
@@ -645,6 +652,42 @@ private fun caseRegister(code: List<Instruction>, at: Int, update: String, regis
             (taken as OneRegisterInstruction).registerA == register -> made.registerD
         else -> null
     }
+}
+
+/**
+ * The case number of the [update] put in [register] before [before] by a static taking an object
+ * array alone, read from that static's body ([methodOf]): it makes the update from the array it
+ * takes and a constant, by the constructor or a static taking both. Null for anything else.
+ */
+private fun arrayFactoryCase(
+    code: List<Instruction>,
+    before: Int,
+    update: String,
+    register: Int,
+    methodOf: (MethodReference) -> Method?,
+): Int? {
+    val at = (before - 1 downTo 0).firstOrNull { index ->
+        val call = (code[index] as? ReferenceInstruction)?.reference as? MethodReference
+        val taken = code.getOrNull(index + 1)
+        code[index].opcode == Opcode.INVOKE_STATIC && call?.returnType == update &&
+            call.parameterTypes.map(CharSequence::toString) == listOf("[Ljava/lang/Object;") &&
+            taken?.opcode == Opcode.MOVE_RESULT_OBJECT && (taken as OneRegisterInstruction).registerA == register
+    } ?: return null
+    val factory = methodOf((code[at] as ReferenceInstruction).reference as MethodReference) ?: return null
+    val body = factory.code
+    val array = (factory.implementation ?: return null).registerCount - 1
+    val makes = body.indices.mapNotNull { index ->
+        val made = body[index] as? FiveRegisterInstruction ?: return@mapNotNull null
+        val direct = body[index].opcode == Opcode.INVOKE_DIRECT
+        val into = if (direct) made.registerC else (body.getOrNull(index + 1) as? OneRegisterInstruction)?.registerA ?: return@mapNotNull null
+        val case = caseRegister(body, index, update, into) ?: return@mapNotNull null
+        // The array the update is made from is the one the factory takes.
+        if ((if (direct) made.registerD else made.registerC) != array) return@mapNotNull null
+        index to case
+    }
+    val (make, caseRegister) = makes.singleOrNull() ?: return null
+    return (make - 1 downTo 0).firstOrNull { (body[it] as? OneRegisterInstruction)?.registerA == caseRegister && body[it].opcode.setsRegister() }
+        ?.let { body[it] as? NarrowLiteralInstruction }?.narrowLiteral
 }
 
 /** The types [classDef]'s methods make with new-instance, the component's state container among them. */

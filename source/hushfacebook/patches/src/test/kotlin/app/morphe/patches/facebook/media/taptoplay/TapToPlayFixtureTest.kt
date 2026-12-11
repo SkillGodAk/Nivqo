@@ -24,7 +24,6 @@ import app.morphe.util.ControlFlow
 import app.morphe.patches.facebook.misc.extension.SETTINGS_STATUS
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
 import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
@@ -32,6 +31,7 @@ import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -68,7 +68,7 @@ class TapToPlayFixtureTest {
 
     @Test
     fun `each declared build has every hook once, and the patch goes in on its own classes`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         for (version in versions) {
@@ -290,8 +290,32 @@ class TapToPlayFixtureTest {
                         original.implementation!!.instructions.count() + 6, code.size)
                 }
 
-                // Pauses and the bind tell the extension first, with p0 alone.
-                listOf(pause to PAUSED, binds.single() to REBOUND, legacyPauses(legacy, trigger).single() to PAUSED)
+                // The inner pause asks first whether to go ahead, with the player and its trigger, and a
+                // yes goes on to the tell, so a pause turned down leaves the player armed (#475).
+                val gatedPause = patched(pause)
+                val pauseCode = gatedPause.implementation!!.instructions.toList()
+                assertEquals("$name: the pause's gate, then its tell",
+                    listOf(Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_FROM16, Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT,
+                        Opcode.IF_NEZ, Opcode.RETURN_VOID, Opcode.INVOKE_STATIC_RANGE),
+                    pauseCode.take(7).map { it.opcode })
+                assertEquals("$name: the pause's player copy", listOf(0, gatedPause.localRegisterCount()),
+                    (pauseCode[0] as TwoRegisterInstruction).let { listOf(it.registerA, it.registerB) })
+                assertEquals("$name: the pause's trigger copy", listOf(1, gatedPause.parameterRegisterNumber(0)),
+                    (pauseCode[1] as TwoRegisterInstruction).let { listOf(it.registerA, it.registerB) })
+                assertEquals("$name: the pause's call", ALLOW_PAUSE, pauseCode[2].call.toString())
+                assertEquals(listOf(0, 1), pauseCode[2].registers())
+                assertEquals(0, (pauseCode[3] as OneRegisterInstruction).registerA)
+                assertSame("$name: a yes goes on to the tell", pauseCode[6],
+                    (pauseCode[4] as BuilderOffsetInstruction).target.location.instruction)
+                assertEquals("$name: the pause's tell", PAUSED, pauseCode[6].call.toString())
+                assertEquals("$name: the tell reads p0", listOf(gatedPause.localRegisterCount()), pauseCode[6].registers())
+                assertEquals("$name: the pause's own first instruction after both",
+                    pause.implementation!!.instructions.first().opcode, pauseCode[7].opcode)
+                assertEquals("$name: the pause grew by the gate and the tell",
+                    pause.implementation!!.instructions.count() + 7, pauseCode.size)
+
+                // The bind and the older player's pause tell the extension first, with p0 alone.
+                listOf(binds.single() to REBOUND, legacyPauses(legacy, trigger).single() to PAUSED)
                     .forEach { (original, tell) ->
                         val told = patched(original)
                         val first = told.implementation!!.instructions.first()
@@ -378,6 +402,65 @@ class TapToPlayFixtureTest {
                     playbackClasses[initial.type]?.let { enumConstantFields(it)[initial.name] })
                 assertEquals("$name: the handler keeps its original code",
                     disabled.implementation!!.instructions.count() + 9, disabledCode.size)
+
+                // Where the controls component takes the check's yes, a reel whose player already plays
+                // turns it into a no, read the way the late event reads the state (#655).
+                val stateSource = (disabledCode[ask - 4] as ReferenceInstruction).reference.toString()
+                var playingSites = 0
+                components.forEach { component ->
+                    component.methods.forEach { method ->
+                        val stock = method.implementation?.instructions?.toList().orEmpty()
+                        val sites = stock.indices.count { index ->
+                            stock[index].call?.toString() == reelCheckSignature &&
+                                stock.getOrNull(index + 1)?.opcode == Opcode.MOVE_RESULT &&
+                                stock.getOrNull(index + 2)?.opcode == Opcode.IF_EQZ &&
+                                (stock[index + 1] as OneRegisterInstruction).registerA ==
+                                (stock[index + 2] as OneRegisterInstruction).registerA
+                        }
+                        val code = patched(method).implementation?.instructions?.toList().orEmpty()
+                        val asks = code.indices.filter { code[it].call?.toString() == HIDE_PLAYING_REEL_BUTTON }
+                        val where = "$name: ${method.definingClass}->${method.name}"
+                        assertEquals("$where: asks after the check", sites, asks.size)
+                        // A payload's alignment nop can come or go with the insert, so nops don't count.
+                        assertEquals("$where: grew by the asks", stock.count { it.opcode != Opcode.NOP } + 9 * sites,
+                            code.count { it.opcode != Opcode.NOP })
+                        asks.forEach { hide ->
+                            assertEquals("$where: the check and its answer", reelCheckSignature, code[hide - 7].call.toString())
+                            val answer = (code[hide - 6] as OneRegisterInstruction).registerA
+                            val original = code[hide + 4]
+                            assertEquals("$where: the check's own branch last", Opcode.IF_EQZ, original.opcode)
+                            assertEquals(answer, (original as OneRegisterInstruction).registerA)
+                            assertEquals("$where: the ask", listOf(Opcode.IF_EQZ, Opcode.IGET_OBJECT, Opcode.IF_EQZ,
+                                Opcode.MOVE_RESULT_OBJECT, Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IF_EQZ,
+                                Opcode.CONST_4), (code.subList(hide - 5, hide - 2) + code.subList(hide - 1, hide + 4)).map { it.opcode })
+                            listOf(hide - 5, hide - 3, hide + 2).forEach { skip ->
+                                assertSame("$where: a no or a missing player goes on to the check's own branch", original,
+                                    (code[skip] as BuilderOffsetInstruction).target.location.instruction)
+                            }
+                            assertEquals("$where: a no asks only on a yes", answer, (code[hide - 5] as OneRegisterInstruction).registerA)
+                            val read = code[hide - 4] as TwoRegisterInstruction
+                            val scratch = read.registerA
+                            assertEquals("$where: the controls' player", stateSource, (read as ReferenceInstruction).reference.toString())
+                            assertTrue("$where: the scratch fits and is its own", scratch <= 15 && scratch != answer && scratch != read.registerB)
+                            assertEquals("$where: the state read", stateRead.toString(), code[hide - 2].call.toString())
+                            assertEquals(listOf(scratch), code[hide - 2].registers())
+                            assertEquals(listOf(scratch), code[hide].registers())
+                            assertEquals(scratch, (code[hide + 1] as OneRegisterInstruction).registerA)
+                            assertEquals("$where: a playing reel's answer is no", listOf(answer, 0L), (code[hide + 3] as NarrowLiteralInstruction)
+                                .let { listOf((it as OneRegisterInstruction).registerA, it.wideLiteral) })
+                            // The register read is the controls the yes goes on to: the next access to a field of theirs.
+                            val controlsClass = (read as ReferenceInstruction).reference.let { (it as FieldReference).definingClass }
+                            val next = code.drop(hide + 5).first { instruction ->
+                                val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference
+                                (instruction.opcode == Opcode.IGET_OBJECT || instruction.opcode == Opcode.IPUT_OBJECT) &&
+                                    field?.definingClass == controlsClass
+                            }
+                            assertEquals("$where: the controls' register", (next as TwoRegisterInstruction).registerB, read.registerB)
+                        }
+                        playingSites += sites
+                    }
+                }
+                assertTrue("$name: the controls component takes the check's yes somewhere", playingSites > 0)
 
                 // Every touch goes to the feed video double tap, then the tap clock, with the screen and
                 // the event, and on unchanged (#432).

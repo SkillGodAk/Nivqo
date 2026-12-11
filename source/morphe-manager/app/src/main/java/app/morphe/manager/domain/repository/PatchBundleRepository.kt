@@ -34,7 +34,7 @@ import app.morphe.manager.patcher.patch.BundleAppMetadata
 import app.morphe.manager.patcher.patch.PatchBundle
 import app.morphe.manager.patcher.patch.PatchBundleInfo
 import app.morphe.manager.patcher.patch.PatchInfo
-import app.morphe.manager.patcher.patch.formFactorsOf
+import app.morphe.manager.patcher.patch.splitsBuildsOf
 import app.morphe.manager.ui.screen.shared.UserMessages
 import app.morphe.manager.ui.viewmodel.BundleSnapshot
 import app.morphe.manager.util.*
@@ -122,7 +122,7 @@ class PatchBundleRepository(
      * Sources built for a newer patcher than this manager ships. Answered here rather than on
      * screen, as reading what a source requires opens its patches.jar.
      */
-val outdatedManagerSources = sourceUidsWhere { isNivqoManagerCompatibilityWarning(it) }
+    val outdatedManagerSources = sourceUidsWhere(::isNivqoManagerCompatibilityWarning)
     val hasOutdatedManagerSources: StateFlow<Boolean> = outdatedManagerSources
         .map { it.isNotEmpty() }
         .stateIn(scope, SharingStarted.Eagerly, false)
@@ -185,10 +185,9 @@ val outdatedManagerSources = sourceUidsWhere { isNivqoManagerCompatibilityWarnin
      * The enabled sources scoped to [packageName] at [version].
      *
      * [readFormFactor] reads the build the APK is for, see
-     * [app.morphe.manager.patcher.patch.ApkFormFactorResolver]. It narrows the patches only when
-     * the sources tell builds of the package apart, see [formFactorsOf], and is not called for any
-     * other app, which spares nearly every run reading the APK. The sources are counted together,
-     * as a TV patch in one source and the phone patches of another split the app just the same.
+     * [app.morphe.manager.patcher.patch.ApkFormFactorResolver]. It narrows the patches of a source
+     * only when that source tells builds of the package apart, see [splitsBuildsOf], and is not
+     * called for any other app, which spares nearly every run reading the APK.
      */
     fun scopedBundleInfoFlow(
         packageName: String,
@@ -197,7 +196,7 @@ val outdatedManagerSources = sourceUidsWhere { isNivqoManagerCompatibilityWarnin
         readFormFactor: (suspend () -> FormFactor?)? = null
     ) = enabledBundlesInfoFlow.map { bundles ->
         val narrowTo = readFormFactor
-            ?.takeIf { bundles.values.asSequence().flatMap { it.patches }.formFactorsOf(packageName).size > 1 }
+            ?.takeIf { bundles.values.any { it.patches.splitsBuildsOf(packageName) } }
             ?.invoke()
         bundles.map { (_, bundleInfo) ->
             bundleInfo.forPackage(packageName, version, versionCode, narrowTo)
@@ -593,8 +592,8 @@ val outdatedManagerSources = sourceUidsWhere { isNivqoManagerCompatibilityWarnin
         val now = System.currentTimeMillis()
         val all = dao.all()
         // Remove every migrated form of the historical Morphe default, not just UID 0.
-        // Older installations/backups may carry Source.API under another UID or a renamed
-        // Morphe patches endpoint. Do not alter unrelated manually added patch sources.
+        // A restored backup can carry Source.API under another uid. An ordinary remote
+        // row is a user-added source, including the official Morphe GitHub repository.
         val obsolete = all.filter(::isRetiredMorpheEntity)
         obsolete.forEach { entity ->
             dao.remove(entity.uid)
@@ -1761,11 +1760,8 @@ val outdatedManagerSources = sourceUidsWhere { isNivqoManagerCompatibilityWarnin
     }
 
     /**
-     * Updates every remote bundle that is currently enabled.
-     * Disabled bundles are skipped - they will be updated automatically when re-enabled.
-     * Blocked sources are skipped even if enabled.
-     * Follows [PreferencesManager.autoUpdates], which can hold it to a check that leaves what it
-     * finds in [pendingUpdates], or skip it altogether.
+     * Checks Nivqo's enabled patch sources on launch, following [PreferencesManager.autoUpdates].
+     * An explicit user-requested check can include all enabled sources.
      *
      * @param allowUnsafeNetwork When `true`, downloads whatever the auto updates setting and the
      *   network allow. Use this when the user explicitly requests an update (e.g. "Update & patch"
@@ -1779,7 +1775,9 @@ val outdatedManagerSources = sourceUidsWhere { isNivqoManagerCompatibilityWarnin
         startRemoteUpdateJob(
             // Nobody asked for it, so it only tells what it brought or what went wrong
             UpdateRequest(
-                target = UpdateTarget(allEnabled = true),
+                target = if (allowUnsafeNetwork) UpdateTarget(allEnabled = true) else UpdateTarget(
+                    custom = ::isNivqoSourceEligibleForUpdates
+                ),
                 allowUnsafeNetwork = allowUnsafeNetwork,
                 reportUpToDate = false,
                 onLaunch = true,
@@ -1806,10 +1804,13 @@ val outdatedManagerSources = sourceUidsWhere { isNivqoManagerCompatibilityWarnin
         val remoteBundles = (store.state.value as? BundleState.Ready)?.sources?.values
             .orEmpty()
             .filterIsInstance<RemotePatchBundle>()
-            .filter { it.enabled && !isSourceBlocked(it) }
+            .filter(::isNivqoSourceEligibleForUpdates)
 
-return availableUpdates(remoteBundles.filter { isNivqoUpdateNotificationSource(it.uid, it.endpoint) }).firstOrNull()
+        return availableUpdates(remoteBundles).firstOrNull()
     }
+
+    private fun isNivqoSourceEligibleForUpdates(bundle: RemotePatchBundle): Boolean =
+        bundle.enabled && isNivqoUpdateNotificationSource(bundle.uid, bundle.endpoint) && !isSourceBlocked(bundle)
 
     /**
      * The [bundles] with a newer release than the one installed, read from the versions alone,
@@ -2407,32 +2408,12 @@ return availableUpdates(remoteBundles.filter { isNivqoUpdateNotificationSource(i
         internal const val HUSHMESSENGER_UPDATE_ENDPOINT =
             "https://raw.githubusercontent.com/SkillGodAk/Nivqo/main/updates/hushmessenger.json"
 
-        /** Retired stock Morphe patch source, including legacy backups and older UID aliases. */
+        /** Identifies the old built-in API source, including restored rows with a different uid. */
         internal fun isRetiredMorpheEntity(entity: PatchBundleEntity): Boolean =
-            entity.uid == DEFAULT_SOURCE_UID || entity.source is SourceInfo.API ||
-                    ((entity.source as? SourceInfo.Remote)?.url?.toString()?.let { url ->
-                        isRetiredMorpheEndpoint(url, entity.name, entity.displayName)
-                    } == true)
+            entity.uid == DEFAULT_SOURCE_UID || entity.source is SourceInfo.API
 
-        private fun isRetiredMorpheEndpoint(endpoint: String, name: String, displayName: String?): Boolean {
-            val oldLabel = sequenceOf(name, displayName.orEmpty())
-                .any { it.trim().startsWith("morphe patches", ignoreCase = true) }
-            if (!oldLabel) return false
-            val url = runCatching { URI(endpoint) }.getOrNull() ?: return false
-            val host = url.host?.lowercase(Locale.US) ?: return false
-            val path = url.path?.trim('/')?.lowercase(Locale.US).orEmpty()
-            return (host == "api.morphe.software" || host == "api.morphe.app") ||
-                    (host in setOf("github.com", "raw.githubusercontent.com", "api.github.com") &&
-                            (path.startsWith("morpheapp/morphe-patches/") ||
-                                    path == "morpheapp/morphe-patches" ||
-                                    path.startsWith("repos/morpheapp/morphe-patches/")))
-        }
-
-        /** Gate UI rendering independently of the database migration's success. */
-        internal fun isRetiredMorpheBundle(bundle: PatchBundleSource): Boolean =
-            bundle.uid == DEFAULT_SOURCE_UID || bundle is APIPatchBundle ||
-                    (bundle is RemotePatchBundle &&
-                            isRetiredMorpheEndpoint(bundle.endpoint, bundle.name, bundle.displayName))
+        private fun isRetiredMorpheBundle(bundle: PatchBundleSource): Boolean =
+            bundle.uid == DEFAULT_SOURCE_UID || bundle is APIPatchBundle
 
         /** Official Nivqo patcher compatibility; never suggest upgrading to upstream Morphe. */
         internal fun isNivqoManagerCompatibilityWarning(bundle: PatchBundleSource): Boolean =

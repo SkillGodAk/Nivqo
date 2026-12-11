@@ -4,20 +4,25 @@
  */
 package app.morphe.patches.facebook.reels
 
+import app.morphe.ExtensionDex
 import app.morphe.Fixtures
+import app.morphe.PatchContexts
 import app.morphe.RepoFiles
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.holdsString
 import app.morphe.patches.facebook.feed.isStringTableCall
 import app.morphe.patches.facebook.feed.methodsHolding
 import app.morphe.patches.facebook.feed.resolveStatic
+import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.shared.redexOriginalName
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -27,6 +32,7 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -59,7 +65,7 @@ class ReelAnchorsFixtureTest {
      * picks over the plain query's, and 587's `$2` (arm64 LX/0CT7;) hands a lambda the plain or XAR
      * query beside the MFC `$1` (LX/0WKq;), with no query name of its own (#464).
      */
-    private val hotCommentRunnables = mapOf("586.0.0.52.53" to 2, "588.0.0.42.55" to 2)
+    private val hotCommentRunnables = mapOf("586.0.0.52.53" to 2, "589.0.0.103.55" to 2)
 
     /** One pass over the bundle for everything but the Follow getter's readers. */
     private fun scan(bundle: File): Found {
@@ -137,7 +143,7 @@ class ReelAnchorsFixtureTest {
 
     @Test
     fun `every declared build has each anchor once, with registers for its hook`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableMapOf<String, String>()
         for (version in versions) {
@@ -183,11 +189,11 @@ class ReelAnchorsFixtureTest {
                         "586.0.0.52.53 arm64-v8a" to "LX/0A3w;:134:A18 LX/0A3h;:198:A0Q",
                         "586.0.0.52.53 armeabi-v7a" to "LX/0A3w;:134:A18 LX/0A3h;:198:A0Q",
                         "586.0.0.52.53 arm64-v8a-minapi28-storeless" to "LX/0A5H;:52:A0A LX/0A4q;:118:invoke",
-                        // 588 puts both flags back in one lambda class, as 583 and 584 did.
-                        "588.0.0.42.55 arm64-v8a" to "LX/09w5;:56:A08 LX/09w5;:57:A0f",
-                        "588.0.0.42.55 armeabi-v7a" to "LX/09w8;:56:A08 LX/09w8;:57:A0f",
-                        // Its Android 9 build keeps them apart, the second flag read in a lambda's invoke as on 586's.
-                        "588.0.0.42.55 arm64-v8a-minapi28-storeless" to "LX/0A0p;:85:A09 LX/0A0s;:68:invoke",
+                        // 589 keeps both flags in one lambda class, as 583, 584 and 588 did, its Android 9
+                        // build in one lambda's invoke.
+                        "589.0.0.103.55 arm64-v8a" to "LX/06su;:68:A0Y LX/06su;:69:A0X",
+                        "589.0.0.103.55 armeabi-v7a" to "LX/06su;:68:A0Y LX/06su;:69:A0X",
+                        "589.0.0.103.55 arm64-v8a-minapi28-storeless" to "LX/06ta;:58:invoke LX/06ta;:59:invoke",
                     )["$version $abi"]
                     assertEquals(name, pinned, follow.flags.joinToString(" ") { "${it.lambda}:${it.key}:${it.reader.name}" })
                 } else {
@@ -222,7 +228,7 @@ class ReelAnchorsFixtureTest {
      */
     @Test
     fun `every declared build's author row asks one Follow check, with a local for its hook`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableMapOf<String, String>()
         for (version in versions) {
@@ -260,7 +266,7 @@ class ReelAnchorsFixtureTest {
      */
     @Test
     fun `every declared build has one Reels tab audio line row, with a local for its hook`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableMapOf<String, String>()
         for (version in versions) {
@@ -285,7 +291,7 @@ class ReelAnchorsFixtureTest {
      */
     @Test
     fun `every declared build has one Made with Edits line, with a local for its hook`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableMapOf<String, String>()
         for (version in versions) {
@@ -314,7 +320,7 @@ class ReelAnchorsFixtureTest {
      */
     @Test
     fun `every declared build has one reel attribution list, with a local for its hook`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableMapOf<String, String>()
         val footersRead = mutableListOf<String>()
@@ -353,6 +359,166 @@ class ReelAnchorsFixtureTest {
         assertTrue("no reel footer read a list of the story's own on any bundle", footersRead.isNotEmpty())
     }
 
+    /**
+     * The words of a reel's AI label on the line under its author (#574), on every declared build: the
+     * reel footer asks one static method for each label's words, and that method's branch for the GenAI
+     * type returns what one call answers. The patch hands those words to the extension right before
+     * that return, and nothing else in the method moves. On the S22 a Reels tab reel showed "AI
+     * content" there with every attribution list filtered.
+     */
+    @Test
+    fun `every declared build words a reel's AI label in one method, and its words go through the extension`() {
+        val versions = Fixtures.versions()
+        assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
+        val declutter = "$EXTENSION_PACKAGE/reels/ReelDeclutter;"
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val footers = FixtureDex.classesHolding(bundle, SUBTITLE_LABEL).flatMap { methodsHolding(it, SUBTITLE_LABEL) }
+                assertTrue("$name: no reel footer names $SUBTITLE_LABEL", footers.isNotEmpty())
+                val classes = footerClasses(bundle, footers)
+                val resolve = { call: MethodReference ->
+                    classes[call.definingClass]?.methods?.firstOrNull {
+                        it.name == call.name && it.returnType == call.returnType &&
+                            it.parameterTypes.map(CharSequence::toString) == call.parameterTypes.map(CharSequence::toString)
+                    }
+                }
+                val wording = footers.flatMap { aiLabelWording(it, resolve) }.distinctBy { it.toString() }
+                assertEquals("$name: methods wording the footer's labels with a GenAI branch: $wording", 1, wording.size)
+                val stock = resolve(wording.single())!!
+                val back = aiWordsReturn(stock)!!
+                val original = stock.implementation!!.instructions.toList()
+                val words = (original[back] as OneRegisterInstruction).registerA
+
+                // Negative control: an extension without the hook stops this part.
+                val extension = ExtensionDex.classDef(declutter)
+                val bare = ImmutableClassDef(
+                    extension.type, extension.accessFlags, extension.superclass, extension.interfaces, extension.sourceFile,
+                    extension.annotations, extension.fields.toList(), extension.methods.filter { it.name != "aiLabelWords" },
+                )
+                assertThrows("$name: hooked with no aiLabelWords in the extension", PatchException::class.java) {
+                    PatchContexts.of(classes.values.toList() + bare).hideAiLabelWords()
+                }
+
+                val context = PatchContexts.of(classes.values.toList() + extension)
+                context.hideAiLabelWords()
+                val patched = context.mutableClassDefBy(stock.definingClass).methods.single {
+                    it.name == stock.name && it.parameterTypes.map(CharSequence::toString) == stock.parameterTypes.map(CharSequence::toString)
+                }.implementation!!.instructions.toList()
+                val asks = patched.indices.filter { (patched[it] as? ReferenceInstruction)?.reference?.toString() == AI_LABEL_WORDS }
+                assertEquals("$name: the words are handed to the extension once, right before the branch returns them", listOf(back), asks)
+                assertEquals("$name: the words handed over", words to 1,
+                    (patched[back] as RegisterRangeInstruction).let { it.startRegister to it.registerCount })
+                assertEquals("$name: the answer kept", Opcode.MOVE_RESULT_OBJECT, patched[back + 1].opcode)
+                assertEquals("$name: in the words' register", words, (patched[back + 1] as OneRegisterInstruction).registerA)
+                assertEquals("$name: and returned", Opcode.RETURN_OBJECT, patched[back + 2].opcode)
+                val kind = { opcode: Opcode -> if (opcode == Opcode.GOTO_16 || opcode == Opcode.GOTO_32) Opcode.GOTO else opcode }
+                assertEquals("$name: the rest is Facebook's",
+                    original.filter { it.opcode != Opcode.NOP }.map { kind(it.opcode) },
+                    patched.filterIndexed { at, it -> at != back && at != back + 1 && it.opcode != Opcode.NOP }.map { kind(it.opcode) })
+                checked += version
+            }
+        }
+        assertEquals("a declared build went unchecked", versions.toSet(), checked)
+    }
+
+    /**
+     * The "AI content" button on the line under a reel's author (#574), on every declared build. On
+     * the S22 the over-Home scroller's reel kept it with every attribution list filtered and the
+     * words hook in, and neither logged: the reel footer asks one builder for the button, a component
+     * worded like any GenAI label, built from the reel's own AI fields. After the patch's AI label
+     * steps for the line under the author, every answer that builder gives goes through the extension
+     * first, a branch that jumped to a return lands on the hook, and nothing else in it moves.
+     */
+    @Test
+    fun `every declared build asks one builder for a reel's AI content button, and its answer goes through the extension`() {
+        val versions = Fixtures.versions()
+        assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
+        val hook = "$EXTENSION_PACKAGE/reels/ReelDeclutter;->hideAiLabelButton(Ljava/lang/Object;)Z"
+        val extension = ExtensionDex.classDef("$EXTENSION_PACKAGE/reels/ReelDeclutter;")
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val footers = FixtureDex.classesHolding(bundle, SUBTITLE_LABEL).flatMap { methodsHolding(it, SUBTITLE_LABEL) }
+                assertTrue("$name: no reel footer names $SUBTITLE_LABEL", footers.isNotEmpty())
+                val classes = footerClasses(bundle, footers)
+                val resolve = { call: MethodReference ->
+                    classes[call.definingClass]?.methods?.firstOrNull {
+                        it.name == call.name && it.returnType == call.returnType &&
+                            it.parameterTypes.map(CharSequence::toString) == call.parameterTypes.map(CharSequence::toString)
+                    }
+                }
+                // Facebook's words for a GenAI label: what the footer's label wording returns for that type.
+                val wording = resolve(footers.flatMap { aiLabelWording(it, resolve) }.distinctBy { it.toString() }.single())!!
+                val genAiWords = ((wording.implementation!!.instructions.toList()[aiWordsReturn(wording)!! - 2]) as ReferenceInstruction)
+                    .reference.toString()
+                val builders = footers.flatMap { it.implementation!!.instructions.toList() }
+                    .mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
+                    .distinctBy { it.toString() }
+                    .filter { call ->
+                        classes[call.returnType]?.methods?.any { method ->
+                            method.implementation?.instructions?.any { (it as? ReferenceInstruction)?.reference?.toString() == genAiWords } == true
+                        } == true
+                    }
+                assertEquals("$name: what the footer asks for that's worded like a GenAI label: $builders", 1, builders.size)
+                val stock = resolve(builders.single())!!
+                val original = stock.implementation!!.instructions.toList()
+                val returns = original.indices.filter { original[it].opcode == Opcode.RETURN_OBJECT }
+                assertTrue("$name: the builder returns nothing", returns.isNotEmpty())
+
+                val context = PatchContexts.of(classes.values.toList() + extension)
+                context.hideAiLabelWords()
+                val patched = context.mutableClassDefBy(stock.definingClass).methods.single {
+                    it.name == stock.name && it.parameterTypes.map(CharSequence::toString) == stock.parameterTypes.map(CharSequence::toString)
+                }.implementation!!.instructions.toList()
+                val asks = patched.indices.filter { (patched[it] as? ReferenceInstruction)?.reference?.toString() == hook }
+                assertEquals("$name: every answer is handed to the extension", returns.size, asks.size)
+                val hooked = mutableSetOf<Int>()
+                for (ask in asks) {
+                    val button = (patched[ask] as RegisterRangeInstruction).let {
+                        assertEquals("$name: one register handed over", 1, it.registerCount)
+                        it.startRegister
+                    }
+                    assertEquals("$name: the answer kept", Opcode.MOVE_RESULT, patched[ask + 1].opcode)
+                    val answer = (patched[ask + 1] as OneRegisterInstruction).registerA
+                    assertTrue("$name: the answer kept apart from the button", answer != button)
+                    assertEquals("$name: checked", Opcode.IF_EQZ, patched[ask + 2].opcode)
+                    assertEquals("$name: the answer checked", answer, (patched[ask + 2] as OneRegisterInstruction).registerA)
+                    assertEquals("$name: a no keeps Facebook's button", ask + 4,
+                        (patched[ask + 2] as BuilderOffsetInstruction).target.location.index)
+                    assertEquals("$name: a yes leaves it out", Opcode.CONST_16, patched[ask + 3].opcode)
+                    assertEquals("$name: from the button's register", button, (patched[ask + 3] as OneRegisterInstruction).registerA)
+                    assertEquals("$name: as null", 0L, (patched[ask + 3] as NarrowLiteralInstruction).wideLiteral)
+                    assertEquals(Opcode.NOP, patched[ask + 4].opcode)
+                    assertEquals("$name: and the button returned", Opcode.RETURN_OBJECT, patched[ask + 5].opcode)
+                    assertEquals("$name: from its register", button, (patched[ask + 5] as OneRegisterInstruction).registerA)
+                    hooked += ask + 5
+                }
+                val landings = patched.filterIsInstance<BuilderOffsetInstruction>().map { it.target.location.index }
+                assertTrue("$name: a branch still lands on a return past the hook", landings.none { it in hooked })
+                val kind = { opcode: Opcode -> if (opcode == Opcode.GOTO_16 || opcode == Opcode.GOTO_32) Opcode.GOTO else opcode }
+                val added = asks.flatMap { it..it + 4 }.toSet()
+                assertEquals("$name: the rest is Facebook's",
+                    original.filter { it.opcode != Opcode.NOP }.map { kind(it.opcode) },
+                    patched.filterIndexed { at, it -> at !in added && it.opcode != Opcode.NOP }.map { kind(it.opcode) })
+                checked += version
+            }
+        }
+        assertEquals("a declared build went unchecked", versions.toSet(), checked)
+    }
+
+    /** The classes [footers] live in, and every class they call into or get an answer of, from [bundle]. */
+    private fun footerClasses(bundle: File, footers: List<Method>): Map<String, ClassDef> {
+        val calls = footers.flatMap { it.implementation?.instructions?.toList() ?: emptyList() }
+            .mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
+        return FixtureDex.classes(
+            bundle,
+            footers.map { it.definingClass }.toSet() + calls.map { it.definingClass } + calls.map { it.returnType }.filter { it.startsWith("L") },
+        )
+    }
+
     /** The names of [story]'s siblings [footer] calls: statics of its class taking what it takes and answering an ImmutableList. */
     private fun storyListCalls(footer: Method, story: MethodReference): List<String> {
         val parameters = story.parameterTypes.map(CharSequence::toString)
@@ -373,7 +539,7 @@ class ReelAnchorsFixtureTest {
      */
     @Test
     fun `every declared build has one Made with Edits pill check, with a local for its hook`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableMapOf<String, String>()
         for (version in versions) {
@@ -404,7 +570,7 @@ class ReelAnchorsFixtureTest {
      */
     @Test
     fun `every declared build has one feed video chip row, with a free register for its hook`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableMapOf<String, String>()
         for (version in versions) {

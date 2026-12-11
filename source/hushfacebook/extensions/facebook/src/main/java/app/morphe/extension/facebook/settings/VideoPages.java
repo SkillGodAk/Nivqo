@@ -12,6 +12,7 @@ import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragm
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.category;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.cleanReturnRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.reelDateStyleRow;
+import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.reelsTextSizeRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.downloadActionRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.fileNameRow;
 import static app.morphe.extension.facebook.settings.HushfacebookPreferenceFragment.folderRow;
@@ -41,6 +42,7 @@ import androidx.annotation.Nullable;
 import java.util.Set;
 
 import app.morphe.extension.facebook.feed.CaptionBackdrop;
+import app.morphe.extension.facebook.feed.ProfilePictures;
 import app.morphe.extension.facebook.settings.SettingsRows.Row;
 import app.morphe.extension.shared.L10n;
 import app.morphe.extension.shared.settings.BooleanSetting;
@@ -62,6 +64,18 @@ final class VideoPages {
     static boolean captionBackdropInBuild() {
         Set<PatchFamily> forced = PatchFamily.inBuildForTests;
         return forced != null ? forced.contains(PatchFamily.FULL_POST_TEXT) : CaptionBackdrop.inBuild();
+    }
+
+    /** Whether this build reaches a reel's author picture (#633), counted in with Hide profile pictures in a test. */
+    static boolean reelPicturesInBuild() {
+        Set<PatchFamily> forced = PatchFamily.inBuildForTests;
+        return forced != null ? forced.contains(PatchFamily.PROFILE_PICTURES) : ProfilePictures.reelPicturesInBuild();
+    }
+
+    /** Whether this build draws a reel's author picture square (#633), counted in with Hide profile pictures in a test. */
+    static boolean reelSquareInBuild() {
+        Set<PatchFamily> forced = PatchFamily.inBuildForTests;
+        return forced != null ? forced.contains(PatchFamily.PROFILE_PICTURES) : ProfilePictures.reelSquareInBuild();
     }
 
     /** Whether this build carries the dark box behind a reel's name (#490), counted in as the caption's is. */
@@ -208,6 +222,8 @@ final class VideoPages {
                     L10n.t("Takes Search and the button next to it off the top of a video or reel you open, and off the "
                             + "Reels tab. Back and Menu stay, and so does More at the bottom of the side buttons, where "
                             + "Download is.")));
+            // Read as the Reels tab first asks for its resources, so its row says to restart (#649).
+            reels.addPreference(reelsTextSizeRow(context));
             // Burn-in guard (#288): read on each pass, so a change shows right away.
             reels.addPreference(burnInGuardRow(context));
             reels.addPreference(burnInWaitRow(context));
@@ -274,6 +290,15 @@ final class VideoPages {
             reels.addPreference(toggle(context, Settings.REEL_SPEAKER_ABOVE_MENU,
                     L10n.t("Puts the speaker button in the side column of reels, right above the three dots. "
                             + "A change shows from the next reel.")));
+            reels.addPreference(toggle(context, Settings.VIDEO_SPEAKER_ABOVE_PLAY,
+                    L10n.t("Puts the speaker button right above the play button, with the other buttons you get "
+                            + "when you tap a reel. A change shows from the next reel.")));
+            reels.addPreference(toggle(context, Settings.HIDE_VIDEO_BUTTON_CIRCLES,
+                    L10n.t("Takes the gray circle off the play, skip and speaker buttons over a paused reel or "
+                            + "video. A change shows from the next video.")));
+            reels.addPreference(toggle(context, Settings.HIDE_VIDEO_SKIP_BUTTONS,
+                    L10n.t("Takes the rewind and forward buttons away from beside the play button. "
+                            + "A double tap on either side still skips. A change shows from the next video.")));
             // The audio line is one of the chips, built as each reel's footer is.
             reels.addPreference(toggle(context, Settings.HIDE_REEL_AUDIO_LINE,
                     L10n.t("Takes the line with the reel's sound, \"Original audio\" or a song, off the bottom of "
@@ -304,11 +329,12 @@ final class VideoPages {
             reels.addPreference(toggle(context, Settings.HIDE_FEED_VIDEO_BUTTONS,
                     L10n.t("Takes the full-screen and picture-in-picture buttons off videos that play in the feed "
                             + "and in search results, like a live video that has ended. A change shows from the next video.")));
-            // Asked as a feed video's player asks for more, so a change shows from the next feed video.
+            // Asked as a feed video's player asks for more and as its Up next is looked up, so a change
+            // shows from the next feed video (#681).
             reels.addPreference(toggle(context, Settings.FEED_VIDEOS_ALONE,
-                    L10n.t("A video you tap in the feed opens full screen by itself, with no reels to swipe to after it. "
-                            + "The Reels tab keeps scrolling. Off by default, since it hasn't been tried on a real "
-                            + "account yet.")));
+                    L10n.t("A video you tap in the feed opens full screen by itself, one video at a time. There's "
+                            + "nothing to swipe to after it, and no Up next video plays when it ends. The Reels tab "
+                            + "keeps scrolling. Off by default, since it hasn't been tried on a real account yet.")));
             // Asked as a shared reel's viewer opens and asks for more, so a change shows from the next one (#421).
             reels.addPreference(toggle(context, Settings.SHARED_REELS_ALONE,
                     L10n.t("A reel you open from a link in another app or from a chat plays by itself, with no "
@@ -337,10 +363,10 @@ final class VideoPages {
             reels.addPreference(toggle(context, Settings.SAVED_POSTS_IN_ROW,
                     L10n.t("A saved post in the row stays on screen instead of being skipped. Swipe up past its end "
                             + "for the next saved video, or down past its top for the one before.")));
-            // Asked as a reel opened from a Reels row in the feed ends or is swiped (#599).
+            // Asked as a reel opened from a Reels row in the feed is swiped (#599).
             reels.addPreference(toggle(context, Settings.FEED_REELS_ROW_IN_ORDER,
-                    L10n.t("A reel you open from a Reels row in your feed goes on to the next one in that row when it "
-                            + "ends or when you swipe up, instead of a suggested reel. Swipe down to go back one.")));
+                    L10n.t("A reel you open from a Reels row in your feed goes on to the next one in that row when you "
+                            + "swipe up, instead of a suggested reel. Swipe down to go back one.")));
             // Asked before each next video, so a change shows from the next one (#427).
             reels.addPreference(toggle(context, Settings.SKIP_STILL_WATCHING,
                     L10n.t("Reels and videos keep going to the next one without pausing to ask if you're still "
@@ -364,6 +390,18 @@ final class VideoPages {
                     L10n.t("Reels in your feed show the whole picture at their own shape, instead of cut down to "
                             + "Facebook's frame. Reels drawn after a change pick it up.")));
         }
+        // Hide profile pictures' reel half, read as each reel's author line is drawn (#633).
+        if (build.contains(PatchFamily.PROFILE_PICTURES) && reelPicturesInBuild()) {
+            reels.addPreference(toggle(context, Settings.HIDE_REEL_PROFILE_PICTURES,
+                    L10n.t("Takes the profile picture off the bottom of reels, so the author's name starts where the "
+                            + "picture was. A change shows from the next reel.")));
+            reels.addPreference(HushfacebookPreferenceFragment.reelPictureSizeRow(context));
+        }
+        if (build.contains(PatchFamily.PROFILE_PICTURES) && reelSquareInBuild()) {
+            reels.addPreference(toggle(context, Settings.SQUARE_REEL_PROFILE_PICTURES,
+                    L10n.t("Draws the profile picture at the bottom of reels as a rounded square, the shape Facebook "
+                            + "gives a Page's picture, with its story or LIVE ring to match. A change shows from the next reel.")));
+        }
         // Show full post text's reel half, a switch of its own since #398, read as each caption starts.
         if (build.contains(PatchFamily.FULL_POST_TEXT)) {
             reels.addPreference(toggle(context, Settings.SHOW_FULL_REEL_CAPTIONS,
@@ -375,6 +413,13 @@ final class VideoPages {
             reels.addPreference(HushfacebookPreferenceFragment.foldReelCaptionsRow(context));
         }
         if (build.contains(PatchFamily.FULL_POST_TEXT)) {
+            // Read as each reel's name is laid out, through Show full names' hook, which tells a reel's
+            // header apart through the reel names' hook (#649).
+            if (reelNamesInBuild() && fullNamesInBuild()) {
+                reels.addPreference(toggle(context, Settings.SHOW_FULL_REEL_NAMES,
+                        L10n.t("A long name at the bottom of a reel wraps onto the next line instead of ending in \"...\". "
+                                + "A change shows from the next reel.")));
+            }
             // Asked as each reel caption is built, so a change shows on the next caption (#419).
             if (captionBackdropInBuild()) {
                 reels.addPreference(toggle(context, Settings.DIM_OPEN_REEL_CAPTIONS,
@@ -556,6 +601,10 @@ final class VideoPages {
                 playback.addPreference(toggle(context, Settings.TAP_TO_PLAY_SEARCH,
                         L10n.t("Videos in search results don't start by themselves. Tap one to play it. "
                                 + "Works with Tap to play on or off.")));
+                // Asked at each pause, so it applies the next time a reel's menu opens.
+                playback.addPreference(toggle(context, Settings.KEEP_REELS_PLAYING_UNDER_MENU,
+                        L10n.t("A reel keeps playing while you look through its three-dot menu, instead of pausing until "
+                                + "you close it. Works with Tap to play on or off.")));
                 playback.addPreference(toggle(context, Settings.INLINE_FEED_VIDEO_CONTROLS,
                         L10n.t("Adds a play/pause button to feed videos. Tap the video itself to open it full screen. Ads keep their own controls. "
                                 + "With Tap to play on too, Facebook's own Autoplay setting stays as you set it so the button can show, and videos still wait for your tap.")));
@@ -608,6 +657,11 @@ final class VideoPages {
                         L10n.t("While you drag the thin line, it stays on the video's bottom edge like Instagram's, "
                                 + "with the time in the middle, instead of rising into the full bar with a time bubble. "
                                 + "Needs Thin line seek bar on.")));
+                // Asked as each touch on the bar starts (#650).
+                playback.addPreference(toggle(context, Settings.FEED_VIDEO_SEEK_BAR_SIDEWAYS,
+                        L10n.t("A swipe up or down that starts on a feed video's seek bar scrolls the feed, and the bar "
+                                + "only rises and moves the video once you drag sideways. A tap on the bar still jumps there. "
+                                + "Needs Seek bar on feed videos on.")));
                 playback.addPreference(toggle(context, Settings.FEED_VIDEO_SEEK_BAR_TIMES,
                         L10n.t("Shows how far into a feed video you are at the left end of its seek bar, and how much is left at the right end. "
                                 + "Needs Seek bar on feed videos on.")));
@@ -779,6 +833,8 @@ final class VideoPages {
                         L10n.t("With Save any photo on, a post with one photo gets Search photo in its three-dot menu. It hands the photo to the app you pick, such as Google Lens, to look up what's in it or copy its text.")));
                 downloads.addPreference(toggle(context, Settings.MARKETPLACE_PHOTO_SAVE,
                         L10n.t("With Save any photo on, a long press on a photo you open from a Marketplace listing saves it.")));
+                downloads.addPreference(toggle(context, Settings.COPY_FEED_PHOTOS,
+                        L10n.t("With Save any photo on, a long press on a photo in the feed offers Copy photo, which puts the photo on the clipboard to paste into a chat or another app.")));
             }
             if (build.contains(PatchFamily.FILE_DOWNLOADS)) {
                 downloads.addPreference(toggle(context, Settings.SAVE_FILES_TO_DOWNLOADS,

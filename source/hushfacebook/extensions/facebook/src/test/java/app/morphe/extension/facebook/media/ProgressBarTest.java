@@ -228,6 +228,137 @@ public class ProgressBarTest {
     }
 
     /**
+     * #649: with Show a reel's time off, the kept paused layout left an empty row where the time
+     * goes, between the caption and the bar (S22: caption ending at 1914, bar at 2016). A playing
+     * reel's footer now drops as Facebook has it, by the bar, and a tap that pauses lifts it with
+     * the time. With the time on it stays lifted over the time.
+     */
+    @Test
+    public void withTheTimeOffAPlayingReelsCaptionSitsDownByTheBar() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        Settings.KEEP_PROGRESS_BAR_TIME.save(false);
+        try {
+            assertFalse("with the time off, a playing reel's caption kept the empty time row under it",
+                    ProgressBar.liftsFooter());
+            assertEquals(FamilyNames.PROGRESS_BAR + ": invoked 1, 1 found, 0 missing. Counted: "
+                    + ProgressBar.FOOTER_LEFT_DOWN + " 1", statusLine());
+        } finally {
+            Settings.KEEP_PROGRESS_BAR_TIME.resetToDefault();
+        }
+        assertTrue("with the time on, a playing reel's caption went down onto the time", ProgressBar.liftsFooter());
+
+        // The bar not kept, the time switch alone lifts nothing and counts nothing more.
+        Settings.KEEP_PROGRESS_BAR.save(false);
+        Settings.KEEP_PROGRESS_BAR_TIME.save(false);
+        try {
+            assertFalse(ProgressBar.liftsFooter());
+        } finally {
+            Settings.KEEP_PROGRESS_BAR_TIME.resetToDefault();
+        }
+        String line = statusLine();
+        assertTrue(line, line.endsWith(ProgressBar.FOOTER_LEFT_DOWN + " 1, " + ProgressBar.FOOTER_LIFTED + " 1"));
+    }
+
+    /** Stands in for Facebook's footer status enum: the hook goes by the value's name. */
+    private enum FooterStatus { HIDDEN, VISIBLE, DRAGGING }
+
+    /**
+     * #649: with the time off a playing reel's footer stays HIDDEN, where Facebook adds no lift
+     * under the caption, so its last line and the reel's date sat on the kept bar (emulator, 1080 by
+     * 2400: caption to 2158 over the bar from 2101). Each column's zero asks for room: Facebook's
+     * paused lift less the time's row, never under the bar's own room, and only for a playing reel.
+     */
+    @Test
+    public void withTheTimeOffAPlayingReelsCaptionGetsRoomAboveTheBar() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        Settings.KEEP_PROGRESS_BAR_TIME.save(false);
+        try {
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("a playing reel's caption was left on the bar", 24f, ProgressBar.playingRoom(45f), 0f);
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("a taller paused lift keeps the gap the time leaves", 34f, ProgressBar.playingRoom(55f), 0f);
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("a short one still clears the bar", 24f, ProgressBar.playingRoom(35f), 0f);
+            assertEquals("a zero the status hook didn't see first is Facebook's", 0f, ProgressBar.playingRoom(45f), 0f);
+            ProgressBar.footerStatus(FooterStatus.VISIBLE);
+            assertEquals("a paused reel's footer that Facebook doesn't lift was lifted", 0f, ProgressBar.playingRoom(45f), 0f);
+            ProgressBar.footerStatus(FooterStatus.DRAGGING);
+            assertEquals("a dragged bar's footer was lifted", 0f, ProgressBar.playingRoom(45f), 0f);
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            ProgressBar.footerStatus(null);
+            assertEquals("a status after a playing one that isn't playing was lifted", 0f, ProgressBar.playingRoom(45f), 0f);
+            String line = statusLine();
+            assertTrue(line, line.contains("1 found") && line.endsWith(ProgressBar.FOOTER_BAR_ROOM + " 3"));
+        } finally {
+            Settings.KEEP_PROGRESS_BAR_TIME.resetToDefault();
+        }
+
+        Settings.KEEP_PROGRESS_BAR.save(false);
+        Settings.KEEP_PROGRESS_BAR_TIME.save(false);
+        try {
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("the bar not kept, Facebook's playing layout", 0f, ProgressBar.playingRoom(45f), 0f);
+            Settings.KEEP_PROGRESS_BAR.save(true);
+            PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("paused, Facebook's playing layout", 0f, ProgressBar.playingRoom(45f), 0f);
+            PauseForTests.resume();
+            SettingsContextRule.withoutContext(() -> {
+                ProgressBar.footerStatus(FooterStatus.HIDDEN);
+                assertEquals("before the settings were ready, Facebook's", 0f, ProgressBar.playingRoom(45f), 0f);
+            });
+        } finally {
+            Settings.KEEP_PROGRESS_BAR_TIME.resetToDefault();
+        }
+        assertTrue(statusLine(), statusLine().endsWith(ProgressBar.FOOTER_BAR_ROOM + " 3"));
+    }
+
+    /**
+     * #646: with the time shown, a long reel's footer stays VISIBLE ({@link ProgressBar#liftsFooter}),
+     * where Facebook lifts the caption over the bar and its time, but a short one's (30 s or less on
+     * the S22) never turns VISIBLE, so its caption kept Facebook's playing layout and the kept time
+     * drew over its last line (S22, 1080 by 2316: caption to 2155, the time from 2143). Any status but
+     * VISIBLE or DRAGGING, a null one too, gets Facebook's whole paused lift while the bar and its
+     * time are kept.
+     */
+    @Test
+    public void withTheTimeOnAShortReelsCaptionGetsThePausedLift() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        Settings.KEEP_PROGRESS_BAR_TIME.save(true);
+        try {
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("a short reel's caption sat under the time", 45f, ProgressBar.playingRoom(45f), 0f);
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("a taller paused lift is the one", 55f, ProgressBar.playingRoom(55f), 0f);
+            ProgressBar.footerStatus(null);
+            assertEquals("a footer with no status yet sat under the time", 45f, ProgressBar.playingRoom(45f), 0f);
+            assertEquals("a zero the status hook didn't see first is Facebook's", 0f, ProgressBar.playingRoom(45f), 0f);
+            ProgressBar.footerStatus(FooterStatus.DRAGGING);
+            assertEquals("a dragged bar's footer was lifted", 0f, ProgressBar.playingRoom(45f), 0f);
+            ProgressBar.footerStatus(FooterStatus.VISIBLE);
+            assertEquals("a footer Facebook lifts itself was lifted again", 0f, ProgressBar.playingRoom(45f), 0f);
+            String line = statusLine();
+            assertTrue(line, line.endsWith(ProgressBar.FOOTER_TIME_ROOM + " 3"));
+
+            Settings.KEEP_PROGRESS_BAR.save(false);
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("the bar not kept, Facebook's playing layout", 0f, ProgressBar.playingRoom(45f), 0f);
+            Settings.KEEP_PROGRESS_BAR.save(true);
+            PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+            ProgressBar.footerStatus(FooterStatus.HIDDEN);
+            assertEquals("paused, Facebook's playing layout", 0f, ProgressBar.playingRoom(45f), 0f);
+            PauseForTests.resume();
+            SettingsContextRule.withoutContext(() -> {
+                ProgressBar.footerStatus(FooterStatus.HIDDEN);
+                assertEquals("before the settings were ready, Facebook's", 0f, ProgressBar.playingRoom(45f), 0f);
+            });
+            assertTrue(statusLine(), statusLine().endsWith(ProgressBar.FOOTER_TIME_ROOM + " 3"));
+        } finally {
+            Settings.KEEP_PROGRESS_BAR_TIME.resetToDefault();
+        }
+    }
+
+    /**
      * The kept bar moves a pixel at a time and no more than 30 times a second, so a playing reel
      * doesn't redraw the Reels window every frame (#364): a 1080 px wide bar on a 15 s or 30 s reel
      * waits 33 ms, a minute-long reel 55 ms, and from 108 s on Facebook's own 100 ms.
@@ -1578,6 +1709,205 @@ public class ProgressBarTest {
     }
 
     /**
+     * Facebook's registry for #632: its hand-over of the reel a scrubber holds, as a swipe back runs
+     * it, with the bar info taken away so it doesn't skip, and every call of the hand-over kept
+     * before. It reaches the light mount, or with {@code mounts} false stops short for a player that
+     * isn't made yet. Not marked as an override, so it compiles against an extension without it.
+     */
+    private static final class HeldRegistry implements ProgressBar.HandOverAgain {
+        final LinearLayout label;
+        final SeekBar bar;
+        final boolean mounts;
+        final List<Object> held = new ArrayList<>();
+        final List<Object[]> asked = new ArrayList<>();
+        /** The bar info the scrubber's load built. */
+        Object info = "loaded";
+
+        HeldRegistry(LinearLayout label, SeekBar bar, boolean mounts) {
+            this.label = label;
+            this.bar = bar;
+            this.mounts = mounts;
+        }
+
+        @Override
+        public Object swapBarInfo(Object scrubber, Object next) {
+            Object was = info;
+            info = next;
+            return was;
+        }
+
+        @Override
+        public void handOver(Object registry, Object context, Object session, Object reel, Object host, Object surface,
+                             Object origin, Integer key, int index) {
+            asked.add(new Object[] {registry, context, session, reel, host, surface, origin, key, index});
+        }
+
+        public void handOverHeld(Object scrubber) {
+            held.add(scrubber);
+            assertNull("the registry would skip the reel the bar info holds", info);
+            ProgressBar.asksHandOver(HAND_OVER[0], HAND_OVER[1], HAND_OVER[2], HAND_OVER[3], HAND_OVER[4], HAND_OVER[5],
+                    HAND_OVER[6], null, 0);
+            ProgressBar.registryAsks(false, null);
+            ProgressBar.handsOver(label, bar, null, "a");
+            if (mounts) {
+                ProgressBar.mounts(label, scrubber);
+            } else {
+                ProgressBar.registryNoPlayer();
+            }
+            ProgressBar.leftOnLastReel();
+            if (mounts) info = "built";
+        }
+    }
+
+    /** What to do to a scrubber's views, attached to a window, before the watch's checks run. */
+    private interface OnViews {
+        void run(LinearLayout label, SeekBar bar);
+    }
+
+    /**
+     * The scrubbers [registry]'s hand-over was asked for after [onViews] on a time label and bar,
+     * attached to an activity's window when [shown], once every check of the watch has run.
+     */
+    private static List<Object> handedAgain(boolean shown, OnViews onViews) {
+        ActivityController<Activity> window = Robolectric.buildActivity(Activity.class).setup();
+        try {
+            Activity activity = window.get();
+            LinearLayout label = new LinearLayout(activity);
+            SeekBar bar = new SeekBar(activity);
+            LinearLayout views = scrubberViews(label, bar);
+            if (shown) activity.setContentView(views);
+            idle(1000);
+            HeldRegistry registry = new HeldRegistry(label, bar, true);
+            ProgressBar.handOverAgainForTests = registry;
+            ProgressBar.updateAgainForTests = scrubber -> { };
+            onViews.run(label, bar);
+            idle((ProgressBar.UPDATE_CHECKS + 2) * ProgressBar.UPDATE_CHECK_MS);
+            return registry.held;
+        } finally {
+            ProgressBar.forgetWatchesForTests();
+            ProgressBar.forgetHandOversForTests();
+            window.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * #632: a feed video opened full screen binds its scrubber with no hand-over, and Facebook then
+     * moved the player to another view, reloading the scrubber on the same reel with a bus that has no
+     * player. The bar never drew, the time stayed at 0:00 and a drag seeked nothing, until a swipe to
+     * another video and back had the registry hand the reel over again. A reload on screen that still
+     * drew nothing at the watch's second check now has the registry hand the scrubber its reel again,
+     * once, and the bar info the hand-over built stays.
+     */
+    @Test
+    public void aReloadOnScreenThatDrawsNothingIsHandedItsReelAgain() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        ActivityController<Activity> window = Robolectric.buildActivity(Activity.class).setup();
+        try {
+            Activity activity = window.get();
+            LinearLayout label = new LinearLayout(activity);
+            SeekBar bar = new SeekBar(activity);
+            activity.setContentView(scrubberViews(label, bar));
+            idle(1000);
+            HeldRegistry registry = new HeldRegistry(label, bar, true);
+            ProgressBar.handOverAgainForTests = registry;
+            List<Object> runs = new ArrayList<>();
+            ProgressBar.updateAgainForTests = runs::add;
+            Object scrubber = new Object();
+            // The viewer loads the video, then Facebook moves its player twice, reloading the scrubber.
+            ProgressBar.loads(label, scrubber, "a");
+            ProgressBar.loads(label, scrubber, "a");
+            ProgressBar.loads(label, scrubber, "a");
+            idle(ProgressBar.UPDATE_CHECK_MS);
+            assertTrue("the registry was asked before the reload's update had its chance", registry.held.isEmpty());
+            assertEquals(1, runs.size());
+            idle(ProgressBar.UPDATE_CHECK_MS);
+            assertEquals("the reload that drew nothing wasn't handed its reel again", Collections.singletonList(scrubber), registry.held);
+            assertEquals("the bar info the hand-over built didn't stay", "built", registry.info);
+            assertTrue("a hand-over the extension asked for was kept to run again", registry.asked.isEmpty());
+            assertEquals(View.VISIBLE, bar.getVisibility());
+            assertEquals(View.VISIBLE, label.getVisibility());
+            // The hand-over's mount watches the scrubber from here, and asks for nothing more.
+            idle((ProgressBar.UPDATE_CHECKS + 2) * ProgressBar.UPDATE_CHECK_MS);
+            assertEquals("the reel was handed over again more than once", 1, registry.held.size());
+            assertTrue("the mount's watch stopped running the update", runs.size() > 2);
+        } finally {
+            window.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void onlyAReloadOnScreenThatDrawsNothingIsHandedItsReelAgain() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        Object scrubber = new Object();
+        assertEquals("a first load was handed its reel again", Collections.emptyList(),
+                handedAgain(true, (label, bar) -> ProgressBar.loads(label, scrubber, "a")));
+        assertEquals("a load of another reel was handed its reel again", Collections.emptyList(), handedAgain(true, (label, bar) -> {
+            ProgressBar.loads(label, scrubber, "a");
+            ProgressBar.loads(label, scrubber, "b");
+        }));
+        assertEquals("another scrubber's load was handed its reel again", Collections.emptyList(), handedAgain(true, (label, bar) -> {
+            ProgressBar.loads(label, new Object(), "a");
+            ProgressBar.loads(label, scrubber, "a");
+        }));
+        assertEquals("a load after a hand-over's mount was handed its reel again", Collections.emptyList(), handedAgain(true, (label, bar) -> {
+            ProgressBar.handsOver(label, bar, null, "a");
+            ProgressBar.mounts(label, scrubber);
+            ProgressBar.loads(label, scrubber, "a");
+        }));
+        assertEquals("a reload that drew was handed its reel again", Collections.emptyList(), handedAgain(true, (label, bar) -> {
+            ProgressBar.updateAgainForTests = ran -> ProgressBar.refreshesTime(label, bar);
+            ProgressBar.loads(label, scrubber, "a");
+            ProgressBar.loads(label, scrubber, "a");
+        }));
+        assertEquals("a reload off screen was handed its reel again", Collections.emptyList(), handedAgain(false, (label, bar) -> {
+            ProgressBar.loads(label, scrubber, "a");
+            ProgressBar.loads(label, scrubber, "a");
+        }));
+        Settings.KEEP_PROGRESS_BAR.save(false);
+        assertEquals("off, a reload was handed its reel again", Collections.emptyList(), handedAgain(true, (label, bar) -> {
+            ProgressBar.loads(label, scrubber, "a");
+            ProgressBar.loads(label, scrubber, "a");
+        }));
+    }
+
+    /**
+     * #632: the registry's hand-over the extension asked for stops short when the reel's player isn't
+     * made yet. That hand-over was of the reel the scrubber still holds, so the bar isn't hidden as
+     * one left on the last reel, the bar info the load built comes back, and nothing is kept to run
+     * the hand-over again.
+     */
+    @Test
+    public void aHandOverAgainThatStopsShortLeavesTheBarAsItWas() {
+        Settings.KEEP_PROGRESS_BAR.save(true);
+        ActivityController<Activity> window = Robolectric.buildActivity(Activity.class).setup();
+        try {
+            Activity activity = window.get();
+            LinearLayout label = new LinearLayout(activity);
+            SeekBar bar = new SeekBar(activity);
+            activity.setContentView(scrubberViews(label, bar));
+            idle(1000);
+            HeldRegistry registry = new HeldRegistry(label, bar, false);
+            ProgressBar.handOverAgainForTests = registry;
+            ProgressBar.updateAgainForTests = ran -> { };
+            Object scrubber = new Object();
+            ProgressBar.loads(label, scrubber, "a");
+            ProgressBar.loads(label, scrubber, "a");
+            idle(2 * ProgressBar.UPDATE_CHECK_MS);
+            assertEquals("the reload that drew nothing wasn't handed its reel again", 1, registry.held.size());
+            assertEquals("the load's bar info didn't come back", "loaded", registry.info);
+            assertEquals("the bar was hidden as left on the last reel", View.VISIBLE, bar.getVisibility());
+            assertEquals("the time was hidden as left on the last reel", View.VISIBLE, label.getVisibility());
+            Integer active = 1;
+            assertSame("a look was held back", active, ProgressBar.lookFor(label, active));
+            idle(ProgressBar.NO_PLAYER_MS * (ProgressBar.NO_PLAYER_TRIES + 2));
+            assertTrue("the hand-over asked for was run again for its player", registry.asked.isEmpty());
+            assertEquals("the reel was handed over again more than once", 1, registry.held.size());
+        } finally {
+            window.pause().stop().destroy();
+        }
+    }
+
+    /**
      * #426: a feed reel tapped and swiped away quickly left one list counted as scrolling, and the
      * next reel's scrubber, loaded meanwhile, stayed marked as hidden for that scroll, so its time
      * sat at 0:00. From the watch's second check the scroll is ended for a scrubber still marked,
@@ -1684,6 +2014,85 @@ public class ProgressBarTest {
         assertTrue(ProgressBar.reelName(held), ProgressBar.reelName(held).matches("reel [0-9a-f]{6}"));
         assertEquals("no reel", ProgressBar.reelName(null));
         assertEquals("no reel", ProgressBar.reelName(""));
+    }
+
+    /**
+     * #505 (OnePlus 13, videos opened over Home, 0.26.0): the registry showed a reel and then nothing,
+     * no hand-over, no short stop, no reel left on the last one. Past its id test the registry leaves
+     * without a word in two ways: the scrubber it picked has no time label, or that scrubber's bar
+     * info already holds the reel on screen, and Facebook skips the hand-over. Each says so now, with
+     * the scrubber and whether it's on screen, so the next report shows which way it went.
+     */
+    @Test
+    public void aHandOverThatLeavesSilentlySaysWhichWay() {
+        BaseSettings.DEBUG.save(true);
+        try {
+            LinearLayout label = new LinearLayout(RuntimeEnvironment.getApplication());
+            SeekBar bar = new SeekBar(RuntimeEnvironment.getApplication());
+            scrubberViews(label, bar);
+            Object scrubber = new Object();
+            String scrubberName = Integer.toHexString(System.identityHashCode(scrubber));
+
+            ShadowLog.clear();
+            ProgressBar.handsOver(null, bar, "a", "b");
+            ProgressBar.handsOver(label, bar, "b", "b");
+            assertEquals("with the bar not kept, a silent hand-over was logged", "", reelBarLines());
+
+            Settings.KEEP_PROGRESS_BAR.save(true);
+            ProgressBar.loads(label, scrubber, "b");
+            ShadowLog.clear();
+            ProgressBar.handsOver(null, bar, "a", "b");
+            String noLabel = reelBarLines();
+            assertTrue("a scrubber with no time label went by without a word: " + noLabel,
+                    noLabel.contains("no time label") && noLabel.contains(ProgressBar.reelName("b")));
+
+            ShadowLog.clear();
+            ProgressBar.handsOver(label, bar, "b", "b");
+            String holds = reelBarLines();
+            assertTrue("a scrubber already holding the reel on screen went by without a word: " + holds,
+                    holds.contains("already holds " + ProgressBar.reelName("b")));
+            assertTrue("the line didn't name the scrubber: " + holds, holds.contains("scrubber " + scrubberName));
+            assertTrue("the line didn't say the scrubber is off screen: " + holds, holds.contains("off screen"));
+
+            ShadowLog.clear();
+            ProgressBar.handsOver(label, bar, "b", "c");
+            String handing = reelBarLines();
+            assertTrue("a hand-over didn't name its scrubber: " + handing,
+                    handing.contains("handing the bar from") && handing.contains("scrubber " + scrubberName));
+
+            // A scrubber with no time label that loads or takes a reel makes itself the registry's
+            // pick, so the next pick with no label needs to say where that scrubber came from (#505).
+            Object unseen = new Object();
+            String unseenName = Integer.toHexString(System.identityHashCode(unseen));
+            ShadowLog.clear();
+            ProgressBar.loads(null, unseen, "d");
+            String loaded = reelBarLines();
+            assertTrue("a scrubber with no time label loaded a reel without a word: " + loaded,
+                    loaded.contains("scrubber " + unseenName) && loaded.contains(ProgressBar.reelName("d"))
+                            && loaded.contains("no time label"));
+            ShadowLog.clear();
+            ProgressBar.mounts(null, unseen);
+            String mounted = reelBarLines();
+            assertTrue("a scrubber with no time label took a reel without a word: " + mounted,
+                    mounted.contains("scrubber " + unseenName) && mounted.contains("no time label"));
+
+            Settings.KEEP_PROGRESS_BAR.save(false);
+            ShadowLog.clear();
+            ProgressBar.loads(null, unseen, "d");
+            ProgressBar.mounts(null, unseen);
+            assertEquals("with the bar not kept, a scrubber with no time label was logged", "", reelBarLines());
+        } finally {
+            BaseSettings.DEBUG.resetToDefault();
+        }
+    }
+
+    /** Every "Reel bar:" line logged since the last ShadowLog.clear(), one per line. */
+    private static String reelBarLines() {
+        List<String> lines = new ArrayList<>();
+        for (ShadowLog.LogItem item : ShadowLog.getLogs()) {
+            if (item.msg != null && item.msg.contains("Reel bar:")) lines.add(item.msg);
+        }
+        return String.join("\n", lines);
     }
 
     @Test

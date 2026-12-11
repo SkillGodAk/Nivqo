@@ -68,13 +68,6 @@ public class BaseSettings {
     public static final BooleanSetting SAFE_MODE = new BooleanSetting("hushfacebook_safe_mode", FALSE, true, false, null, null);
 
     /**
-     * Whether the Quick setups row is off the settings home page, after a long press on it. No
-     * restart, and left out of backups and of every Quick setups choice.
-     */
-    public static final BooleanSetting HIDE_QUICK_SETUPS =
-            new BooleanSetting("hushfacebook_hide_quick_setups", FALSE, false, false, null, null);
-
-    /**
      * The language Hushfacebook's own text comes out in (#582): blank for the language Facebook
      * runs in, or a tag from {@link app.morphe.extension.shared.L10nLanguages#tags} ("en", "de",
      * "pt-rbr"), picked under Appearance. Takes a restart, so a screen doesn't stay in two

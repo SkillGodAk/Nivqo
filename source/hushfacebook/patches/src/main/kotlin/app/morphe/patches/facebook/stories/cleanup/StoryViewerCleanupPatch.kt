@@ -14,16 +14,22 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.morphe.patches.facebook.feed.addressed
 import app.morphe.patches.facebook.feed.holdsString
+import app.morphe.patches.facebook.feed.resolveStatic
+import app.morphe.patches.facebook.feed.switchTarget
+import app.morphe.patches.facebook.feed.tableStringAt
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
+import app.morphe.patches.facebook.misc.extension.freeLocalsAt
 import app.morphe.patches.facebook.misc.extension.parameterRegister
 import app.morphe.patches.facebook.misc.extension.requireLocals
 import app.morphe.patches.facebook.misc.extension.requireStatusMethod
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.facebook.misc.upsells.definesImmutableCopy
 import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.util.ControlFlow
 import app.morphe.util.addInstructionsAtControlFlowLabel
 import app.morphe.util.classDefForEachReferencing
 import app.morphe.util.executeBytecode
@@ -34,6 +40,7 @@ import com.android.tools.smali.dexlib2.iface.Field
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -218,6 +225,19 @@ internal const val UP_NEXT_CARD = "StoryViewerExtensionForwardComponent"
 
 internal const val SHOW_UP_NEXT = "$STORY_VIEWER_CLEANUP->showUpNext(Z)Z"
 
+/**
+ * What the Up next card at the end of the first person's stories ("Choose whose stories to watch
+ * next.") is marked with once it's swiped past (#544). Facebook calls the card its pog garden.
+ */
+internal const val UP_NEXT_CHOOSER_SWIPED = "pog_garden_swipe_resolved"
+
+/** What that card's overlay names itself in its render, as its log tag (#544). */
+internal const val UP_NEXT_CHOOSER = "PogGardenOverlayComponent"
+
+internal const val HIDE_UP_NEXT_CHOOSER = "$STORY_VIEWER_CLEANUP->hideUpNextChooser()Z"
+
+private const val STORY_LAUNCH_CONFIG = "Lcom/facebook/stories/model/StoryBucketLaunchConfig;"
+
 /** What the bar under someone else's story names itself in its constructor (#542). */
 internal const val REPLY_BAR_SECTION = "ReplyBarContainerSection"
 
@@ -252,8 +272,9 @@ internal const val SWIPE_UP_SOURCE = "swipe_up"
 val storyViewerCleanupPatch = patch(
     name = "Clean up the story viewer",
     description = "Switches that take the song and effect credits and the Subscribe and Follow buttons off a " +
-        "story, the suggested replies or the whole reply bar off the bottom, the Up next card off the next " +
-        "people's stories, and the cards between stories that ask you to make your own out of the viewer. Two more " +
+        "story, the suggested replies or the whole reply bar off the bottom, the Up next cards off the next " +
+        "people's stories and the end of someone's stories, the cards between stories that ask you to make " +
+        "your own, and the question asking if you're interested in a Page's stories out of the viewer. Two more " +
         "add a thin progress bar along the bottom like the one on Reels and swap the cube turn between people's " +
         "stories for a plain slide. Another puts how long ago a story was posted next to the name on stories that " +
         "leave it out, like a Page's. All start off. Turn them on in Hushfacebook settings > Stories.",
@@ -270,6 +291,8 @@ val storyViewerCleanupPatch = patch(
         hideSubscribePill()
         hideStoryFollow()
         skipUpNextCard()
+        skipUpNextChooser()
+        hideInterestPrompt()
         hideStoryReplyBar()
         keepSwipeUpReplyClosed()
         hideCreateStoryCards()
@@ -318,17 +341,19 @@ internal fun plainSubtitleField(component: ClassDef): Field? {
 
 /**
  * The flags [component]'s render tests before it shows each of [STORY_LABELS], in that order: the
- * last boolean of its own it reads in the few instructions before loading the label. Null unless
- * every label has one and they're all different.
+ * last boolean of its own it reads in the few instructions before loading the label, itself or from
+ * a string table [resolve] finds (589 asks `LX/03fg;->A00` for "SUGGESTED"). Null unless every
+ * label has one and they're all different.
  */
-internal fun labelFlags(component: ClassDef): List<FieldReference>? {
+internal fun labelFlags(component: ClassDef, resolve: (MethodReference) -> Method? = { null }): List<FieldReference>? {
     val code = renderOf(component)?.implementation?.instructions?.toList() ?: return null
     val flags = STORY_LABELS.map { label ->
-        val at = code.indexOfFirst {
-            (it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO) &&
-                ((it as ReferenceInstruction).reference as StringReference).string == label
-        }
-        if (at < 0) return null
+        val at = code.indices.firstOrNull { index ->
+            val instruction = code[index]
+            (instruction.opcode == Opcode.CONST_STRING || instruction.opcode == Opcode.CONST_STRING_JUMBO) &&
+                ((instruction as ReferenceInstruction).reference as StringReference).string == label ||
+                tableStringAt(code, index, resolve) == label
+        } ?: return null
         code.subList(maxOf(0, at - LABEL_REACH), at).lastOrNull {
             it.opcode == Opcode.IGET_BOOLEAN && ((it as ReferenceInstruction).reference as FieldReference).definingClass == component.type
         }?.let { (it as ReferenceInstruction).reference as FieldReference } ?: return null
@@ -377,7 +402,7 @@ internal fun BytecodePatchContext.cleanUpStoryViewer() {
     val (rotating, rotatingRender) = component(ROTATING_CREDIT_LINE)
     val plain = plainSubtitleField(rotating)
         ?: refuse("$ROTATING_CREDIT_LINE keeps no plain subtitle from its first argument in a field of render's type")
-    val flags = labelFlags(rotating)
+    val flags = labelFlags(rotating) { call -> classDefByOrNull(call.definingClass)?.let { resolveStatic(it, call) } }
         ?: refuse("$ROTATING_CREDIT_LINE tests no flag of its own before each of its labels $STORY_LABELS")
     // p0 sits past v15 in a render this size, where iget can't reach, so it's moved down first.
     val unmarked = flags.joinToString("\n") {
@@ -587,6 +612,89 @@ internal fun upNextFlag(card: ClassDef): FieldReference? = card.methods
             .map { (it as ReferenceInstruction).reference as FieldReference }
     }.distinctBy { "${it.definingClass}->${it.name}" }.singleOrNull()
 
+/** Where the "Up next" card clears its [flag] when it's dismissed: the class whose code does it. */
+internal class UpNextDismiss(val flag: FieldReference, val owner: String)
+
+/**
+ * The "Up next" [card]'s dismiss: in one of its static methods ([upNextFlag]), or, on 589, written
+ * into a case of a Redex-merged lambda its render makes (LX/0cSx;, case 14: the state's builder from
+ * the state, then false into its flag). There it's the one boolean field set to false by the cases
+ * the card's lambdas are made with, each read up to its first jump away or return.
+ */
+internal fun upNextDismiss(card: ClassDef, classOf: (String) -> ClassDef?): UpNextDismiss? {
+    upNextFlag(card)?.let { return UpNextDismiss(it, card.type) }
+    val cleared = card.methods.filter { it.implementation != null }.flatMap { method ->
+        keyedLambdas(method).flatMap { (type, key) ->
+            classOf(type)?.methods?.filter { it.name == "invoke" && it.implementation != null }.orEmpty()
+                .flatMap { invoke -> caseClears(invoke, key) }.map { type to it }
+        }
+    }.distinctBy { (type, field) -> "$type ${field.definingClass}->${field.name}" }
+    val (owner, flag) = cleared.singleOrNull() ?: return null
+    return UpNextDismiss(flag, owner)
+}
+
+/** Each lambda [method] makes with a constant key: its class, through a constructor taking the key first, and the key. */
+private fun keyedLambdas(method: Method): List<Pair<String, Int>> {
+    val code = method.implementation!!.instructions.toList()
+    return code.indices.mapNotNull { at ->
+        val made = code[at]
+        if (made.opcode != Opcode.INVOKE_DIRECT && made.opcode != Opcode.INVOKE_DIRECT_RANGE) return@mapNotNull null
+        val call = (made as ReferenceInstruction).reference as MethodReference
+        if (call.name != "<init>" || call.parameterTypes.firstOrNull()?.toString() != "I") return@mapNotNull null
+        val key = when (made) {
+            is RegisterRangeInstruction -> made.startRegister + 1
+            is FiveRegisterInstruction -> made.registerD
+            else -> return@mapNotNull null
+        }
+        literalBefore(code, at, key)?.let { call.definingClass to it }
+    }
+}
+
+/** The literal the last write of [register] before [at] loads, through plain moves; null for anything else. */
+private fun literalBefore(code: List<Instruction>, at: Int, register: Int): Int? {
+    var reg = register
+    var from = at
+    while (true) {
+        val write = (from - 1 downTo 0).firstOrNull {
+            code[it].opcode.setsRegister() && (code[it] as? OneRegisterInstruction)?.registerA == reg
+        } ?: return null
+        val instruction = code[write]
+        when {
+            instruction is NarrowLiteralInstruction -> return instruction.narrowLiteral
+            instruction.opcode == Opcode.MOVE || instruction.opcode == Opcode.MOVE_FROM16 || instruction.opcode == Opcode.MOVE_16 -> {
+                reg = (instruction as TwoRegisterInstruction).registerB
+                from = write
+            }
+            else -> return null
+        }
+    }
+}
+
+/** The boolean fields the case of [method]'s first switch for [key] sets to false before it jumps away or returns. */
+private fun caseClears(method: Method, key: Int): List<FieldReference> {
+    val byAddress = addressed(method)
+    val start = switchTarget(byAddress, key) ?: return emptyList()
+    val code = byAddress.values.toList()
+    val first = byAddress.keys.indexOf(start)
+    if (first < 0) return emptyList()
+    val clears = mutableListOf<FieldReference>()
+    for (at in first until code.size) {
+        val instruction = code[at]
+        if (instruction.opcode == Opcode.IPUT_BOOLEAN &&
+            literalBefore(code, at, (instruction as TwoRegisterInstruction).registerA) == 0
+        ) {
+            clears += (instruction as ReferenceInstruction).reference as FieldReference
+        }
+        if (instruction.opcode in CASE_ENDS) break
+    }
+    return clears
+}
+
+private val CASE_ENDS = setOf(
+    Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32, Opcode.RETURN, Opcode.RETURN_OBJECT, Opcode.RETURN_VOID,
+    Opcode.RETURN_WIDE, Opcode.THROW,
+)
+
 /** The indexes in [method] that write [flag]. */
 internal fun flagWrites(method: Method, flag: FieldReference): List<Int> =
     method.implementation?.instructions?.toList().orEmpty().withIndex().filter { (_, it) ->
@@ -602,10 +710,12 @@ internal fun flagWrites(method: Method, flag: FieldReference): List<Int> =
  */
 internal fun BytecodePatchContext.skipUpNextCard() {
     val (card, _) = component(UP_NEXT_CARD)
-    val flag = upNextFlag(card) ?: refuse("expected the $UP_NEXT_CARD to clear one flag when it's dismissed")
+    val dismiss = upNextDismiss(card) { classDefByOrNull(it) }
+        ?: refuse("expected the $UP_NEXT_CARD to clear one flag when it's dismissed")
+    val flag = dismiss.flag
     val setters = mutableListOf<Pair<String, Method>>()
     classDefForEachReferencing(types = listOf(flag.definingClass)) { classDef ->
-        if (classDef.type == flag.definingClass || classDef.type == card.type) return@classDefForEachReferencing
+        if (classDef.type == flag.definingClass || classDef.type == dismiss.owner) return@classDefForEachReferencing
         classDef.methods.filter { flagWrites(it, flag).isNotEmpty() }.forEach { setters += classDef.type to it }
     }
     val (type, setter) = setters.singleOrNull()
@@ -624,6 +734,140 @@ internal fun BytecodePatchContext.skipUpNextCard() {
             """,
         )
     }
+}
+
+/**
+ * The check the story viewer asks before it moves on from someone's last story (#544): whether to hold
+ * there for the Up next chooser. The one method in [classes] answering a boolean from a story bucket,
+ * its launch config and a card that holds [UP_NEXT_CHOOSER_SWIPED].
+ */
+internal fun upNextChooserCheck(classes: Iterable<ClassDef>): Method? = classes.flatMap { it.methods }.filter { method ->
+    method.returnType == "Z" && method.implementation != null &&
+        method.parameterTypes.map(CharSequence::toString).containsAll(listOf(STORY_BUCKET, STORY_LAUNCH_CONFIG, STORY_CARD)) &&
+        holdsString(method, UP_NEXT_CHOOSER_SWIPED)
+}.singleOrNull()
+
+/** Whether [classDef] is the Up next chooser's overlay: a component whose render names it [UP_NEXT_CHOOSER]. */
+internal fun isUpNextChooser(classDef: ClassDef): Boolean = renderOf(classDef)?.let { holdsString(it, UP_NEXT_CHOOSER) } == true
+
+/**
+ * Takes the Up next chooser out of the story viewer (#544). The check the viewer asks before it moves
+ * on from someone's last story says no first thing on a yes, so it goes straight to the next person's
+ * stories, and the one method building the chooser's overlay answers null, as both do when the card
+ * isn't due.
+ */
+internal fun BytecodePatchContext.skipUpNextChooser() {
+    val holders = classDefByStrings(UP_NEXT_CHOOSER_SWIPED, StringComparisonType.EQUALS)
+        .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
+    val check = upNextChooserCheck(holders)
+        ?: refuse("expected one check holding \"$UP_NEXT_CHOOSER_SWIPED\" for the Up next chooser")
+    val overlays = classDefByStrings(UP_NEXT_CHOOSER, StringComparisonType.EQUALS)
+        .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }.filter(::isUpNextChooser)
+    val overlay = overlays.singleOrNull()
+        ?: refuse("expected one overlay naming itself $UP_NEXT_CHOOSER, found ${overlays.size}")
+    val factories = mutableListOf<Pair<String, Method>>()
+    classDefForEachReferencing(types = listOf(overlay.type)) { classDef ->
+        classDef.methods.filter { it.returnType == overlay.type && it.implementation != null }
+            .forEach { factories += classDef.type to it }
+    }
+    val (factoryType, factory) = factories.singleOrNull()
+        ?: refuse("expected one method building the Up next chooser's overlay ${overlay.type}, found ${factories.size}")
+    // Both answers go in first thing, where no local holds anything yet.
+    val decide = mutableOf(check.definingClass, check)
+    decide.requireLocals(STORY_VIEWER_CLEANUP_PATCH, 1)
+    decide.addInstructionsWithLabels(
+        0,
+        """
+            invoke-static { }, $HIDE_UP_NEXT_CHOOSER
+            move-result v0
+            if-eqz v0, :facebooks_check
+            const/4 v0, 0x0
+            return v0
+        """,
+        ExternalLabel("facebooks_check", decide.getInstruction(0)),
+    )
+    mutableOf(factoryType, factory).answerWhen(HIDE_UP_NEXT_CHOOSER, "const/4 v0, 0x0")
+}
+
+/** Whether to stop before the "Are you interested in stories from ...?" question goes up (#490). */
+internal const val HIDE_INTEREST_PROMPT = "$STORY_VIEWER_CLEANUP->hideInterestPrompt()Z"
+
+private const val PROMPT_SESSION = "Lcom/facebook/auth/usersession/FbUserSession;"
+private const val PROMPT_VIEW = "Lcom/facebook/litho/LithoView;"
+
+/** android.R.id.content, the activity's own frame the interest question is added to. */
+private const val PROMPT_FRAME = 0x1020002
+
+/** The interest question's component takes the Page's name and the callbacks of its buttons. */
+private val PROMPT_INIT = listOf("Ljava/lang/String;") + List(4) { "Lkotlin/jvm/functions/Function0;" }
+
+/**
+ * Whether [method] pops up the "Are you interested in stories from ...?" question over a Page's story
+ * (#490): a static taking the session, its own manager and the Page's name, which builds the question's
+ * component from that name and four callbacks and adds it in a LithoView to the activity's content
+ * frame. Read from 588, 2026-12-03: arm64 LX/0BIW;->A00 and armeabi-v7a LX/0BIZ;->A00, called from
+ * the two runnables Facebook keeps the names ShapeYourStoriesDialogManager$scheduleShowDialog... on.
+ */
+internal fun isInterestPromptShow(method: Method): Boolean {
+    if (!AccessFlags.STATIC.isSet(method.accessFlags) || method.returnType != "V") return false
+    val parameters = method.parameterTypes.map(CharSequence::toString)
+    if (parameters != listOf(PROMPT_SESSION, method.definingClass, "Ljava/lang/String;")) return false
+    val code = method.implementation?.instructions?.toList() ?: return false
+    fun calls(test: (MethodReference) -> Boolean) =
+        code.any { ((it as? ReferenceInstruction)?.reference as? MethodReference)?.let(test) == true }
+    return createsInstance(method, PROMPT_VIEW) &&
+        code.any { it is NarrowLiteralInstruction && it.narrowLiteral == PROMPT_FRAME } &&
+        calls { it.name == "findViewById" } &&
+        calls { it.name == "<init>" && it.parameterTypes.map(CharSequence::toString) == PROMPT_INIT }
+}
+
+/**
+ * Where [show] takes down an earlier question before building the next: its call, among its first
+ * few instructions, to a static of its own class taking the manager and a boolean (false here, so
+ * nothing else happens). Null when it isn't there.
+ */
+internal fun interestPromptCleared(show: Method): Int? {
+    val code = show.implementation?.instructions?.toList() ?: return null
+    return code.take(4).indexOfFirst { instruction ->
+        val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        instruction.opcode == Opcode.INVOKE_STATIC && reference != null &&
+            reference.definingClass == show.definingClass && reference.returnType == "V" &&
+            reference.parameterTypes.map(CharSequence::toString) == listOf(show.definingClass, "Z")
+    }.takeIf { it >= 0 }
+}
+
+/**
+ * Keeps the "Are you interested in stories from ...?" question off a Page's story (#490). The method
+ * that puts it up first takes down an earlier one, which also drops that story from Facebook's set of
+ * stories showing the question, and then pauses the story, logs the impression and adds the question.
+ * Right after the take-down it asks the extension, and on a yes returns, so the story never pauses.
+ */
+internal fun BytecodePatchContext.hideInterestPrompt() {
+    val found = mutableListOf<Method>()
+    classDefForEachReferencing(types = listOf(PROMPT_VIEW)) { classDef ->
+        if (!classDef.type.startsWith(EXTENSION_PACKAGE)) found += classDef.methods.filter(::isInterestPromptShow)
+    }
+    val show = found.singleOrNull()
+        ?: refuse("expected one method putting up the stories interest question, found ${found.size}")
+    val cleared = interestPromptCleared(show)
+        ?: refuse("${show.definingClass}->${show.name} doesn't take down an earlier question first")
+    val at = cleared + 1
+    val flow = ControlFlow.of(show)
+    val landed = flow.normal.indices.any { it != cleared && at in flow.normal[it] } ||
+        flow.exceptional.any { at in it }
+    if (landed) refuse("${show.definingClass}->${show.name} branches onto instruction $at")
+    val method = mutableOf(show.definingClass, show)
+    val answer = method.freeLocalsAt(STORY_VIEWER_CLEANUP_PATCH, at, 1, highest = 255).single()
+    method.addInstructionsWithLabels(
+        at,
+        """
+            invoke-static { }, $HIDE_INTEREST_PROMPT
+            move-result v$answer
+            if-eqz v$answer, :facebooks_question
+            return-void
+        """,
+        ExternalLabel("facebooks_question", method.getInstruction(at)),
+    )
 }
 
 /** Whether [method] makes a new [type]. */
@@ -755,17 +999,31 @@ internal fun BytecodePatchContext.keepSwipeUpReplyClosed() {
     )
 }
 
-/** The one method in [classes] answering a list from a list last, that tags its card with every one of [CREATE_CARD_SOURCES]. */
-internal fun createCardSource(classes: Iterable<ClassDef>): Method? = classes.flatMap { it.methods }.filter {
-    it.returnType == IMMUTABLE_LIST && it.parameterTypes.lastOrNull()?.toString() == IMMUTABLE_LIST &&
-        CREATE_CARD_SOURCES.all { source -> holdsString(it, source) }
-}.singleOrNull()
+/**
+ * The one method in [classes] answering a list from a list last, that tags its card with every one of
+ * [CREATE_CARD_SOURCES], itself or through a static it asks for a tag: 589 holds "camera_roll" and
+ * asks LX/0BTF;->A02(FbUserSession) for "ats_tile", which that answers in capitals behind a switch.
+ */
+internal fun createCardSource(classes: Iterable<ClassDef>, classOf: (String) -> ClassDef?): Method? =
+    classes.flatMap { it.methods }.filter { method ->
+        method.returnType == IMMUTABLE_LIST && method.parameterTypes.lastOrNull()?.toString() == IMMUTABLE_LIST &&
+            CREATE_CARD_SOURCES.all { source -> holdsString(method, source) || tagsAsked(method, classOf).any { holdsString(it, source) } }
+    }.singleOrNull()
+
+/** The statics answering a String that [method] calls, as [classOf] has them. */
+private fun tagsAsked(method: Method, classOf: (String) -> ClassDef?): List<Method> = method.implementation?.instructions
+    ?.filter { it.opcode == Opcode.INVOKE_STATIC || it.opcode == Opcode.INVOKE_STATIC_RANGE }
+    ?.map { (it as ReferenceInstruction).reference as MethodReference }
+    ?.filter { it.returnType == "Ljava/lang/String;" }?.distinctBy { it.toString() }
+    ?.mapNotNull { call -> classOf(call.definingClass)?.let { resolveStatic(it, call) } }
+    .orEmpty()
 
 /** Hooks the "Add to story" card's source to hand back the list it was given, its own answer when it adds nothing. */
 internal fun BytecodePatchContext.hideCreateStoryCards() {
-    val found = classDefByStrings(CREATE_CARD_SOURCES[0], StringComparisonType.EQUALS)
+    val found = CREATE_CARD_SOURCES.flatMap { classDefByStrings(it, StringComparisonType.EQUALS) }
         .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
-    val source = createCardSource(found) ?: refuse("expected one story list source tagging its card $CREATE_CARD_SOURCES")
+    val source = createCardSource(found) { classDefByOrNull(it) }
+        ?: refuse("expected one story list source tagging its card $CREATE_CARD_SOURCES")
     val method = mutableClassDefBy(source.definingClass).methods.single {
         it.name == source.name && it.returnType == source.returnType &&
             it.parameterTypes.map(CharSequence::toString) == source.parameterTypes.map(CharSequence::toString)

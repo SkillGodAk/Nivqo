@@ -8,6 +8,7 @@ import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -18,20 +19,26 @@ import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
 import app.morphe.patches.facebook.misc.extension.parameterRegister
 import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
+import app.morphe.patches.facebook.misc.extension.patchLog
 import app.morphe.patches.facebook.misc.extension.requireLocals
 import app.morphe.patches.facebook.misc.settings.settingsPatch
+import app.morphe.patches.facebook.reels.lambdaCase
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.ControlFlow
 import app.morphe.util.RegisterLiveness
+import app.morphe.util.argumentRegister
+import app.morphe.util.classDefForEachReferencing
 import app.morphe.util.executeBytecode
 import app.morphe.util.findMutableMethodOf
 import app.morphe.util.literalReads
+import app.morphe.util.writersReaching
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -71,10 +78,12 @@ internal const val NO_AUTO_SCROLL = "NONE"
 private const val HOLD_AUTO_SCROLL = "$EXTENSION_PACKAGE/feed/ReturnRefresh;->holdAutoScroll()Z"
 
 /**
- * What the feed's stale-post executor logs as it re-ranks, which no other method of 577, 580 or 581
- * loads. NewsFeedFragment's onSetUserVisibleHint and the worker it posts on pause hand it their decision.
+ * What the feed's stale-post executor logs as it refreshes from the network and clears the feed, which
+ * no other method of 588 or 589 loads. NewsFeedFragment's onSetUserVisibleHint and the worker it posts on
+ * pause hand it their decision. Its re-rank log ("maybeRefreshStalePost-RE_RANK") went into a lambda the
+ * executor posts in 589.
  */
-internal const val STALE_POST_RE_RANK = "maybeRefreshStalePost-RE_RANK"
+internal const val STALE_POST_CLEAR = "maybeRefreshStalePost-REFRESH_FROM_NETWORK_AND_CLEAR_UI"
 private const val HOLD_STALE_POST = "$EXTENSION_PACKAGE/feed/ReturnRefresh;->holdStalePost()Z"
 
 /**
@@ -105,7 +114,8 @@ private const val HOLD_TAB_ENTRY_HOT_LOAD = "$EXTENSION_PACKAGE/feed/ReturnRefre
 
 /**
  * What NewsFeedFragment's onBackPressed logs as it refreshes a feed already at the top, which no
- * other method of 584 or 585 loads.
+ * other method of 584 or 585 loads. 589 logs it in a merged lambda's case that onBackPressed makes
+ * ([handsBackAtTopOn]).
  */
 internal const val BACK_AT_TOP = "handleFeedRefreshOnBackPressedAtTop"
 private const val ON_BACK_PRESSED = "onBackPressed"
@@ -116,7 +126,8 @@ internal const val SCROLL_TO_TOP = "scrollToTop"
 
 /** How far into the not-at-the-top block onBackPressed calls scrollToTop: 585 calls it second. */
 internal const val SCROLL_TO_TOP_REACH = 4
-private const val HOLD_SCROLL_TO_TOP = "$EXTENSION_PACKAGE/feed/HomeBack;->holdScrollToTop()Z"
+private const val BACK_SCROLLED = "$EXTENSION_PACKAGE/feed/HomeBack;->backScrolled()Z"
+private const val BACK_AT_TOP_HOOK = "$EXTENSION_PACKAGE/feed/HomeBack;->backAtTop()Z"
 
 /**
  * Stops what Facebook does to the feed when it returns to view: the refresh FeedRefreshTriggerController
@@ -139,20 +150,30 @@ private const val HOLD_SCROLL_TO_TOP = "$EXTENSION_PACKAGE/feed/HomeBack;->holdS
  * still loads. The friendly feed's first load of a launch, which onTabEntered starts on the first
  * entry, is left alone: it's what fills the feed.
  *
- * Back on Home has a switch of its own (#247). NewsFeedFragment's onBackPressed scrolls a feed that
- * isn't at the top back to it and refreshes there, which loses the post you came back to. Right
- * after it learns the feed isn't at the top, it asks the extension, and a yes ends the press as
- * handled with the feed where it is. A feed at the top goes on to Facebook's code without asking.
+ * Back on Home has two switches of its own. NewsFeedFragment's onBackPressed scrolls a feed that
+ * isn't at the top back to it and refreshes there, which loses the post you came back to (#247),
+ * and refreshes a feed already at the top. Right after it learns whether the feed is at the top, it
+ * asks the extension, and a yes ends the press as handled with the feed where it is: kept on Home,
+ * or with Facebook sent to the background (#675).
  *
- * Every anchor is found and checked before anything changes, so a build that moved one refuses
- * the whole patch rather than keeping some hooks with its switch row hidden.
+ * Pages and profiles have none of the feed's checks, but they jumped back to their newest post on a
+ * return all the same (#637): Facebook's background picture sync, which often runs a few seconds
+ * after you leave, tells every open profile screen that your own picture changed, and each reloads.
+ * ProfileFragment's listener asks the extension first and keeps a profile that isn't yours as it is
+ * (see [keepProfilesOnPictureSync]).
+ *
+ * Every anchor of the feed's hooks is found and checked before anything changes, so a build that
+ * moved one refuses the whole patch rather than keeping some hooks with its switch row hidden. The
+ * Pages and profiles hook is found on its own, and a build that moved it keeps the rest.
  */
 @Suppress("unused")
 val blockReturnRefreshPatch = patch(
     name = "Block background-return feed refresh",
     description = "Keeps your place in the feed when you come back to Facebook within ten minutes, or any time " +
-        "with No time limit on, so you don't lose what you were reading. A second switch, Back leaves Home where it " +
-        "is, stops Back on a scrolled Home from jumping to the top and reloading. Both start off. Turn them on in " +
+        "with No time limit on, so you don't lose what you were reading. Pages and other people's profiles stay " +
+        "where you left them too. A second switch, Back leaves Home where it " +
+        "is, stops Back on a scrolled Home from jumping to the top and reloading, and Back on Home leaves Facebook " +
+        "sends Facebook to the background instead. All start off. Turn them on in " +
         "Hushfacebook settings > News feed.",
 ) {
     category("Navigation")
@@ -196,10 +217,10 @@ val blockReturnRefreshPatch = patch(
 
         // Inside the app: the Home tab coming back into view and the feed coming back from another
         // screen, which reach the stale-post executor, the hot-start check and the tab's data fetch.
-        val executors = classDefByStrings(STALE_POST_RE_RANK, StringComparisonType.EQUALS)
+        val executors = classDefByStrings(STALE_POST_CLEAR, StringComparisonType.EQUALS)
             .flatMap { it.methods.filter(::isStalePostExecutor) }
         val executor = executors.singleOrNull() ?: throw PatchException(
-            "Expected one static (owner, int, boolean) stale-post executor holding $STALE_POST_RE_RANK, found ${executors.size}",
+            "Expected one static (owner, int, boolean) stale-post executor holding $STALE_POST_CLEAR, found ${executors.size}",
         )
 
         val hotStarts = classDefByStrings(HOT_START_CHECK, StringComparisonType.EQUALS)
@@ -207,7 +228,9 @@ val blockReturnRefreshPatch = patch(
         val hotStart = hotStarts.singleOrNull() ?: throw PatchException(
             "Expected one (owner, String...) or instance (String...) hot-start check holding $HOT_START_CHECK, found ${hotStarts.size}",
         )
-        if (hotStart.implementation!!.instructions.none { callsMethod(it, check) }) {
+        // 589 asks it through an interface the check's class implements.
+        val checkInterfaces = classDefByOrNull(check.definingClass)?.interfaces.orEmpty().toSet()
+        if (hotStart.implementation!!.instructions.none { asksCheck(it, check, checkInterfaces) }) {
             throw PatchException("The hot-start check ${hotStart.definingClass}->${hotStart.name} doesn't ask the warm-start check")
         }
 
@@ -225,10 +248,9 @@ val blockReturnRefreshPatch = patch(
         val friendlyLoaders = classDefByStrings(FRIENDLY_FEED_PREFETCH, StringComparisonType.EQUALS).map { it.type }.toSet()
         val classDefOf = { type: String -> classDefByOrNull(type) }
 
-        val backs = classDefByStrings(BACK_AT_TOP, StringComparisonType.EQUALS)
-            .flatMap { it.methods.filter(::isHomeBack) }
+        val backs = homeBacks()
         val back = backs.singleOrNull() ?: throw PatchException(
-            "Expected one $ON_BACK_PRESSED()Z holding $BACK_AT_TOP, found ${backs.size}",
+            "Expected one $ON_BACK_PRESSED()Z holding $BACK_AT_TOP or making the lambda that does, found ${backs.size}",
         )
         homeBackToTop(back)
 
@@ -257,7 +279,14 @@ val blockReturnRefreshPatch = patch(
         hotStartCheck.noteHotStartFirst()
         tabFetch.holdTabAutoRefreshBeforeIt()
         tabEntry.holdTabEntryHotLoadBeforeIt(friendlyLoaders, classDefOf)
-        homeBack.holdBackToTopBeforeIt()
+        homeBack.askBackOnHomeAtItsTest()
+        // Pages and profiles (#637) have no feed checks, and a build that moved their listener still
+        // keeps the feed's place.
+        try {
+            keepProfilesOnPictureSync()
+        } catch (exception: PatchException) {
+            patchLog.warning("${exception.message}, so a Page or profile can still jump back to its newest post on return.")
+        }
         enableStatus("returnRefresh")
     }
 }
@@ -493,11 +522,11 @@ internal fun MutableMethod.holdAutoScrollFirst(enum: ClassDef) {
     )
 }
 
-/** Whether [method] is the feed's stale-post executor: a static (its own class, int, boolean) void that logs its re-rank. */
+/** Whether [method] is the feed's stale-post executor: a static (its own class, int, boolean) void that logs its clearing refresh. */
 internal fun isStalePostExecutor(method: Method): Boolean =
     AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "V" && method.implementation != null &&
         method.parameterTypes.map { it.toString() } == listOf(method.definingClass, "I", "Z") &&
-        holdsString(method, STALE_POST_RE_RANK)
+        holdsString(method, STALE_POST_CLEAR)
 
 /**
  * Whether [method] is the feed's hot-start check: a void or boolean taking the caller's source first,
@@ -528,6 +557,18 @@ private fun callsMethod(instruction: Instruction, method: Method): Boolean {
     return target.definingClass == method.definingClass && target.name == method.name &&
         target.returnType == method.returnType &&
         target.parameterTypes.map { it.toString() } == method.parameterTypes.map { it.toString() }
+}
+
+/**
+ * Whether [instruction] asks the warm-start [check]: a call to it, or an interface call to the same
+ * name and signature on one of [interfaces], the ones the check's class implements.
+ */
+internal fun asksCheck(instruction: Instruction, check: Method, interfaces: Set<String>): Boolean {
+    if (callsMethod(instruction, check)) return true
+    if (instruction.opcode != Opcode.INVOKE_INTERFACE && instruction.opcode != Opcode.INVOKE_INTERFACE_RANGE) return false
+    val target = (instruction as ReferenceInstruction).reference as? MethodReference ?: return false
+    return target.definingClass in interfaces && target.name == check.name && target.returnType == check.returnType &&
+        target.parameterTypes.map { it.toString() } == check.parameterTypes.map { it.toString() }
 }
 
 /**
@@ -565,7 +606,8 @@ internal class TabAutoRefresh(val refresh: Int, val register: Int)
 /**
  * The forced refresh of NewsFeedTabDataFetch's dispatch: the virtual (cause, String) void call that
  * comes first after the dispatch loads its source and takes it, with nothing between them but an
- * sget-object of the cause (582 loads it there, 583 at the head of the refresh's block). Only the
+ * sget-object of the cause (582 loads it there, 583 at the head of the refresh's block). 589 makes
+ * it through the data's interface (`invoke-interface`), which reads the same way. Only the
  * instruction before the call reaches it, so code put in front of the call runs on every way in,
  * where dexlib2 would leave a jump to the call landing on the call itself. A local that nothing
  * reads from the call on is free for a hook there. Throws naming what differs.
@@ -583,7 +625,7 @@ internal fun tabAutoRefresh(method: Method): TabAutoRefresh {
     } ?: throw PatchException("$what calls nothing right after loading its source")
     val call = instructions[refresh]
     val target = (call as? ReferenceInstruction)?.reference as? MethodReference
-    if (call.opcode != Opcode.INVOKE_VIRTUAL || target == null || target.returnType != "V" ||
+    if ((call.opcode != Opcode.INVOKE_VIRTUAL && call.opcode != Opcode.INVOKE_INTERFACE) || target == null || target.returnType != "V" ||
         target.parameterTypes.size != 2 || target.parameterTypes[1].toString() != STRING ||
         (call as FiveRegisterInstruction).registerCount != 3 || call.registerE != sourceRegister
     ) {
@@ -694,9 +736,56 @@ internal fun MutableMethod.holdTabEntryHotLoadBeforeIt(friendlyLoaders: Set<Stri
 }
 
 /** Whether [method] is NewsFeedFragment's onBackPressed: an instance boolean of no parameters that logs its refresh at the top. */
-internal fun isHomeBack(method: Method): Boolean =
+internal fun isHomeBack(method: Method): Boolean = isBackPress(method) && holdsString(method, BACK_AT_TOP)
+
+private fun isBackPress(method: Method): Boolean =
     !AccessFlags.STATIC.isSet(method.accessFlags) && method.name == ON_BACK_PRESSED && method.returnType == "Z" &&
-        method.parameterTypes.isEmpty() && method.implementation != null && holdsString(method, BACK_AT_TOP)
+        method.parameterTypes.isEmpty() && method.implementation != null
+
+/**
+ * Whether [method] is NewsFeedFragment's onBackPressed on 589, which moved the refresh at the top
+ * into a Redex-merged lambda (arm64 `LX/038j;->A05`, made with key 0x18): onBackPressed's shape,
+ * and it makes a [lambda] with a constant key whose case is [holder], the lambda's static method
+ * that logs [BACK_AT_TOP].
+ */
+internal fun handsBackAtTopOn(method: Method, lambda: ClassDef, holder: Method): Boolean {
+    if (!isBackPress(method)) return false
+    val code = method.implementation!!.instructions.toList()
+    return code.indices.any { at ->
+        val made = (code[at] as? ReferenceInstruction)?.reference as? MethodReference
+        if ((code[at].opcode != Opcode.INVOKE_DIRECT && code[at].opcode != Opcode.INVOKE_DIRECT_RANGE) || made == null ||
+            made.definingClass != lambda.type || made.name != "<init>" ||
+            made.parameterTypes.map { it.toString() } != listOf("Ljava/lang/Object;", "I")
+        ) return@any false
+        val keyRegister = code[at].argumentRegister(2) ?: return@any false
+        val writer = method.writersReaching(at, keyRegister).singleOrNull()?.takeIf { it >= 0 } ?: return@any false
+        val key = (code[writer] as? NarrowLiteralInstruction)?.takeIf { code[writer].opcode in KEY_CONSTANTS }?.narrowLiteral
+            ?: return@any false
+        val case = lambdaCase(lambda, key) ?: return@any false
+        case.definingClass == holder.definingClass && case.name == holder.name &&
+            case.parameterTypes.map { it.toString() } == holder.parameterTypes.map { it.toString() }
+    }
+}
+
+private val KEY_CONSTANTS = setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST)
+
+/**
+ * NewsFeedFragment's onBackPressed in this build: the one method holding [BACK_AT_TOP] when it's
+ * onBackPressed itself, as up to 588, or else, as on 589, the onBackPressed that makes the lambda
+ * whose case holds it.
+ */
+private fun BytecodePatchContext.homeBacks(): List<Method> {
+    val holders = classDefByStrings(BACK_AT_TOP, StringComparisonType.EQUALS)
+        .flatMap { owner -> owner.methods.filter { holdsString(it, BACK_AT_TOP) }.map { owner to it } }
+    holders.map { it.second }.filter(::isHomeBack).takeIf { it.isNotEmpty() }?.let { return it }
+    val (lambda, holder) = holders.singleOrNull() ?: return emptyList()
+    val backs = mutableListOf<Method>()
+    classDefForEachReferencing(types = listOf(lambda.type)) { classDef ->
+        if (classDef.type.startsWith(EXTENSION_PACKAGE)) return@classDefForEachReferencing
+        backs += classDef.methods.filter { handsBackAtTopOn(it, lambda, holder) }
+    }
+    return backs
+}
 
 /**
  * The index of the if-eqz in NewsFeedFragment's onBackPressed that sends a feed that isn't at the
@@ -739,23 +828,32 @@ internal fun homeBackToTop(method: Method): Int {
 }
 
 /**
- * Asks the extension right before onBackPressed sends a feed that isn't at the top to its scroll
- * there and, on a yes, answers true, the press handled, with the feed where it is. A feed at the top
- * goes on without asking. The question borrows the register the is-at-the-top answer sits in: it's
- * 0 whenever the question is asked and 0 again, the same false, whenever Facebook's test runs on
- * after it (see [homeBackToTop]).
+ * Asks the extension right before onBackPressed's is-at-the-top test, one question for a feed that
+ * isn't at the top, before its scroll there, and another for one that is, before its refresh there.
+ * A yes answers true, the press handled, with the feed where it is. The questions borrow the
+ * register the is-at-the-top answer sits in, and each no puts Facebook's answer back in it before
+ * Facebook's test runs on: 0, the same false, from the first, and 1 for a feed at the top (see
+ * [homeBackToTop]). Every value it holds there is a boolean, as Facebook's own was.
  */
-internal fun MutableMethod.holdBackToTopBeforeIt() {
+internal fun MutableMethod.askBackOnHomeAtItsTest() {
     val test = homeBackToTop(this)
     val answer = getInstruction<OneRegisterInstruction>(test).registerA
     addInstructionsWithLabels(
         test,
         """
-            if-nez v$answer, :facebook
-            invoke-static { }, $HOLD_SCROLL_TO_TOP
+            if-nez v$answer, :top
+            invoke-static { }, $BACK_SCROLLED
             move-result v$answer
             if-eqz v$answer, :facebook
             return v$answer
+            :top
+            invoke-static { }, $BACK_AT_TOP_HOOK
+            move-result v$answer
+            if-eqz v$answer, :keep
+            return v$answer
+            :keep
+            const/16 v$answer, 0x1
+            goto :facebook
         """,
         ExternalLabel("facebook", getInstruction(test)),
     )

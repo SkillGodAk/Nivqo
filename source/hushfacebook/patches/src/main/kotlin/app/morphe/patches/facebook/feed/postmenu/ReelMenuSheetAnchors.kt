@@ -218,28 +218,61 @@ internal fun readsBothTitles(method: Method, titles: String): Boolean =
         .filter { it.definingClass == titles && it.type == CHAR_SEQUENCE }
         .map { it.name }.toSet().size == 2
 
-/** The register an invoke hands as its argument [index], counting a static call's first as 0. */
-private fun Instruction.argument(index: Int): Int? = when (this) {
-    is RegisterRangeInstruction -> startRegister + index
-    is FiveRegisterInstruction -> listOf(registerC, registerD, registerE, registerF, registerG).getOrNull(index)
-    else -> null
-}
-
 /**
- * Where [render] hands the header's rows to their column: the one static call taking something, a
- * List and a boolean whose List the call just before it answered. Null unless there is exactly one.
+ * Where [render] hands the header's rows on: right after the one static call answering a List whose
+ * answer goes straight to a column, a call taking it as its List right before a closing boolean, or
+ * as its last parameter. 588's column is a static (LX/0QQN;->A0q(LX/01SY;List;Z), right after the
+ * list), and so is 589's (the Android 9 build's `LX/0XSR;->A0k(LX/01UJ;List;)LX/02mA;` takes no
+ * boolean); the 707827143 probe build inlined it as the column's constructor
+ * (LX/02lO;-><init>(...List;Z)V, a few moves on). The rows are in the register the List comes back
+ * in. Null unless there is exactly one.
  */
 internal fun preferenceRowsAt(render: Method): Int? {
     val code = render.implementation?.instructions?.toList() ?: return null
     return code.indices.filter { at ->
-        val call = code[at].called()
-        at >= 2 && call != null &&
-            (code[at].opcode == Opcode.INVOKE_STATIC || code[at].opcode == Opcode.INVOKE_STATIC_RANGE) &&
-            call.parameterTypes.size == 3 && call.parameterTypes[1] == LIST && call.parameterTypes[2] == "Z" &&
-            code[at - 1].opcode == Opcode.MOVE_RESULT_OBJECT &&
-            (code[at - 1] as OneRegisterInstruction).registerA == code[at].argument(1) &&
-            code[at - 2].called()?.returnType == LIST
-    }.singleOrNull()
+        at >= 1 && code[at].opcode == Opcode.MOVE_RESULT_OBJECT &&
+            (code[at - 1].opcode == Opcode.INVOKE_STATIC || code[at - 1].opcode == Opcode.INVOKE_STATIC_RANGE) &&
+            code[at - 1].called()?.returnType == LIST &&
+            handedToColumn(code, at + 1, (code[at] as OneRegisterInstruction).registerA)
+    }.map { it + 1 }.singleOrNull()
+}
+
+private val INVOKES = setOf(
+    Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE, Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE,
+    Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE, Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE,
+    Opcode.INVOKE_SUPER, Opcode.INVOKE_SUPER_RANGE,
+)
+
+/**
+ * Whether the first call from [from] on that reads [list] takes it as its List right before a closing
+ * boolean or as its last parameter, with nothing writing [list] before it.
+ */
+private fun handedToColumn(code: List<Instruction>, from: Int, list: Int): Boolean {
+    for (at in from until code.size) {
+        val instruction = code[at]
+        val call = instruction.called()
+        if (call != null && instruction.opcode in INVOKES) {
+            val registers = when (instruction) {
+                is RegisterRangeInstruction -> (instruction.startRegister until instruction.startRegister + instruction.registerCount).toList()
+                is FiveRegisterInstruction -> listOf(instruction.registerC, instruction.registerD, instruction.registerE,
+                    instruction.registerF, instruction.registerG).take(instruction.registerCount)
+                else -> emptyList()
+            }
+            if (list !in registers) continue
+            val parameters = call.parameterTypes.map { it.toString() }
+            val listAt = when {
+                parameters.size >= 2 && parameters.last() == "Z" && parameters[parameters.size - 2] == LIST -> parameters.size - 2
+                parameters.size >= 2 && parameters.last() == LIST -> parameters.size - 1
+                else -> return false
+            }
+            val static = instruction.opcode == Opcode.INVOKE_STATIC || instruction.opcode == Opcode.INVOKE_STATIC_RANGE
+            // The List's register: after the instance, if any, and every parameter before it (a long or double takes two).
+            val offset = (if (static) 0 else 1) + parameters.take(listAt).map { if (it == "J" || it == "D") 2 else 1 }.sum()
+            return registers.getOrNull(offset) == list
+        }
+        if (instruction.opcode.setsRegister() && (instruction as? OneRegisterInstruction)?.registerA == list) return false
+    }
+    return false
 }
 
 /**
@@ -274,7 +307,7 @@ internal fun BytecodePatchContext.findReelPreferenceHeader(): ReelPreferenceHead
  */
 internal fun BytecodePatchContext.hookReelPreferenceHeader(header: ReelPreferenceHeader) {
     val render = mutableClassDefBy(header.render.definingClass).findMutableMethodOf(header.render)
-    val rows = (render.getInstruction<Instruction>(header.rowsAt)).argument(1)!!
+    val rows = render.getInstruction<OneRegisterInstruction>(header.rowsAt - 1).registerA
     render.addInstructions(
         header.rowsAt,
         """

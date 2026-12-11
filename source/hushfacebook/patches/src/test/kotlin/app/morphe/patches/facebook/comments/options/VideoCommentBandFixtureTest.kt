@@ -11,7 +11,6 @@ import app.morphe.patches.facebook.comments.summaries.descriptor
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
-import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.ControlFlow
 import app.morphe.util.RegisterLiveness
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -81,11 +80,15 @@ class VideoCommentBandFixtureTest {
      * How many times each declared build's root writes its config's register besides the load, read
      * 2026-11-18: once on both 588 roots (arm64 LX/0Alc;->render 1387, armv7 LX/0Alf;->render 1386,
      * `move-object v13, v0` for a builder argument on the way to a return), and once on the Android 9+
-     * build's (LX/0AtF;->render 1085, `move-object v13, v1`, read 2026-11-19).
+     * build's (LX/0AtF;->render 1085, `move-object v13, v1`, read 2026-11-19). 589 writes it three
+     * more times on both phone roots and none on its Android 9 build's (read 2026-12-05 from this test).
      */
     private val configOverwrites = mapOf(
-        AppCompatibilities.FACEBOOK_TARGET_VERSION to
-            mapOf("arm64-v8a" to 1, "armeabi-v7a" to 1, "arm64-v8a-minapi28-storeless" to 1),
+        "589.0.0.103.55" to mapOf(
+            "arm64-v8a" to 3,
+            "armeabi-v7a" to 3,
+            "arm64-v8a-minapi28-storeless" to 0,
+        ),
     )
 
     /** How [method] is named in a call of it. */
@@ -185,7 +188,7 @@ class VideoCommentBandFixtureTest {
 
     @Test
     fun `each declared build's Shorts viewer drops the comment bar's band, keeps the video's full height and lowers the seek bar`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         val abis = mutableSetOf<String>()

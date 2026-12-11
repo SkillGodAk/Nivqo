@@ -61,7 +61,7 @@ public enum PatchFamily {
             Settings.HIDE_FEED_REELS),
     RETURN_REFRESH(FamilyNames.RETURN_REFRESH, "returnRefresh", null,
             Settings.BLOCK_RETURN_REFRESH, Settings.RETURN_REFRESH_NO_LIMIT, Settings.BACK_KEEPS_HOME,
-            Settings.HIDE_BACK_REMINDER),
+            Settings.HIDE_BACK_REMINDER, Settings.BACK_LEAVES_FACEBOOK),
     AI_DETECTED_POSTS(FamilyNames.AI_DETECTED_POSTS, "aiDetectedPosts", null,
             Settings.HIDE_AI_DETECTED_POSTS, Settings.HIDE_AI_LABELLED_POSTS, Settings.HIDE_AI_DETECTED_REELS,
             Settings.HIDE_META_AI_FEED_UNITS, Settings.HIDE_AI_CHARACTER_POSTS),
@@ -81,7 +81,8 @@ public enum PatchFamily {
             Settings.SHOW_POST_COMMENT_BUTTON),
     PROFILE_PICTURES(FamilyNames.PROFILE_PICTURES, "profilePictures", null,
             Settings.HIDE_FEED_PROFILE_PICTURES, Settings.HIDE_COMMENT_PROFILE_PICTURES,
-            Settings.SQUARE_PROFILE_PICTURES),
+            Settings.SQUARE_PROFILE_PICTURES, Settings.HIDE_REEL_PROFILE_PICTURES,
+            Settings.SQUARE_REEL_PROFILE_PICTURES),
     SEEN_POSTS(FamilyNames.SEEN_POSTS, "seenPosts", null,
             Settings.HIDE_SEEN_POSTS, Settings.SEEN_POSTS_COME_BACK_ONCE),
     META_AI_QUESTIONS(FamilyNames.META_AI_QUESTIONS, "metaAiQuestions", null,
@@ -91,7 +92,7 @@ public enum PatchFamily {
     FULL_POST_TEXT(FamilyNames.FULL_POST_TEXT, "fullPostText", null,
             Settings.SHOW_FULL_POST_TEXT, Settings.SHOW_FULL_REEL_CAPTIONS, Settings.DIM_OPEN_REEL_CAPTIONS,
             Settings.DIM_FOLDED_REEL_CAPTIONS, Settings.DIM_REEL_NAMES, Settings.DIM_FEED_VIDEO_NAMES,
-            Settings.SHOW_FULL_NAMES, Settings.DIM_STORY_NAMES, Settings.SOFT_TEXT_BOXES),
+            Settings.SHOW_FULL_NAMES, Settings.SHOW_FULL_REEL_NAMES, Settings.DIM_STORY_NAMES, Settings.SOFT_TEXT_BOXES, Settings.PLAIN_POST_TEXT),
     /** Set by its lists, posts, comments and reel captions, which start at Facebook's own fold (#497, #506). */
     FOLD_LONG_TEXT(FamilyNames.FOLD_LONG_TEXT, "foldLongText", Settings.FOLD_POST_TEXT),
     TRANSLATE_POSTS(FamilyNames.TRANSLATE_POSTS, "translatePosts", null,
@@ -101,7 +102,7 @@ public enum PatchFamily {
     PHOTO_CAROUSEL(FamilyNames.PHOTO_CAROUSEL, "photoCarousel", null,
             Settings.PHOTO_CAROUSEL),
     AUTO_TRANSLATION(FamilyNames.AUTO_TRANSLATION, "autoTranslation", null,
-            Settings.TURN_OFF_AUTO_TRANSLATION, Settings.TRANSLATE_EVERY_COMMENT),
+            Settings.TURN_OFF_AUTO_TRANSLATION, Settings.HIDE_SEE_TRANSLATION, Settings.TRANSLATE_EVERY_COMMENT),
     FEEDS_HEADER(FamilyNames.FEEDS_HEADER, "feedsHeader", null,
             Settings.HIDE_FEEDS_HEADER),
     SPONSORED_STORIES(FamilyNames.SPONSORED_STORIES, "sponsoredStories", null,
@@ -110,7 +111,7 @@ public enum PatchFamily {
             Settings.HIDE_SUGGESTED_STORIES, Settings.HIDE_CONTACT_IMPORT_CARD, Settings.HIDE_STORY_PROMPTS,
             Settings.HIDE_CREATE_STORY, Settings.HIDE_PAGE_STORIES, Settings.HIDE_PEOPLE_STORIES,
             Settings.HIDE_SEEN_STORIES, Settings.SEEN_STORIES_LAST,
-            Settings.SHOW_ONLY_WATCHED_STORIES, Settings.HIDE_PASSED_STORIES),
+            Settings.SHOW_ONLY_WATCHED_STORIES, Settings.HIDE_PASSED_STORIES, Settings.GRAY_WATCHED_STORIES),
     STORY_AUTO_ADVANCE(FamilyNames.STORY_AUTO_ADVANCE, "storyAutoAdvance", null,
             Settings.BLOCK_STORY_AUTO_ADVANCE, Settings.LOOP_STORIES),
     STORY_SEEN(FamilyNames.STORY_SEEN, "storySeen", null,
@@ -126,6 +127,7 @@ public enum PatchFamily {
     STORY_VIEWER_CLEANUP(FamilyNames.STORY_VIEWER_CLEANUP, "storyViewerCleanup", null,
             Settings.HIDE_STORY_CREDITS, Settings.HIDE_STORY_REPLY_SUGGESTIONS, Settings.HIDE_STORY_SUBSCRIBE,
             Settings.HIDE_STORY_FOLLOW, Settings.HIDE_STORY_REPLY_BAR, Settings.HIDE_STORY_UP_NEXT,
+            Settings.HIDE_STORY_INTEREST_PROMPT,
             Settings.HIDE_STORY_CREATE_CARDS, Settings.STORY_PROGRESS_BAR, Settings.STORY_FLAT_SLIDE,
             Settings.SHOW_STORY_TIME),
     STORY_RINGS(FamilyNames.STORY_RINGS, "storyRings", null,
@@ -154,7 +156,7 @@ public enum PatchFamily {
             Settings.HIDE_POST_SEND_MESSAGE, Settings.IGNORE_POST_ROW_TAPS),
     SPONSORED_MARKETPLACE(FamilyNames.SPONSORED_MARKETPLACE, "sponsoredMarketplace", null,
             Settings.HIDE_SPONSORED_MARKETPLACE_LISTINGS, Settings.MARKETPLACE_ADVANCED_SEARCH,
-            Settings.MARKETPLACE_FILTERS_BUTTON, Settings.MARKETPLACE_LISTING_DATE),
+            Settings.MARKETPLACE_FILTERS_BUTTON, Settings.MARKETPLACE_LISTING_DATE, Settings.HIDE_MARKETPLACE_FEED),
     GAME_ADS(FamilyNames.GAME_ADS, "gameAds", null,
             Settings.BLOCK_GAME_ADS, Settings.ANSWER_REWARDED_GAME_ADS),
     AFFILIATE_LINKS(FamilyNames.AFFILIATE_LINKS, "affiliateLinks", null,
@@ -172,6 +174,7 @@ public enum PatchFamily {
             Settings.SHOW_REEL_COMMENT_BUTTON, Settings.LONG_VIDEO_BUTTONS,
             Settings.SHOW_REEL_POST_DATE, Settings.REEL_POST_DATE_AFTER_CAPTION, Settings.HIDE_REEL_NEW_FOR_YOU,
             Settings.HIDE_REEL_SOUND_BUTTON, Settings.REEL_SPEAKER_ABOVE_MENU, Settings.HIDE_REEL_AUDIO_LINE, Settings.HIDE_REEL_AI_LABEL,
+            Settings.HIDE_VIDEO_BUTTON_CIRCLES, Settings.HIDE_VIDEO_SKIP_BUTTONS, Settings.VIDEO_SPEAKER_ABOVE_PLAY,
             Settings.HIDE_REEL_HASHTAGS,
             Settings.HIDE_SLOW_CONNECTION_MESSAGE, Settings.HIDE_UP_NEXT, Settings.HIDE_REEL_FULLSCREEN_PILL, Settings.HIDE_FEED_VIDEO_BUTTONS,
             Settings.FEED_VIDEOS_ALONE, Settings.SHARED_REELS_ALONE, Settings.HIDE_SHARED_REEL_FRIEND_SHEET,
@@ -211,7 +214,8 @@ public enum PatchFamily {
     META_AI_SUMMARIES(FamilyNames.META_AI_SUMMARIES, "metaAiSummaries", null,
             Settings.HIDE_META_AI_SUMMARIES),
     COMMENT_SHEET_OPTIONS(FamilyNames.COMMENT_SHEET_OPTIONS, "commentSheetOptions", null,
-            Settings.LIKE_ONLY, Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS, Settings.PLAIN_COMMENT_EMOJI,
+            Settings.LIKE_ONLY, Settings.SKIP_HOLD_THAT_STOPS_SCROLL, Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS,
+            Settings.PLAIN_COMMENT_EMOJI,
             Settings.HIDE_COMMENT_STICKERS, Settings.OPEN_REPLY_THREADS,
             Settings.LOAD_WHOLE_REPLY_THREADS, Settings.HIDE_REPLIES_BUTTON, Settings.HIDE_RELATED_GROUPS_UNDER_COMMENTS,
             Settings.HIDE_SHOP_LINK_COMMENTS, Settings.HIDE_COMMENTS_WITH_WORDS,
@@ -221,6 +225,7 @@ public enum PatchFamily {
             Settings.HIDE_COMMENT_LIKE_BUTTON, Settings.HIDE_COMMENT_REPLY_BUTTON, Settings.HIDE_COMMENTER_BADGES,
             Settings.HIDE_COMMENT_EMOJI_ROW, Settings.HIDE_HELD_COMMENT_REACTIONS, Settings.HIDE_HELD_COMMENT_REPLY,
             Settings.HIDE_HELD_COMMENT_COPY, Settings.HIDE_HELD_COMMENT_REPORT, Settings.HIDE_HELD_COMMENT_HIDE,
+            Settings.HIDE_HELD_COMMENT_SHARE, Settings.HIDE_HELD_COMMENT_EDIT_HISTORY,
             Settings.KEEP_COMMENT_KEYBOARD_CLOSED,
             Settings.KEEP_COMMENTS_CLOSED_ON_TEXT_TAP, Settings.HIDE_COMMENT_BOX_LINE,
             Settings.HIDE_COMMENT_BOX,
@@ -233,10 +238,11 @@ public enum PatchFamily {
             Settings.TAG_SUGGESTIONS_ONLY_AFTER_AT),
     TAP_TO_PLAY(FamilyNames.TAP_TO_PLAY, "tapToPlay", null,
             Settings.TAP_TO_PLAY, Settings.TAP_TO_PLAY_REELS_AFTER_FIRST, Settings.TAP_TO_PLAY_STORIES, Settings.TAP_TO_PLAY_SEARCH,
-            Settings.INLINE_FEED_VIDEO_CONTROLS,
+            Settings.KEEP_REELS_PLAYING_UNDER_MENU, Settings.INLINE_FEED_VIDEO_CONTROLS,
             Settings.FEED_VIDEO_CAST_BUTTON, Settings.FEED_VIDEO_SEEK_BAR, Settings.FEED_VIDEO_SEEK_BAR_FADE,
             Settings.FEED_VIDEO_SEEK_BAR_LOWER, Settings.FEED_VIDEO_SEEK_BAR_EDGE, Settings.FEED_VIDEO_SEEK_BAR_TIMES,
             Settings.FEED_VIDEO_SEEK_BAR_LENGTH, Settings.FEED_VIDEO_SEEK_BAR_THIN, Settings.FEED_VIDEO_SEEK_BAR_FLAT_DRAG,
+            Settings.FEED_VIDEO_SEEK_BAR_SIDEWAYS,
             Settings.FEED_VIDEO_FULL_PLAYER_BUTTON, Settings.FEED_VIDEO_FULL_PLAYER_CORNER,
             Settings.FEED_VIDEO_SKIP_BUTTONS, Settings.FEED_VIDEO_DOUBLE_TAP_SKIP, Settings.FEED_VIDEO_TAP_SHOWS_PAUSE,
             Settings.FEED_VIDEO_SPEED_BUTTON,
@@ -294,7 +300,7 @@ public enum PatchFamily {
             Settings.OPEN_IN_ANOTHER_APP),
     PHOTO_DOWNLOAD(FamilyNames.PHOTO_DOWNLOAD, "photoDownload", null,
             Settings.DOWNLOAD_PHOTOS, Settings.POST_MENU_PHOTO_SAVE, Settings.POST_MENU_PHOTO_SEARCH,
-            Settings.MARKETPLACE_PHOTO_SAVE),
+            Settings.MARKETPLACE_PHOTO_SAVE, Settings.COPY_FEED_PHOTOS),
     // Not a media download: it only picks the folder Facebook's own file download goes to, so it
     // reads none of DOWNLOAD_SWITCHES and stays out of DOWNLOADS.
     FILE_DOWNLOADS(FamilyNames.FILE_DOWNLOADS, "fileDownloads", null,
@@ -328,8 +334,9 @@ public enum PatchFamily {
             Settings.KEEP_TOP_BAR,
             Settings.PHONE_LAYOUT_ON_BIG_SCREENS, Settings.TRANSLUCENT_BARS, Settings.ROUNDED_TAB_BAR, Settings.GLASS_TAB_BAR,
             Settings.HIDE_STATUS_BAR,
-            Settings.CENTER_FEED_ON_BIG_SCREENS, Settings.LIGHT_REELS_TAB_BARS, Settings.HIDE_REELS_TAB_BAR, Settings.HIDE_TAB_BAR_LINE,
-            Settings.TAB_BAR_IN_GROUPS, Settings.PROFILE_TAB_ACTIVITY_LOG, Settings.HIDE_MESSENGER_BUTTON, Settings.HIDE_MESSENGER_COUNT, Settings.HIDE_FACEBOOK_LOGO,
+            Settings.CENTER_FEED_ON_BIG_SCREENS, Settings.LIGHT_REELS_TAB_BARS, Settings.LIGHT_TAB_BAR_IN_DARK_MODE,
+            Settings.HIDE_REELS_TAB_BAR, Settings.HIDE_TAB_BAR_LINE,
+            Settings.TAB_BAR_IN_GROUPS, Settings.PROFILE_TAB_ACTIVITY_LOG, Settings.HOME_TAB_SETTINGS, Settings.HOME_TAB_POST_AGE, Settings.HIDE_MESSENGER_BUTTON, Settings.HIDE_MESSENGER_COUNT, Settings.HIDE_FACEBOOK_LOGO,
             Settings.HIDE_CREATE_BUTTON, Settings.HIDE_SEARCH_BUTTON, Settings.SEARCH_WITH_PICTURE),
     FORCE_DARK_MODE(FamilyNames.FORCE_DARK_MODE, "forceDarkMode", null,
             Settings.FORCE_DARK_MODE),
@@ -346,11 +353,11 @@ public enum PatchFamily {
     META_UPSELLS(FamilyNames.META_UPSELLS, "metaUpsells", null,
             Settings.HIDE_EDITS_UPSELLS, Settings.HIDE_THREADS_CROSS_POSTING, Settings.HIDE_THREADS_SHARE_BUTTON,
             Settings.HIDE_MUSE_SHARE_BUTTON, Settings.HIDE_META_VERIFIED_UPSELLS, Settings.HIDE_AVATAR_UPSELLS, Settings.HIDE_META_AI_IMAGINE,
-            Settings.HIDE_META_AI_POST_BUTTONS),
+            Settings.HIDE_META_AI_POST_BUTTONS, Settings.HIDE_FORUM_OFFER),
     SHARE_SHEET_ITEMS(FamilyNames.SHARE_SHEET_ITEMS, "shareSheetItems", Settings.HIDDEN_SHARE_ITEMS,
             new BooleanSetting[]{Settings.HIDE_SHARE_GROUP_BUTTONS, Settings.HIDE_SHARE_PEOPLE_ROW}),
     POST_MENU_ITEMS(FamilyNames.POST_MENU_ITEMS, "postMenuItems", Settings.HIDDEN_POST_MENU_ITEMS,
-            new BooleanSetting[]{Settings.FULL_POST_MENU}),
+            new BooleanSetting[]{Settings.FULL_POST_MENU, Settings.FROSTED_POST_MENU}),
     META_AI_SEARCH(FamilyNames.META_AI_SEARCH, "metaAiSearch", null,
             Settings.HIDE_META_AI_IN_SEARCH),
     SEARCH_HISTORY(FamilyNames.SEARCH_HISTORY, "searchHistory", null,
@@ -358,13 +365,13 @@ public enum PatchFamily {
     SEARCH_DATE_RANGE(FamilyNames.SEARCH_DATE_RANGE, "searchDateRange", null,
             Settings.SEARCH_DATE_RANGE),
     SEARCH_POSTS_TAB(FamilyNames.SEARCH_POSTS_TAB, "searchPostsTab", null,
-            Settings.SEARCH_POSTS_TAB, Settings.SEARCH_VIDEOS_TAB),
+            Settings.SEARCH_POSTS_TAB, Settings.SEARCH_VIDEOS_TAB, Settings.HIDE_META_AI_SEARCH_TAB),
     SEARCH_SAVED_BUTTON(FamilyNames.SEARCH_SAVED_BUTTON, "searchSavedButton", null,
             Settings.SEARCH_SAVED_BUTTON),
     SEARCH_INSIDE_PROFILES(FamilyNames.SEARCH_INSIDE_PROFILES, "searchInsideProfiles", null,
             Settings.SEARCH_INSIDE_PROFILES),
     ANALYTICS_UPLOADS(FamilyNames.ANALYTICS_UPLOADS, "analyticsUploads", null,
-            Settings.HOLD_ANALYTICS_UPLOADS, Settings.HOLD_CAMERA_ROLL_PROCESSING),
+            Settings.HOLD_ANALYTICS_UPLOADS, Settings.HOLD_CAMERA_ROLL_PROCESSING, Settings.HOLD_MOTION_SENSORS),
     SCREENSHOTS(FamilyNames.SCREENSHOTS, "allowScreenshots", null,
             Settings.ALLOW_SCREENSHOTS),
     SCREENSHOT_DETECTION(FamilyNames.SCREENSHOT_DETECTION, "screenshotDetection", null,
@@ -453,15 +460,17 @@ public enum PatchFamily {
      * The switches of the settings entry itself, which no family owns: every build with this screen
      * carries them. These are the release check, the Saved, Watch history, Free stuff and settings
      * shortcuts, the logo press and Menu row that open the settings, Lock Facebook, the crash file,
-     * Close Facebook when you leave it, the Opening pause and Take breaks. Pause turns them
-     * off like a family's switches, so the screen draws them above the Pause row with the rest, but for
-     * Lock Facebook and the three ways into the settings, which a pause leaves as they are.
+     * Close Facebook when you leave it, the Opening pause, Take breaks and the two looks of this
+     * screen (tiles, descriptions behind an "i"). Pause turns them off like a family's switches, so
+     * the screen draws them above the Pause row with the rest, but for Lock Facebook, the three ways
+     * into the settings and the two looks, which a pause leaves as they are.
      */
     static final List<BooleanSetting> ENTRY_SWITCHES = Collections.unmodifiableList(
             java.util.Arrays.asList(Settings.CHECK_FOR_RELEASES, Settings.SAVED_SHORTCUT,
                     Settings.WATCH_HISTORY_SHORTCUT, Settings.FREE_STUFF_SHORTCUT, Settings.SETTINGS_SHORTCUT,
                     Settings.SETTINGS_LOGO_PRESS,
-                    Settings.SETTINGS_MENU_ROW, Settings.APP_LOCK,
+                    Settings.SETTINGS_MENU_ROW, Settings.CATEGORY_GRID, Settings.CATEGORY_OWN_PAGE, Settings.DESCRIPTIONS_BEHIND_INFO,
+                    Settings.APP_LOCK,
                     Settings.SAVE_CRASH_FILE, Settings.CLOSE_WHEN_LEFT, Settings.OPENING_PAUSE,
                     Settings.TAKE_BREAKS, Settings.HIDE_BLOCKED_LIST_PICTURES));
 
@@ -662,7 +671,8 @@ public enum PatchFamily {
                 || Settings.FEED_VIDEO_CAST_BUTTON.savedValue() || Settings.FEED_VIDEO_SEEK_BAR.savedValue()
                 || Settings.FEED_VIDEO_FULL_PLAYER_BUTTON.savedValue() || Settings.FEED_VIDEO_SKIP_BUTTONS.savedValue()
                 || Settings.FEED_VIDEO_DOUBLE_TAP_SKIP.savedValue() || Settings.FEED_VIDEO_TAP_SHOWS_PAUSE.savedValue()
-                || Settings.FEED_VIDEO_SPEED_BUTTON.savedValue() || Settings.CENTER_FULL_SCREEN_VIDEOS.savedValue();
+                || Settings.FEED_VIDEO_SPEED_BUTTON.savedValue() || Settings.CENTER_FULL_SCREEN_VIDEOS.savedValue()
+                || Settings.KEEP_REELS_PLAYING_UNDER_MENU.savedValue();
         // The time switch starts on, and does nothing without the bar kept; Tap the bar to seek works alone.
         if (this == PROGRESS_BAR) anyOn = Settings.KEEP_PROGRESS_BAR.savedValue() || Settings.TAP_TO_SEEK.savedValue();
         if (this == PROMO_NOTIFICATIONS) {
@@ -688,6 +698,11 @@ public enum PatchFamily {
                     || Settings.HIDE_LINK_POSTS.savedValue() || Settings.HIDE_BACKGROUND_POSTS.savedValue()
                     || Settings.HIDE_REPOSTS.savedValue() || Settings.HIDE_PAGE_POSTS.savedValue()
                     || Settings.ONLY_FRIENDS_POSTS.savedValue() || Settings.HIDE_OTHER_LANGUAGES.savedValue();
+        }
+        // Top bar color runs by its color codes, and Home feed picture by its picture, with every
+        // switch of the family off (#671, #672).
+        if (this == BOTTOM_TAB_BAR) {
+            anyOn |= !Settings.TOP_BAR_COLOR.savedValue().isEmpty() || !Settings.HOME_FEED_PICTURE.savedValue().isEmpty();
         }
         // The theme runs with its switches off and while paused: they only flatten the cards and draw the lines.
         if (this == AMOLED_THEME) {
@@ -721,6 +736,15 @@ public enum PatchFamily {
                 line.append(", ").append(Settings.HOLD_REACTION.key).append('=')
                         .append(Settings.HOLD_REACTION.savedValue());
             }
+        }
+        // Whether a picture is behind the Home feed, never its name, and the top bar's colors,
+        // which no switch holds (#672, #671).
+        if (this == BOTTOM_TAB_BAR) {
+            line.append(", ").append(Settings.HOME_FEED_PICTURE.key).append('=')
+                    .append(Settings.HOME_FEED_PICTURE.savedValue().isEmpty() ? "" : "set");
+            line.append(", ").append(Settings.TOP_BAR_COLOR.key).append('=').append(Settings.TOP_BAR_COLOR.savedValue())
+                    .append(", ").append(Settings.TOP_BAR_SECOND_COLOR.key).append('=')
+                    .append(Settings.TOP_BAR_SECOND_COLOR.savedValue());
         }
         line.append(')');
         if (staysWhilePaused != null) line.append("; stays in while paused: ").append(staysWhilePaused);

@@ -121,6 +121,7 @@ internal const val FILLS_SCREEN = "$FULL_HEIGHT_COMMENTS->fillsScreen(F)Z"
 internal const val WATCH_HEADER = "$FULL_HEIGHT_COMMENTS->watchHeader(Landroid/view/View;IZ)V"
 internal const val TAP_THROUGH = "$FULL_HEIGHT_COMMENTS->tapThrough(Landroid/app/Dialog;I)Z"
 internal const val SPONSORED_GATE = "$FULL_HEIGHT_COMMENTS->sponsoredGate(Ljava/lang/Object;)Ljava/lang/Object;"
+internal const val SPLIT_SCREEN_HOST = "$FULL_HEIGHT_COMMENTS->splitScreenHost(Ljava/lang/String;)Ljava/lang/String;"
 
 /** The reason the split screen's gates log for a surface they keep out, held by each of them. */
 internal const val SPLIT_SCREEN_GATE = "Split screen only resizes the Tab and VDD host players; other surfaces stay off"
@@ -164,12 +165,25 @@ private const val INT_VALUE = "Ljava/lang/Number;->intValue()I"
  * Facebook kept ads out of the split screen (#586). Before the video shrinks, the Comment buttons
  * ask one gate (588 arm64 `LX/0QSU;->A07`, from the Reels tab's `LX/0A7e`, feed videos' `LX/09Hg`
  * and the video page's `LX/0Db1`) and the comment bars another of the same shape (`A08`). Each is
- * a static boolean method holding [SPLIT_SCREEN_GATE] and taking the post's story first, reads the
+ * a static boolean method naming [SPLIT_SCREEN_GATE] and taking the post's story first (589's Android
+ * 9 build asks a string table for it, `LX/04sD;->A00` from `LX/0mJZ;->A07` and `A08`), reads the
  * story's `sponsored_data` and checks one pair of server flags for an ad and another for the rest.
  * On the S22 the ad pair was off and the other on, so an ad reel's comments opened in the regular
  * sheet over the reel while every other reel's opened in the split screen. Right after the read the
  * extension is handed what was read, and its answer goes back into the same register: null at
  * Facebook's height, so an ad is checked against the other pair, and what was read otherwise.
+ *
+ * The same gates check those flags only for some viewers. Each asks its second parameter, the
+ * viewer's config (588 `LX/0AHh;`), for an object (`HKq()`, 588 `LX/059m;`) holding the viewer's
+ * host name, kept by that object's one constructor taking it first (589's `LX/05iH;` takes a
+ * boolean after it), and a static method of that
+ * object (588 `A0G`) answers from the Reels tab's flag for FB_SHORTS_IN_WATCH_TAB, from the reel
+ * viewer's for UNIFIED_PLAYER_VDD and UNIFIED_PLAYER_VDD_IN_WARION, and no for any other host. A
+ * reel swiped to from a long feed video plays in a viewer of its own host, so its comments opened
+ * in the regular sheet (#586, the reporter's log: a 286 s video opened by BY_NF_TO_VH_DEEPLINK, then
+ * a part-height sheet from surface 24). Right after each null test of that object the extension is
+ * handed its host, and a host coming back is put in a new object of the same class in its place,
+ * its other arguments read off the old one, so the gate answers for that host instead.
  *
  * A tap on a feed video reel's description (585 `LX/0dPx;->A00`, the click handler of
  * `FbShortsViewerDescriptionComponentSpec`) reads a server gate, and when it's open tries the split
@@ -261,7 +275,8 @@ val fullHeightCommentsPatch = patch(
         val sponsoredReads = storyModelAccessors(story, SPONSORED_DATA_FIELD, SPONSORED_DATA_TYPE)
         val sponsored = sponsoredReads.singleOrNull()
             ?: refuse("expected one accessor of $GRAPHQL_STORY's $SPONSORED_DATA_FIELD as $SPONSORED_DATA_TYPE, found ${sponsoredReads.size}")
-        val adGates = sponsoredGates(holders(SPLIT_SCREEN_GATE), sponsored)
+        val adGates = sponsoredGates(methodsNaming(SPLIT_SCREEN_GATE, ::isStoryGate), sponsored)
+        val hostSites = adGates.flatMap { gate -> splitHostSites(gate.method) { classDefByOrNull(it) } }
 
         mutableClassDefBy(POPOVER_PARAMS).methods.single { it.descriptor() == sheet.descriptor() }
             .raiseSheet(height)
@@ -271,7 +286,7 @@ val fullHeightCommentsPatch = patch(
         }
         for (gate in adGates) {
             mutableClassDefBy(gate.method.definingClass).methods.single { it.descriptor() == gate.method.descriptor() }
-                .splitScreenForAds(gate)
+                .splitScreenGate(gate, hostSites.filter { it.method.descriptor() == gate.method.descriptor() })
         }
         mutableClassDefBy(description.method.definingClass).methods.single { it.descriptor() == description.method.descriptor() }
             .keepDescriptionInPlace(description)
@@ -756,13 +771,14 @@ internal fun isStoryGate(method: Method) = AccessFlags.STATIC.isSet(method.acces
 private val NULL_TESTS = setOf(Opcode.IF_EQZ, Opcode.IF_NEZ)
 
 /**
- * The split-screen gates that check ads apart (#586): the methods holding [SPLIT_SCREEN_GATE] that
- * could be gates ([isStoryGate]; 588 arm64 `LX/0QSU;->A07` and `A08`). The other methods holding it
- * take no story. Each gate's read of [sponsored] is found by [sponsoredGate].
+ * The split-screen gates that check ads apart (#586): the methods of [named], those naming
+ * [SPLIT_SCREEN_GATE] whether they hold it or ask a string table for it, that could be gates
+ * ([isStoryGate]; 588 arm64 `LX/0QSU;->A07` and `A08`). The other methods naming it take no story.
+ * Each gate's read of [sponsored] is found by [sponsoredGate].
  */
-internal fun sponsoredGates(holders: List<ClassDef>, sponsored: Method): List<SponsoredGate> {
-    val gates = holders.flatMap { methodsHolding(it, SPLIT_SCREEN_GATE) }.filter(::isStoryGate).distinctBy { it.descriptor() }
-    if (gates.isEmpty()) refuse("no static boolean method taking $GRAPHQL_STORY first holds \"$SPLIT_SCREEN_GATE\"")
+internal fun sponsoredGates(named: List<Method>, sponsored: Method): List<SponsoredGate> {
+    val gates = named.filter(::isStoryGate).distinctBy { it.descriptor() }
+    if (gates.isEmpty()) refuse("no static boolean method taking $GRAPHQL_STORY first names \"$SPLIT_SCREEN_GATE\"")
     return gates.map { sponsoredGate(it, sponsored) }
 }
 
@@ -809,6 +825,141 @@ internal fun MutableMethod.splitScreenForAds(gate: SponsoredGate) {
             move-result-object v${gate.register}
         """,
     )
+}
+
+/**
+ * Where a split-screen gate has the viewer's host object (#586): instruction [index] of [method],
+ * right after the null test of that object in [register], an object of class [host] made as
+ * [made] says, with [scratch] the locals the hook may write there: the name first, then one for
+ * each of the constructor's other arguments.
+ */
+internal data class SplitHostSite(
+    val method: Method,
+    val index: Int,
+    val register: Int,
+    val scratch: List<Int>,
+    val host: String,
+    val made: HostConstructor,
+)
+
+/**
+ * The places [gate] has its viewer's host object: each no-argument call on its second parameter's
+ * type answering an object, kept by a `move-result-object` and tested by an `if-eqz` right after.
+ * Every such object is of one class, found by [classDef] and made as [hostConstructor] says.
+ * Nothing else may jump to the instruction after a test, where the hook goes, and the object's
+ * register must fit an `invoke-direct`.
+ */
+internal fun splitHostSites(gate: Method, classDef: (String) -> ClassDef?): List<SplitHostSite> {
+    val code = gate.implementation?.instructions?.toList() ?: refuse("${gate.descriptor()} has no code")
+    val viewer = gate.parameterTypes.getOrNull(1)?.toString() ?: refuse("${gate.descriptor()} takes no viewer config")
+    val tests = code.indices.filter { call ->
+        val reference = (code[call] as? ReferenceInstruction)?.reference as? MethodReference
+        reference != null && code[call].opcode in VIEWER_CALLS && reference.definingClass == viewer &&
+            reference.parameterTypes.isEmpty() && reference.returnType.startsWith("L") &&
+            code.getOrNull(call + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT && code.getOrNull(call + 2)?.opcode == Opcode.IF_EQZ &&
+            (code[call + 2] as OneRegisterInstruction).registerA == (code[call + 1] as OneRegisterInstruction).registerA
+    }
+    if (tests.isEmpty()) refuse("${gate.descriptor()} doesn't null-test an object its $viewer answers")
+    val hosts = tests.map { ((code[it] as ReferenceInstruction).reference as MethodReference).returnType }.distinct()
+    val host = hosts.singleOrNull() ?: refuse("${gate.descriptor()}'s $viewer answers more than one class: ${hosts.joinToString()}")
+    val made = hostConstructor(classDef(host) ?: refuse("$host isn't in this build"))
+    val flow = ControlFlow.of(gate)
+    return tests.map { call ->
+        val register = (code[call + 1] as OneRegisterInstruction).registerA
+        val index = call + 3
+        if (index >= code.size) refuse("${gate.descriptor()} ends at its $host test")
+        if (register > 15) refuse("${gate.descriptor()} keeps its $host in v$register, past an invoke-direct's reach")
+        val jumps = flow.instructions.indices.filter { it != call + 2 && (index in flow.normal[it] || index in flow.exceptional[it]) }
+        if (jumps.isNotEmpty()) refuse("${gate.descriptor()} jumps past its $host test from ${jumps.joinToString()}")
+        val scratch = gate.freeLocalsAt("$PATCH, split screen host", index, 1 + made.carried.size)
+        SplitHostSite(gate, index, register, scratch, host, made)
+    }
+}
+
+private val VIEWER_CALLS = setOf(Opcode.INVOKE_INTERFACE, Opcode.INVOKE_VIRTUAL)
+
+/**
+ * How the viewer's host object is made: its one constructor taking the host name first
+ * ([constructor], 588 `LX/059m;-><init>(String)`, 589 `LX/05iH;-><init>(String, boolean)`), the
+ * field of its own it keeps the name in ([name]), and the fields it keeps its other arguments in
+ * ([carried], in order), which a new object takes from the old one.
+ */
+internal data class HostConstructor(val constructor: String, val name: FieldReference, val carried: List<FieldReference>)
+
+private val FIELD_WRITES = setOf(
+    Opcode.IPUT, Opcode.IPUT_OBJECT, Opcode.IPUT_BOOLEAN, Opcode.IPUT_BYTE, Opcode.IPUT_CHAR, Opcode.IPUT_SHORT,
+)
+
+/**
+ * [HostConstructor] for [host]. Each argument must go into one field of [host] of its own type, and
+ * none may be a long or a double, so the new object's call takes one register for each.
+ */
+internal fun hostConstructor(host: ClassDef): HostConstructor {
+    val constructors = host.methods.filter { it.name == "<init>" && it.parameterTypes.firstOrNull()?.toString() == STRING }
+    val constructor = constructors.singleOrNull()
+        ?: refuse("expected one ${host.type} constructor taking a String first, found ${constructors.size}")
+    val types = constructor.parameterTypes.map { it.toString() }
+    if (types.size > 4) refuse("${host.type}'s constructor takes ${types.size} arguments, more than an invoke-direct holds")
+    val self = constructor.localRegisterCount()
+    val code = constructor.implementation?.instructions?.toList().orEmpty()
+    val kept = types.mapIndexed { parameter, type ->
+        if (type == "J" || type == "D") refuse("${host.type}'s constructor takes a $type, which needs two registers")
+        val register = constructor.parameterRegisterNumber(parameter)
+        val fields = code.filter {
+            it.opcode in FIELD_WRITES && (it as TwoRegisterInstruction).registerA == register && it.registerB == self
+        }.map { (it as ReferenceInstruction).reference as FieldReference }
+            .filter { it.definingClass == host.type && it.type == type }
+            .distinctBy { it.name }
+        fields.singleOrNull()
+            ?: refuse("expected ${host.type}'s constructor to keep its argument $parameter ($type) in one field, found ${fields.size}")
+    }
+    return HostConstructor("${host.type}-><init>(${types.joinToString("")})V", kept.first(), kept.drop(1))
+}
+
+private const val STRING = "Ljava/lang/String;"
+
+/** [field] the way smali names it. */
+internal fun fieldText(field: FieldReference) = "${field.definingClass}->${field.name}:${field.type}"
+
+/** The `iget` that reads a field of [type] into one register. */
+private fun fieldRead(type: String) = when (type) {
+    "Z" -> "iget-boolean"
+    "B" -> "iget-byte"
+    "C" -> "iget-char"
+    "S" -> "iget-short"
+    "I", "F" -> "iget"
+    else -> "iget-object"
+}
+
+/**
+ * A split-screen gate's hooks, its ad check's [gate] and its host [sites], the last instruction
+ * first, so each index still points where it was found.
+ */
+internal fun MutableMethod.splitScreenGate(gate: SponsoredGate, sites: List<SplitHostSite>) {
+    val edits = sites.map { site -> site.index to { splitScreenOnHost(site) } } + (gate.index to { splitScreenForAds(gate) })
+    edits.sortedByDescending { it.first }.forEach { it.second() }
+}
+
+/**
+ * Where [site] says a split-screen gate has its viewer's host object: hand the extension the host
+ * name, and when a name comes back put a new object of the same class in the object's register,
+ * made with that name and the old object's other arguments. Facebook's own next instruction is
+ * where a null answer goes.
+ */
+internal fun MutableMethod.splitScreenOnHost(site: SplitHostSite) {
+    val holder = site.register
+    val name = site.scratch.first()
+    val carried = site.made.carried.zip(site.scratch.drop(1))
+    val lines = listOf(
+        "iget-object v$name, v$holder, ${fieldText(site.made.name)}",
+        "invoke-static { v$name }, $SPLIT_SCREEN_HOST",
+        "move-result-object v$name",
+        "if-eqz v$name, :facebook",
+    ) + carried.map { (field, into) -> "${fieldRead(field.type)} v$into, v$holder, ${fieldText(field)}" } + listOf(
+        "new-instance v$holder, ${site.host}",
+        "invoke-direct { ${(listOf(holder, name) + carried.map { it.second }).joinToString { "v$it" }} }, ${site.made.constructor}",
+    )
+    addInstructionsWithLabels(site.index, lines.joinToString("\n"), ExternalLabel("facebook", getInstruction(site.index)))
 }
 
 /**

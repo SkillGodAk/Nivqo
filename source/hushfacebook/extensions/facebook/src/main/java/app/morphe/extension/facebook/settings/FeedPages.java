@@ -308,7 +308,8 @@ final class FeedPages {
                                 + "Tapping the name still opens the profile. A change shows on the posts drawn after it.")));
                 feed.addPreference(toggle(context, Settings.HIDE_POST_JOIN_BUTTON,
                         L10n.t("Hides the Join button next to the group's name on posts from groups you haven't joined, "
-                                + "and the Join group bar under their videos. A change shows on the posts drawn after it.")));
+                                + "and the Join group bar under their videos. On a group's reel, the Join or Joined button "
+                                + "next to its name goes too. A change shows on the posts drawn after it.")));
                 feed.addPreference(toggle(context, Settings.HIDE_POST_X,
                         L10n.t("Takes the X off the top corner of posts in your feed. The three-dot menu next to it stays. "
                                 + "A change shows on the posts drawn after it.")));
@@ -342,8 +343,8 @@ final class FeedPages {
                                 + "was. A change shows on the posts drawn after it.")));
                 feed.addPreference(HushfacebookPreferenceFragment.postPictureSizeRow(context));
                 feed.addPreference(toggle(context, Settings.SQUARE_PROFILE_PICTURES,
-                        L10n.t("Draws the profile pictures on posts and comments as rounded squares, the shape Facebook "
-                                + "gives a Page's picture. A change shows on the posts and comments drawn after it.")));
+                        L10n.t("Draws the profile pictures on posts, comments and the friends list as rounded squares, "
+                                + "the shape Facebook gives a Page's picture. A change shows on the pictures drawn after it.")));
             }
             if (build.contains(PatchFamily.META_AI_QUESTIONS)) {
                 feed.addPreference(toggle(context, Settings.HIDE_META_AI_QUESTIONS,
@@ -411,6 +412,13 @@ final class FeedPages {
                 // Show full post text, which its summary says comes first (#497).
                 feed.addPreference(foldPostsRow(context));
             }
+            if (build.contains(PatchFamily.FULL_POST_TEXT)) {
+                // Read as each post's text is built, so a change shows on the posts drawn after it. After
+                // Fold long posts, which stays right under Show full post text (#639).
+                feed.addPreference(toggle(context, Settings.PLAIN_POST_TEXT,
+                        L10n.t("Posts show their text in the regular font and size, without the bold, the bigger "
+                                + "headings and the code font some posts use. Italics stay.")));
+            }
             // Read as each header's name is laid out (#533).
             if (build.contains(PatchFamily.FULL_POST_TEXT) && VideoPages.fullNamesInBuild()) {
                 feed.addPreference(toggle(context, Settings.SHOW_FULL_NAMES,
@@ -455,6 +463,11 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.TURN_OFF_AUTO_TRANSLATION,
                         L10n.t("Posts, comments and reel captions stay in the language they were written in. "
                                 + "Facebook's See translation link stays under them.")));
+                // Read as each post is drawn, the same way, so a change shows on the next ones.
+                feed.addPreference(toggle(context, Settings.HIDE_SEE_TRANSLATION,
+                        L10n.t("Takes Facebook's See translation link off posts in another language, so it's not "
+                                + "there to tap by mistake. With Turn off auto-translation on too, every post shows "
+                                + "as written with no link.")));
             }
             if (build.contains(PatchFamily.FEEDS_HEADER)) {
                 // Facebook settles the Feeds tab's header as the tab is built, so a change waits for a restart.
@@ -518,6 +531,9 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.HIDE_BACK_REMINDER,
                         L10n.t("Back keeps your place without saying \"Press Back again to go to the top\"."))
                         .needs(Settings.BACK_KEEPS_HOME));
+                feed.addPreference(toggle(context, Settings.BACK_LEAVES_FACEBOOK,
+                        L10n.t("Pressing Back on Home sends Facebook to the background, like the Home button, so the "
+                                + "feed doesn't jump to the top or reload. It's where you left it when you come back.")));
             }
             subheading(feed, L10n.t("Content filters"));
             if (build.contains(PatchFamily.SEEN_POSTS)) {
@@ -593,6 +609,10 @@ final class FeedPages {
                 feed.addPreference(toggle(context, Settings.FULL_POST_MENU,
                         L10n.t("A post's 3-dot menu shows all its rows on the first tap, with no extra step to "
                                 + "reach the rest.")));
+                // Asked as each sheet opens, so a change shows on the next one (#641).
+                feed.addPreference(toggle(context, Settings.FROSTED_POST_MENU,
+                        L10n.t("A post's 3-dot menu turns to frosted glass, with the feed behind it blurred, in dark "
+                                + "mode and light. It uses the same Bar opacity and Blur strength as See-through bars.")));
             }
         }
     }
@@ -950,6 +970,13 @@ final class FeedPages {
                 stories.addPreference(toggle(context, Settings.HIDE_PASSED_STORIES,
                         L10n.t("A story you scrolled past in the Stories tray leaves it the next time you open Facebook, "
                                 + "even if you didn't watch it. A new story brings that person back.")));
+                // The tray filter knows what you watched, Round stories tray's tile hook draws it (#666).
+                if (build.contains(PatchFamily.STORIES_TRAY_CIRCLES)) {
+                    stories.addPreference(toggle(context, Settings.GRAY_WATCHED_STORIES,
+                            L10n.t("Stories you've already watched show faded and gray in the stories row on Home, so "
+                                    + "the new ones stand out. Works with View stories anonymously too. Applies the next "
+                                    + "time Home loads its stories.")));
+                }
             }
             if (build.contains(PatchFamily.STORY_AUTO_ADVANCE)) {
                 stories.addPreference(toggle(context, Settings.BLOCK_STORY_AUTO_ADVANCE,
@@ -1039,6 +1066,9 @@ final class FeedPages {
                 stories.addPreference(toggle(context, Settings.HIDE_STORY_UP_NEXT,
                         L10n.t("Starts the next stories right away, without the Up next card that counts down over "
                                 + "the first one. Applies the next time you open stories.")));
+                stories.addPreference(toggle(context, Settings.HIDE_STORY_INTEREST_PROMPT,
+                        L10n.t("Stops the question that pops up over a Page's story asking if you're interested in "
+                                + "stories from it, and the story keeps playing. Applies from the next story you open.")));
                 stories.addPreference(toggle(context, Settings.HIDE_STORY_CREATE_CARDS,
                         L10n.t("Takes out the cards between stories that ask you to make one, including the full "
                                 + "screen card that asks you to continue the story with photos from your gallery. "
@@ -1167,6 +1197,14 @@ final class FeedPages {
         if (options) {
             comments.addPreference(toggle(context, Settings.LIKE_ONLY,
                     L10n.t("A long press on Like doesn't open the reactions. A tap still likes.")));
+            if (build.contains(PatchFamily.REEL_GESTURES)) {
+                // Read at each finger-down, which only Reel gestures' touch hook sees, so a change
+                // shows on the next hold (#657).
+                comments.addPreference(toggle(context, Settings.SKIP_HOLD_THAT_STOPS_SCROLL,
+                        L10n.t("A finger that stops the feed mid-scroll, or drags it, and then stays down doesn't open "
+                                + "the reactions, on Like or with Hold a feed photo to react. Holding on a still feed "
+                                + "works as before.")));
+            }
             comments.addPreference(toggle(context, Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS,
                     L10n.t("The comment box loses its GIF and sticker buttons. Typing, photos and posting work as before.")));
             // Read as the comment box's drawer makes its stickers' page, so a change shows on the next one opened (#624).
@@ -1190,6 +1228,10 @@ final class FeedPages {
                     L10n.t("Holding a comment no longer offers Report comment or Report to group admins.")));
             comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_HIDE,
                     L10n.t("Holding a comment no longer offers Hide comment. A held comment left with nothing to offer does nothing at all.")));
+            comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_SHARE,
+                    L10n.t("Holding a comment no longer offers Share comment, or sharing it to a group.")));
+            comments.addPreference(toggle(context, Settings.HIDE_HELD_COMMENT_EDIT_HISTORY,
+                    L10n.t("Holding a comment that was edited no longer offers View edit history.")));
             comments.addPreference(toggle(context, Settings.KEEP_COMMENT_KEYBOARD_CLOSED,
                     L10n.t("Comments open without the keyboard popping up, even on a post with no comments yet. Tap the comment box when you want to write.")));
             comments.addPreference(toggle(context, Settings.KEEP_COMMENTS_CLOSED_ON_TEXT_TAP,

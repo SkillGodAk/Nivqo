@@ -8,6 +8,7 @@ import app.morphe.ExtensionDex
 import app.morphe.Fixtures
 import app.morphe.PatchContexts
 import app.morphe.patches.facebook.feed.FixtureDex
+import app.morphe.patches.facebook.feed.isStringTable
 import app.morphe.patches.facebook.feed.namesString
 import app.morphe.patches.facebook.feed.resolveStatic
 import app.morphe.patches.facebook.feed.tableStringAt
@@ -18,14 +19,15 @@ import app.morphe.patches.facebook.misc.extension.localRegisterCount
 import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
 import app.morphe.patches.facebook.notifications.TRAY_MANAGER
 import app.morphe.patches.facebook.notifications.isPostMethod
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -33,6 +35,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +52,7 @@ import org.junit.Test
 class MessengerIconFixtureTest {
     private val openCall = "Lapp/morphe/extension/facebook/chats/MessengerIcon;->open(Landroid/content/Context;Z)Z"
     private val touchCall = "Lapp/morphe/extension/facebook/chats/MessengerIcon;->touch(Landroid/view/MotionEvent;)V"
+    private val USER_SESSION = "Lcom/facebook/auth/usersession/FbUserSession;"
 
     private val Instruction.call: MethodReference?
         get() = (this as? ReferenceInstruction)?.reference as? MethodReference
@@ -130,7 +134,7 @@ class MessengerIconFixtureTest {
      */
     @Test
     fun `on each declared build the patch asks first in the tap and the handler and sees every touch`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         val checked = mutableSetOf<String>()
         for (version in versions) {
             for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
@@ -140,6 +144,8 @@ class MessengerIconFixtureTest {
                 val tapClass = FixtureDex.classesHolding(bundle, NAVBAR_ENTRY).single { owner -> owner.methods.any { isIconTap(it, resolve) } }
                 val tap = tapClass.methods.single { isIconTap(it, resolve) }
                 val reelsEntryHolders = FixtureDex.classesHolding(bundle, REELS_TAB_ENTRY)
+                // The handler logs its long press through a string table: 588's is the Reels entry's, 589's another.
+                val longPressTables = FixtureDex.classesHolding(bundle, LONG_PRESS).filter { owner -> owner.methods.any(::isStringTable) }
                 val handlerType = buttonHandlerCalls(tap).map { it.definingClass }.distinct().single()
                 val classes = FixtureDex.classes(bundle, setOf(handlerType, FRAGMENT_ACTIVITY, INBOX_ROUTER))
                 val handoffClasses = HandoffFixture.classes(bundle)
@@ -147,16 +153,48 @@ class MessengerIconFixtureTest {
                 val router = classes.getValue(INBOX_ROUTER)
                 val gateCall = chatsGateCalls(routerOnCreate(router.methods)!!).single()
                 val gateClass = FixtureDex.classes(bundle, setOf(gateCall.definingClass)).getValue(gateCall.definingClass)
+                // The account's own "chats live in Facebook" question (#614): asked by the gate, of the
+                // one class declaring the kept low-end check.
+                val sessionQuestions = gateClass.methods.single { it.name == gateCall.name && it.returnType == "Z" }
+                    .implementation!!.instructions.mapNotNull { it.call }
+                    .filter { it.returnType == "Z" && it.parameterTypes.map(Any::toString) == listOf(USER_SESSION) }
+                    .map { it.definingClass }.toSet()
+                val chatsHomeClass = FixtureDex.classes(bundle, sessionQuestions).values
+                    .single { owner -> owner.methods.any { it.name == LOW_END_DEVICE } }
                 // The call question (#568): the one (Context)Z method loading all three call permissions.
                 val callCheckClass = FixtureDex.classesHolding(bundle, CALL_PERMISSIONS.last())
                     .single { owner -> owner.methods.any(::isCallPermissionCheck) }
                 // A copy of Messenger (#614): the one class holding both of Facebook's Messenger launches.
                 val launcherClass = FixtureDex.classesHolding(bundle, LAUNCH_MESSENGER)
                     .single { owner -> owner.methods.any(::isLinkLaunch) }
+                // The Get Messenger screen (#614), read before the patch: where it lays itself out,
+                // the routes Facebook sends there, and the one of them that follows its own start.
+                val diodeClass = FixtureDex.classes(bundle, setOf(DIODE_SCREEN)).getValue(DIODE_SCREEN)
+                val stockDiode = diodeClass.methods.single { it.name == "onActivityCreate" }.implementation!!.instructions.toList()
+                val diodeAddress = IntArray(stockDiode.size + 1)
+                stockDiode.forEachIndexed { at, instruction -> diodeAddress[at + 1] = diodeAddress[at] + instruction.codeUnits }
+                val layout = stockDiode.indexOfFirst { it.call?.name == "setContentView" }
+                assertTrue("$name: the Get Messenger screen lays out a resource id",
+                    layout > 0 && stockDiode[layout - 1].opcode in setOf(Opcode.CONST, Opcode.CONST_HIGH16))
+                val toLayout = stockDiode.indices.filter { at ->
+                    (stockDiode[at] as? OffsetInstruction)?.let { diodeAddress[at] + it.codeOffset } == diodeAddress[layout - 1]
+                }
+                val afterStart = toLayout.filter { stockDiode[it].opcode == Opcode.IF_EQZ && stockDiode[it - 1].opcode == Opcode.MOVE_RESULT }
+                assertEquals("$name: routes to Get Messenger right after Facebook's start", 1, afterStart.size)
+                assertTrue("$name: Get Messenger has a route that starts nothing", toLayout.size > 1)
+                val started = (stockDiode[afterStart.single()] as OneRegisterInstruction).registerA
+                val screen = (stockDiode[layout] as FiveRegisterInstruction).registerC
+                // Facebook's own start of Messenger (the sign-in handoff on 588) and the context and
+                // intent it passes, which the patch hands the extension right before it (#614).
+                val startCall = afterStart.single() - 2
+                val startArguments = stockDiode[startCall].registers().takeLast(2)
+                assertEquals("$name: Facebook's start passes a context and an intent", 2, startArguments.size)
+                assertTrue("$name: Facebook's start reads its own answer's register", started !in stockDiode[startCall].registers())
                 val context = PatchContexts.of(
                     (listOf(tapClass, classes.getValue(handlerType), classes.getValue(FRAGMENT_ACTIVITY), router, gateClass,
-                        callCheckClass, launcherClass, ExtensionDex.classDef(SETTINGS_STATUS), ExtensionDex.classDef(HANDOFF)) +
-                        handoffClasses + reelsEntryHolders)
+                        chatsHomeClass, callCheckClass, launcherClass, diodeClass,
+                        ExtensionDex.classDef(SETTINGS_STATUS), ExtensionDex.classDef(HANDOFF)) +
+                        handoffClasses + reelsEntryHolders + longPressTables)
                         .distinctBy { it.type },
                 )
                 openMessengerFromTopBarPatch.execute(context)
@@ -224,6 +262,40 @@ class MessengerIconFixtureTest {
                     Opcode.CONST_4, Opcode.RETURN), gateCode.subList(1, 5).map { it.opcode })
                 assertEquals("$name: the chats gate's early answer isn't false", 0,
                     (gateCode[3] as NarrowLiteralInstruction).narrowLiteral)
+                // So does Facebook's own question of whether the chats live in Facebook, which the
+                // profile Message button asks without the gate (#614).
+                val chatsHome = context.mutableClassDefBy(chatsHomeClass.type).methods.single {
+                    !AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "Z" &&
+                        it.parameterTypes.map(Any::toString) == listOf(USER_SESSION)
+                }
+                val chatsHomeCode = chatsHome.implementation!!.instructions.toList()
+                assertEquals("$name: the chats-in-Facebook question doesn't ask first", 0, firstCall(chatsHome, CHATS_IN_MESSENGER))
+                assertEquals("$name: the chats-in-Facebook question's early answer", listOf(Opcode.MOVE_RESULT, Opcode.IF_EQZ,
+                    Opcode.CONST_4, Opcode.RETURN), chatsHomeCode.subList(1, 5).map { it.opcode })
+                assertEquals("$name: the chats-in-Facebook question's early answer isn't false", 0,
+                    (chatsHomeCode[3] as NarrowLiteralInstruction).narrowLiteral)
+                // A no goes on to the second ask, and a yes there answers true: chats stay in Facebook
+                // beside a Messenger patched with this build's key (#668). A no runs Facebook's own code.
+                assertSame("$name: a no from the first ask goes on to the second", chatsHomeCode[5],
+                    (chatsHomeCode[2] as BuilderOffsetInstruction).target.location.instruction)
+                assertEquals("$name: the chats-in-Facebook question's second ask", CHATS_STAY_IN_FACEBOOK,
+                    (chatsHomeCode[5] as ReferenceInstruction).reference.toString())
+                assertEquals("$name: the second ask's answer", listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IF_EQZ,
+                    Opcode.CONST_4, Opcode.RETURN), chatsHomeCode.subList(5, 10).map { it.opcode })
+                assertEquals("$name: the second ask's early answer isn't true", 1,
+                    (chatsHomeCode[8] as NarrowLiteralInstruction).narrowLiteral)
+                val stockChatsHome = chatsHomeClass.methods.single {
+                    !AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "Z" &&
+                        it.parameterTypes.map(Any::toString) == listOf(USER_SESSION)
+                }.implementation!!.instructions.toList()
+                assertSame("$name: a no from the second ask runs the question's own first instruction", chatsHomeCode[10],
+                    (chatsHomeCode[7] as BuilderOffsetInstruction).target.location.instruction)
+                assertEquals(stockChatsHome.first().opcode, chatsHomeCode[10].opcode)
+                assertEquals("$name: the question keeps its own code", stockChatsHome.count { it.opcode != Opcode.NOP } + 10,
+                    chatsHomeCode.count { it.opcode != Opcode.NOP })
+                assertEquals("$name: the gate asks only the first", 0, gateCode.count {
+                    (it as? ReferenceInstruction)?.reference?.toString() == CHATS_STAY_IN_FACEBOOK
+                })
                 val chatsInBuild = context.mutableClassDefBy(HANDOFF).methods.single { it.name == "chatsInBuild" }
                 assertEquals("$name: MessengerHandoff.chatsInBuild still answers false", 1,
                     (chatsInBuild.implementation!!.instructions.first() as NarrowLiteralInstruction).narrowLiteral)
@@ -256,6 +328,54 @@ class MessengerIconFixtureTest {
                     Opcode.MOVE_RESULT, Opcode.IF_EQZ, Opcode.CONST_4, Opcode.RETURN), callCode.subList(0, 6).map { it.opcode })
                 assertEquals("$name: the call question's early answer isn't false", 0,
                     (callCode[4] as NarrowLiteralInstruction).narrowLiteral)
+                // Get Messenger, between its resource id and its layout, asks the extension only when
+                // Facebook's start left 0 in its answer, hands it the screen, and returns on a yes; a
+                // no, and every start that went through, goes on to the layout (#614).
+                val diode = context.mutableClassDefBy(DIODE_SCREEN).methods.single { it.name == "onActivityCreate" }
+                val diodeCode = diode.implementation!!.instructions.toList()
+                // Right before Facebook's own start, Get Messenger hands the extension the start's
+                // context and intent, and returns on a yes; a no goes on to Facebook's start, which
+                // writes its own answer over the extension's (#614, the sign-in handoff).
+                assertEquals("$name: Get Messenger's start guard", listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT,
+                    Opcode.IF_EQZ, Opcode.RETURN_VOID), diodeCode.subList(startCall, startCall + 4).map { it.opcode })
+                assertEquals("$name: what Get Messenger asks before its start", LEAVE_DIODE_BEFORE_SIGN_IN,
+                    diodeCode[startCall].call.toString())
+                assertEquals("$name: what Get Messenger hands the extension before its start", startArguments,
+                    diodeCode[startCall].registers())
+                for (at in listOf(startCall + 1, startCall + 2)) {
+                    assertEquals("$name: the start guard keeps its answer in the start's", started,
+                        (diodeCode[at] as OneRegisterInstruction).registerA)
+                }
+                assertSame("$name: the start guard goes on to Facebook's start", diodeCode[startCall + 4],
+                    (diodeCode[startCall + 2] as BuilderOffsetInstruction).target.location.instruction)
+                assertEquals("$name: Facebook still starts Messenger", stockDiode[startCall].call.toString(),
+                    diodeCode[startCall + 4].call.toString())
+                val guard = 4
+                fun patched(at: Int) = if (at >= startCall) at + guard else at
+                val layoutAt = patched(layout)
+                assertEquals("$name: Get Messenger's guard", listOf(Opcode.IF_NEZ, Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT,
+                    Opcode.IF_EQZ, Opcode.RETURN_VOID), diodeCode.subList(layoutAt, layoutAt + 5).map { it.opcode })
+                assertEquals("$name: what Get Messenger asks", LEAVE_DIODE, diodeCode[layoutAt + 1].call.toString())
+                assertEquals("$name: what Get Messenger hands the extension", listOf(screen), diodeCode[layoutAt + 1].registers())
+                for (at in listOf(layoutAt, layoutAt + 2, layoutAt + 3)) {
+                    assertEquals("$name: Get Messenger's guard reads Facebook's start", started,
+                        (diodeCode[at] as OneRegisterInstruction).registerA)
+                }
+                assertEquals("$name: Get Messenger still lays out", "setContentView", diodeCode[layoutAt + 5].call?.name)
+                for (at in listOf(layoutAt, layoutAt + 3)) {
+                    assertSame("$name: Get Messenger's guard goes on to the layout", diodeCode[layoutAt + 5],
+                        (diodeCode[at] as BuilderOffsetInstruction).target.location.instruction)
+                }
+                for (at in toLayout) {
+                    assertSame("$name: Facebook's route at $at no longer reaches the guard", diodeCode[patched(layout - 1)],
+                        (diodeCode[patched(at)] as BuilderOffsetInstruction).target.location.instruction)
+                }
+                fun kind(instruction: Instruction) =
+                    if (instruction.opcode == Opcode.GOTO_16 || instruction.opcode == Opcode.GOTO_32) Opcode.GOTO else instruction.opcode
+                assertEquals("$name: the rest of Get Messenger is Facebook's",
+                    stockDiode.filter { it.opcode != Opcode.NOP }.map(::kind),
+                    (diodeCode.take(startCall) + diodeCode.subList(startCall + guard, layoutAt) + diodeCode.drop(layoutAt + 5))
+                        .filter { it.opcode != Opcode.NOP }.map(::kind))
                 checked += version
             }
         }
@@ -264,7 +384,7 @@ class MessengerIconFixtureTest {
 
     @Test
     fun `each declared build has one Messenger icon tap and one button handler, both handed the long press`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val checked = mutableSetOf<String>()
         for (version in versions) {
@@ -273,7 +393,10 @@ class MessengerIconFixtureTest {
                 // Both entry points, held or (586) asked of a string table, name one method among the prefix's holders.
                 val resolve = tableResolver(bundle)
                 val prefixHolders = FixtureDex.classesHolding(bundle, NAVBAR_ENTRY).flatMap { it.methods }
-                val holders = prefixHolders.filter { namesString(it, REELS_TAB_ENTRY, resolve) && namesString(it, NAVBAR_ENTRY, resolve) }
+                // 589's string table holds both literals too, and is no tap.
+                val holders = prefixHolders.filter {
+                    !isStringTable(it) && namesString(it, REELS_TAB_ENTRY, resolve) && namesString(it, NAVBAR_ENTRY, resolve)
+                }
                 assertEquals("$name: methods naming both entry points", 1, holders.size)
                 val taps = prefixHolders.filter { isIconTap(it, resolve) }
                 assertEquals("$name: Messenger icon taps", 1, taps.size)

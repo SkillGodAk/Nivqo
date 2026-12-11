@@ -8,7 +8,6 @@ import app.morphe.Fixtures
 import app.morphe.PatchContexts
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patches.facebook.feed.FixtureDex
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
@@ -45,6 +44,12 @@ import java.io.File
 class PhotoZoomFixtureTest {
     private fun Method.code(): List<Instruction> = implementation!!.instructions.toList()
 
+    /** GOTO_16 and GOTO_32 read as GOTO: an insert can push a branch past a plain goto's reach. */
+    private fun kind(instruction: Instruction): Opcode = when (instruction.opcode) {
+        Opcode.GOTO_16, Opcode.GOTO_32 -> Opcode.GOTO
+        else -> instruction.opcode
+    }
+
     private val Instruction.call: MethodReference?
         get() = (this as? ReferenceInstruction)?.reference as? MethodReference
 
@@ -62,7 +67,7 @@ class PhotoZoomFixtureTest {
     }
 
     private fun declaredBundles(): Map<String, List<File>> {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         return versions.associateWith { version -> Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") } }
     }
@@ -122,7 +127,7 @@ class PhotoZoomFixtureTest {
                 val patched = context.mutableClassDefBy(zoom.type).methods.single { MethodUtil.methodSignaturesMatch(it, reference) }
                 val code = patched.implementation!!.instructions.toList()
                 assertEquals("$name: eleven instructions before the return", startCode.size + 11, code.size)
-                for (index in 0..at) assertEquals("$name: Facebook's own at $index", startCode[index].opcode, code[index].opcode)
+                for (index in 0..at) assertEquals("$name: Facebook's own at $index", kind(startCode[index]), kind(code[index]))
                 val ask = code[at + 1]
                 assertEquals("$name: the call", PHOTO_ZOOMS, ask.call!!.key())
                 assertEquals("$name: the spring", found.field.name, code[at + 4].field!!.name)
@@ -188,7 +193,7 @@ class PhotoZoomFixtureTest {
                             assertEquals("$name: ${slide.name} keeps it in the pair at $index", pair.registerD, (answer as OneRegisterInstruction).registerA)
                             shift += 2
                         }
-                        assertEquals("$name: ${slide.name}'s own at $index", instruction.opcode, after[index + shift].opcode)
+                        assertEquals("$name: ${slide.name}'s own at $index", kind(instruction), kind(after[index + shift]))
                     }
                 }
                 checked += version

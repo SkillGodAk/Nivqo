@@ -75,6 +75,7 @@ import app.morphe.extension.facebook.misc.OpeningPause;
 import app.morphe.extension.facebook.misc.PostMenuItems;
 import app.morphe.extension.facebook.misc.RefreshRate;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
+import app.morphe.extension.facebook.misc.ReelsTextSize;
 import app.morphe.extension.facebook.misc.TextSize;
 import app.morphe.extension.facebook.feed.PostAge;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
@@ -300,7 +301,7 @@ public class SettingsBackupPreference extends Preference {
     private static void export(Context context, Uri uri) {
         Run run = start(EXPORT, L10n.t("Saving the settings file"));
         if (run == null) return;
-        // Read here, on the main thread, where a Quick setup or a word list save is never halfway.
+        // Read here, on the main thread, where a Reset to defaults or a word list save is never halfway.
         // The worker only writes these out, so an edit made while it runs can't land in the file in
         // part. An import is the one change to them written off this thread, and it holds the rows
         // until it's done, so none is halfway once this run has them.
@@ -499,6 +500,7 @@ public class SettingsBackupPreference extends Preference {
             if (snapshot.grayOverChange() != null) parts.add(grayOverSentence(snapshot.grayOverChange()));
             if (snapshot.newRowMarkChange() != null) parts.add(newRowMarkSentence(snapshot.newRowMarkChange()));
             if (snapshot.refreshRateChange() != null) parts.add(refreshRateSentence(snapshot.refreshRateChange()));
+            if (snapshot.reelsTextSizeChange() != null) parts.add(reelsTextSizeSentence(snapshot.reelsTextSizeChange()));
             if (snapshot.dateStyleChange() != null) parts.add(dateStyleSentence(snapshot.dateStyleChange()));
             if (snapshot.commentsHeightChange() != null) parts.add(commentsHeightSentence(snapshot.commentsHeightChange()));
             if (snapshot.backgroundChange() != null) parts.add(backgroundSentence(snapshot.backgroundChange()));
@@ -513,6 +515,9 @@ public class SettingsBackupPreference extends Preference {
             if (snapshot.accentCustomChange() != null) parts.add(accentCustomSentence(snapshot.accentCustomChange()));
             for (Map.Entry<StringSetting, String> number : snapshot.numberChanges().entrySet()) {
                 parts.add(numberSentence(number.getKey(), number.getValue()));
+            }
+            for (Map.Entry<StringSetting, String> colour : snapshot.topBarColorChanges().entrySet()) {
+                parts.add(topBarColorSentence(colour.getKey(), colour.getValue()));
             }
             if (snapshot.seenKeep != null && snapshot.changes().containsKey(SettingsBackup.SEEN_KEEP)) {
                 parts.add(L10n.f("Posts you've seen will stay hidden for %1$s.",
@@ -708,6 +713,13 @@ public class SettingsBackupPreference extends Preference {
         if (rate == RefreshRate.Rate.FACEBOOK) return L10n.t("Facebook will run at the refresh rate your phone picks for it.");
         if (rate == RefreshRate.Rate.HIGHEST) return L10n.t("Facebook will ask for your screen's highest refresh rate.");
         return L10n.f("Facebook will ask your screen for %1$s.", rate.hertzLabel());
+    }
+
+    /** The sentence that says how large the Reels tab's text is after an import (#649). */
+    static String reelsTextSizeSentence(ReelsTextSize.Size size) {
+        if (size.scale == null) return L10n.t("Text on the Reels tab will follow Text size.");
+        return L10n.f("Text on the Reels tab will be %1$s of the size your phone's font size setting gives it.",
+                size.scale.label());
     }
 
     /** The sentence that says how long Burn-in guard waits after an import (#288). */
@@ -940,8 +952,19 @@ public class SettingsBackupPreference extends Preference {
         if (row == SettingsBackup.TAB_BAR_HEIGHT) return L10n.t("Tab bar height");
         if (row == SettingsBackup.POST_PICTURE_SIZE) return L10n.t("Picture size on posts");
         if (row == SettingsBackup.COMMENT_PICTURE_SIZE) return L10n.t("Picture size on comments");
+        if (row == SettingsBackup.REEL_PICTURE_SIZE) return L10n.t("Picture size on reels");
         if (row == SettingsBackup.BOX_DARKNESS) return L10n.t("Box darkness");
         throw new IllegalArgumentException("Not a number row: " + row.key);
+    }
+
+    /**
+     * The sentence that says what a Top bar color row ({@link SettingsBackup#TOP_BAR_COLORS}) will hold
+     * after an import, [code] blank or a code (#671).
+     */
+    static String topBarColorSentence(StringSetting row, String code) {
+        String title = row == SettingsBackup.TOP_BAR_SECOND ? L10n.t("Top bar second color") : L10n.t("Top bar color");
+        if (code.isEmpty()) return L10n.f("The %1$s row will go back to its default.", title);
+        return L10n.f("The %1$s row will be set to %2$s.", title, L10n.isolate(code));
     }
 
     /** The sentence that says which color the Accent color row's Custom choice will use after an import, [code] blank or a code. */
@@ -1300,6 +1323,7 @@ public class SettingsBackupPreference extends Preference {
                     + (snapshot.grayOverChange() == null ? "" : " " + grayOverSentence(snapshot.grayOverChange()))
                     + (snapshot.newRowMarkChange() == null ? "" : " " + newRowMarkSentence(snapshot.newRowMarkChange()))
                     + (snapshot.refreshRateChange() == null ? "" : " " + refreshRateSentence(snapshot.refreshRateChange()))
+                    + (snapshot.reelsTextSizeChange() == null ? "" : " " + reelsTextSizeSentence(snapshot.reelsTextSizeChange()))
                     + (snapshot.dateStyleChange() == null ? "" : " " + dateStyleSentence(snapshot.dateStyleChange()))
                     + (snapshot.commentsHeightChange() == null ? "" : " " + commentsHeightSentence(snapshot.commentsHeightChange()))
                     + (snapshot.backgroundChange() == null ? "" : " " + backgroundSentence(snapshot.backgroundChange()))

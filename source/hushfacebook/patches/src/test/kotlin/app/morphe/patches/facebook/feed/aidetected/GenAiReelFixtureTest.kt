@@ -10,7 +10,6 @@ import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.TREE_JNI
 import app.morphe.patches.facebook.feed.methodsHolding
 import app.morphe.patches.facebook.feed.resolveStatic
-import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -34,7 +33,7 @@ import java.io.File
 class GenAiReelFixtureTest {
     @Test
     fun `every declared build has one attribution finder, whose answer the reel label reads the flag on`() {
-        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }
+        val versions = Fixtures.versions()
         assertTrue("the bundle declares no Facebook build", versions.isNotEmpty())
         val extensionHolders = ExtensionDex.classes().flatMap { methodsHolding(it, TRANSPARENCY_ATTRIBUTION) }
         val checked = mutableSetOf<String>()
@@ -78,11 +77,11 @@ class GenAiReelFixtureTest {
                     wanted = { readsReelDetectedFlag(it, attributionType, modelType) },
                 )
                 // Up to 585 one method read it. 586 walks the model's attributions for the flag in
-                // two places, its Android 9 build in one again; the patch only needs one to know the
-                // flag is still where it reads it.
-                val android9 = bundle.name.substringAfter("-$version-").contains("-minapi")
+                // two places, its and 588's Android 9 builds in one again, and 589's Android 9 build in
+                // two like the phones' (read 2026-12-06); the patch only needs one to know the flag is
+                // still where it reads it.
                 assertEquals("${bundle.name}: the label decisions reading $DETECTED_FLAG on $attributionType: " +
-                    decisions.map { "${it.definingClass}->${it.name}" }, if (android9) 1 else 2, decisions.size)
+                    decisions.map { "${it.definingClass}->${it.name}" }, 2, decisions.size)
 
                 val tree = FixtureDex.classes(bundle, setOf(TREE_JNI))[TREE_JNI]
                     ?: throw AssertionError("${bundle.name} has no $TREE_JNI")

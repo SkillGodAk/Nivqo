@@ -47,6 +47,7 @@ internal const val DROP_CHAT = "$HANDOFF->dropChat(Ljava/lang/Object;)Z"
 internal const val DROP_CHAT_PUSH = "$HANDOFF->dropChatPush(Ljava/lang/String;)Z"
 internal const val CLIENT_CAPABILITIES = "$HANDOFF->clientCapabilities(J)J"
 internal const val CHATS_IN_MESSENGER = "$HANDOFF->chatsInMessenger()Z"
+internal const val CHATS_STAY_IN_FACEBOOK = "$HANDOFF->chatsStayInFacebook()Z"
 
 /**
  * Has a tap on the Messenger icon in Facebook's top bar open the Messenger app, while the switch
@@ -77,8 +78,11 @@ internal const val CHATS_IN_MESSENGER = "$HANDOFF->chatsInMessenger()Z"
  * The third switch, Open chats in Messenger (#392), goes first in Facebook's chats gate
  * (ChatsGateAnchors.kt) and answers false while it's on and Meta's Messenger is installed, so the
  * Message button on a profile and the rest of Facebook's chat routes open Messenger, as they
- * already do on accounts Meta hasn't moved into Facebook's Chats. A build without the gate keeps
- * the rest, says so in the patch log, and MessengerHandoff.chatsInBuild stays false.
+ * already do on accounts Meta hasn't moved into Facebook's Chats. The same answer goes first in
+ * Facebook's own question of whether the account's chats live in Facebook, which the profile
+ * Message button asks without the gate and which answers yes whenever Facebook can't match
+ * Messenger's key to its own (#614). A build without the gate keeps the rest, says so in the
+ * patch log, and MessengerHandoff.chatsInBuild stays false.
  *
  * With no switch, the patch also goes first in the question Facebook asks before it starts its own
  * call screen (CallRouteAnchors.kt, #568). Facebook sends the call to Messenger when the microphone
@@ -147,11 +151,26 @@ val openMessengerFromTopBarPatch = patch(
             patchLog.warning("${missing.message}, so $CHATS_SWITCH isn't in this build")
             null
         }
+        // Facebook's own "chats live in Facebook" question, which the profile Message button asks
+        // without the gate (#614); without it the gate's hook still covers the routes that ask it.
+        val chatsHome = if (gate == null) null else try {
+            chatsInFacebookQuestion(gate)
+        } catch (missing: PatchException) {
+            patchLog.warning("${missing.message}, so $CHATS_SWITCH leaves the profile Message button to Facebook")
+            null
+        }
         // Its launch hook opens a copy of Messenger (#614); without it the switch needs Meta's.
         val launchers = if (gate == null) null else try {
             messengerLaunchers()
         } catch (missing: PatchException) {
             patchLog.warning("${missing.message}, so $CHATS_SWITCH needs Meta's Messenger in this build")
+            null
+        }
+        // Its Get Messenger screen, which links and notifications open straight, gives way too (#614).
+        val diode = if (gate == null) null else try {
+            diodeScreen()
+        } catch (missing: PatchException) {
+            patchLog.warning("${missing.message}, so a chat link Facebook opens itself can still end on Get Messenger")
             null
         }
         // Calls stay in Facebook's call screen (#568), with no switch; a build without the question keeps the rest.
@@ -178,6 +197,9 @@ val openMessengerFromTopBarPatch = patch(
         }
         if (gate != null) {
             mutableClassDefBy(gate.definingClass).methods.single { it.isSameAs(gate) }.leaveChatsToMessengerFirst()
+            if (chatsHome != null) {
+                mutableClassDefBy(chatsHome.definingClass).methods.single { it.isSameAs(chatsHome) }.keepChatsInFacebookFirst()
+            }
             chatsInBuild.returnEarly(true)
             if (launchers != null) {
                 mutableClassDefBy(launchers.withLink.definingClass).methods.single { it.isSameAs(launchers.withLink) }
@@ -185,6 +207,18 @@ val openMessengerFromTopBarPatch = patch(
                 mutableClassDefBy(launchers.plain.definingClass).methods.single { it.isSameAs(launchers.plain) }
                     .openInCopyFirst(link = null)
                 copyRouteInBuild.returnEarly(true)
+            }
+            if (diode != null) {
+                val screen = mutableClassDefBy(DIODE_SCREEN).methods.single { it.isSameAs(diode.method) }
+                // The layout comes after the start, so its guard goes in first and the start's index holds.
+                screen.leaveDiodeFirst(diode)
+                val signIn = diode.signIn
+                if (signIn != null) {
+                    screen.leaveDiodeBeforeSignIn(signIn, diode.started)
+                } else {
+                    patchLog.warning("$ICON_PATCH: $DIODE_SCREEN's start of Messenger takes no guard in this build, " +
+                        "so a sign-in handoff Messenger drops can still end on Get Messenger")
+                }
             }
         }
         if (callCheck != null) {
@@ -339,6 +373,34 @@ internal fun MutableMethod.leaveChatsToMessengerFirst() {
 }
 
 /**
+ * First thing in Facebook's own question of whether the account's chats live in Facebook: the
+ * gate's ask, answering false while chats open in Messenger, then a second ask answering true while
+ * the extension says chats stay in Facebook beside a Messenger patched with this build's key (#668).
+ * Otherwise the question runs from its own first instruction. v0 is free at index 0.
+ */
+internal fun MutableMethod.keepChatsInFacebookFirst() {
+    if (returnType != "Z") throw PatchException("$ICON_PATCH: $definingClass->$name doesn't answer a boolean")
+    requireLocals(ICON_PATCH, 1)
+    addInstructionsWithLabels(
+        0,
+        """
+            invoke-static {}, $CHATS_IN_MESSENGER
+            move-result v0
+            if-eqz v0, :stay
+            const/4 v0, 0x0
+            return v0
+            :stay
+            invoke-static {}, $CHATS_STAY_IN_FACEBOOK
+            move-result v0
+            if-eqz v0, :facebook
+            const/4 v0, 0x1
+            return v0
+        """,
+        ExternalLabel("facebook", getInstruction(0)),
+    )
+}
+
+/**
  * First thing in Facebook's call question (CallRouteAnchors.kt): hand the extension the context,
  * copied down into v0, and answer false while it says the call stays in Facebook, so the router
  * starts Facebook's own call screen. Otherwise the question runs from its own first instruction.
@@ -383,6 +445,44 @@ internal fun MutableMethod.openInCopyFirst(link: Int?) {
             if-eqz v0, :facebook
             return-void
         """, ExternalLabel("facebook", getInstruction(0)))
+}
+
+/**
+ * Just before Facebook's Get Messenger screen lays itself out (#614), when Facebook's own start of
+ * Messenger there started nothing: hand the extension the screen, and return before the layout on
+ * its word. The start's answer is 0 whenever the extension is asked, so its answer goes in the same
+ * register and a no leaves it 0, as Facebook had it.
+ */
+internal fun MutableMethod.leaveDiodeFirst(at: DiodeLayout) {
+    addInstructionsWithLabels(
+        at.layout,
+        """
+            if-nez v${at.started}, :layout
+            invoke-static { v${at.screen} }, $LEAVE_DIODE
+            move-result v${at.started}
+            if-eqz v${at.started}, :layout
+            return-void
+        """,
+        ExternalLabel("layout", getInstruction(at.layout)),
+    )
+}
+
+/**
+ * Just before Facebook's Get Messenger screen starts Messenger itself (#614): hand the extension the
+ * start's context and intent, and return before the start on its word. The extension's answer goes
+ * in the start's own answer register, which the start writes over when it runs.
+ */
+internal fun MutableMethod.leaveDiodeBeforeSignIn(at: DiodeStart, started: Int) {
+    addInstructionsWithLabels(
+        at.call,
+        """
+            invoke-static { v${at.context}, v${at.intent} }, $LEAVE_DIODE_BEFORE_SIGN_IN
+            move-result v$started
+            if-eqz v$started, :start
+            return-void
+        """,
+        ExternalLabel("start", getInstruction(at.call)),
+    )
 }
 
 internal fun MutableMethod.keepCallInFacebookFirst() {

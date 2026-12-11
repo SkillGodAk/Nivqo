@@ -215,8 +215,11 @@ class HomeSources(
     var localBundleUpdateUid by mutableStateOf<Int?>(null)
 
     /** Downloads the patch updates a check left to the user, as the user asked for them. */
-    fun downloadPendingUpdates() {
-        coroutineScope.launch { patchBundleRepository.updateCheckAndAwait(allowUnsafeNetwork = true) }
+    fun downloadPendingUpdates(uids: Set<Int>) {
+        val bundles = patchBundleRepository.sources.value.filterIsInstance<RemotePatchBundle>()
+            .filter { it.enabled && it.uid in uids }
+        if (bundles.isEmpty()) return
+        coroutineScope.launch { patchBundleRepository.update(*bundles.toTypedArray(), allowUnsafeNetwork = true) }
     }
 
     /**

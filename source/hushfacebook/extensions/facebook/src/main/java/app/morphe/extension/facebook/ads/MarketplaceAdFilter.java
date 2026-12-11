@@ -9,8 +9,11 @@ import androidx.annotation.Nullable;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
@@ -152,6 +155,60 @@ public final class MarketplaceAdFilter {
 
     /** Where the response hooks report under the patch's family. */
     static final String SEARCH_ANSWER = "Marketplace search answer";
+
+    /** The report's name for a home feed answer read with Hide the Marketplace feed on (#643). */
+    static final String FEED_ANSWER = "Marketplace feed answer";
+
+    /** What the home feed's queries are named for, after {@link #MARKETPLACE}. */
+    static final String HOME_FEED = "HomeFeed";
+
+    /**
+     * What the home's own queries are named for, after {@link #MARKETPLACE}: its answer and the one
+     * pull to refresh asks for (MarketplacePlainHomeAppCsbRefetchQuery on the S22, 588).
+     */
+    static final String HOME_APP = "PlainHomeApp";
+
+    /** The home's other query in 588's assets (MarketplaceHomeQueryConfigs.json). */
+    static final String HOME_QUERY = "MarketplaceHomeQuery";
+
+    /**
+     * What the queries of the highlights over the home's feed are named for, after {@link
+     * #MARKETPLACE}: MarketplaceSurfaceHighlightsSurfaceQuery when the home opens and
+     * MarketplaceSurfaceHighlightsRefetchQuery, the only one a pull to refresh sent (S22, 588,
+     * 2026-12-02). Six listings stood over Today's picks while both went unread (#643).
+     */
+    static final String HIGHLIGHTS = "SurfaceHighlights";
+
+    /**
+     * Marketplace's client cache check (#643, round 3). Facebook sent it only with Hide the
+     * Marketplace feed on, after the home's own answer came back without its listings and before
+     * four listings stood under Today's picks, while every other home answer had been emptied (S22,
+     * 588, 2026-12-02; the control run never asked for it). Its answer is read like the home's own.
+     */
+    static final String CACHE_CHECK = "MarketplaceClientCacheInvalidationQuery";
+
+    /** What a held key goes in RelayPrefetcher's list with, so it matches nothing Relay asks for. */
+    static final String HELD_KEY = " (held back by Hide the Marketplace feed)";
+
+    /**
+     * The starts of the keys Facebook saves Marketplace's home under in React Native's storage, each
+     * followed by the account's id (588 `LX/0BZw;-><init>` names all three). Today's picks is drawn
+     * from that copy on a fresh open before any answer comes in, and the warmup sends the client
+     * cache check for the listings in it (#643, round 5). Round 5c adds the prefetch and fnl copies of
+     * the top picks: with the first three held, six listings still stood over Today's picks, read from
+     * marketplace_prefetch_home_top_picks_item_cache_key_ right before the cache check asked about
+     * them (S22, 588, 2026-12-03). The fnl key is built in the same place as the other top picks copies.
+     */
+    static final String[] SAVED_HOMES = {
+            "marketplace_unified_home_cache_v1_",
+            "marketplace_home_top_picks_item_cache_key_",
+            "marketplace_home_prefetch_disk_cache_manifest_key_",
+            "marketplace_prefetch_home_top_picks_item_cache_key_",
+            "marketplace_fnl_home_top_picks_item_cache_key_",
+    };
+
+    /** Where reading Facebook's saved home reports under the patch's family. */
+    static final String SAVED_HOME = "Marketplace saved home";
 
     /** Where the listing date reports under the patch's family. */
     static final String LISTING_DATE = "Marketplace listing date";
@@ -297,11 +354,18 @@ public final class MarketplaceAdFilter {
             MarketplaceResponseDiagnostics.piece(piece, trackingName, request);
             if (MarketplaceListingAge.listingPage(trackingName)) return listingPiece(piece, request);
             String query = searchQuery(trackingName);
-            if (query == null) return piece;
+            String feed = query == null ? homeQuery(trackingName) : null;
+            if (query == null && feed == null) return piece;
             synchronized (answers) {
-                answer = answers.get(request);
-                if (answer == null) {
-                    answer = newAnswer(query);
+                if (answers.containsKey(request)) {
+                    answer = answers.get(request);
+                    // A home feed answer that began with its switch off goes on unread to its end.
+                    if (answer == null) return piece;
+                } else if (feed != null && !hidesFeed()) {
+                    answers.put(request, null);
+                    return piece;
+                } else {
+                    answer = feed != null ? newFeedAnswer(feed) : newAnswer(query);
                     answers.put(request, answer);
                 }
             }
@@ -330,8 +394,9 @@ public final class MarketplaceAdFilter {
                 return rest == null ? read : read + rest;
             }
             String query = searchQuery(trackingName);
-            if (query == null) return text;
-            MarketplaceSearchAds.Answer answer = newAnswer(query);
+            String feed = query == null ? homeQuery(trackingName) : null;
+            if (query == null && (feed == null || !hidesFeed())) return text;
+            MarketplaceSearchAds.Answer answer = feed != null ? newFeedAnswer(feed) : newAnswer(query);
             String read = answer.read(text);
             String rest = answer.rest();
             return rest.isEmpty() ? read : read + rest;
@@ -397,6 +462,130 @@ public final class MarketplaceAdFilter {
         }
     }
 
+    /**
+     * Injection point, first thing in React Native's RelayPrefetcher module where it hands Relay an
+     * answer Facebook fetched ahead of time. [queryHash] is the module's key for it, which names
+     * the query ("_SKIP_QUERY_PARAMS_MarketplacePlainHomeAppQuery"). Whether to answer as if nothing
+     * was fetched under it, so Relay fetches the query itself and its answer passes the response
+     * hooks: yes for a Marketplace home query while Hide the Marketplace feed is on (#643). The home
+     * fetched ahead never passed them, so its listings filled Today's picks. Never throws.
+     */
+    public static boolean holdsPrefetch(@Nullable String queryHash) {
+        try {
+            String query = heldPrefetch(queryHash);
+            if (query == null) return false;
+            log("held back the " + query + " answer fetched ahead, so Marketplace asks for it again.");
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, FEED_ANSWER, failure);
+            return false;
+        }
+    }
+
+    /**
+     * Injection point, in the same module right before it lists the key of an answer it fetched
+     * ahead. Answers [queryHash] itself, or for one {@link #holdsPrefetch} holds back, a key Relay
+     * doesn't know, so it never waits on that answer either. Never throws.
+     */
+    @Nullable
+    public static String prefetchedId(@Nullable String queryHash) {
+        try {
+            return heldPrefetch(queryHash) == null ? queryHash : queryHash + HELD_KEY;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, FEED_ANSWER, failure);
+            return queryHash;
+        }
+    }
+
+    /**
+     * Injection point, in both stores Facebook keeps Marketplace's home in: React Native's storage,
+     * where it reads each key it was asked for into its query (588 `LX/0AWa;->run`, behind
+     * AsyncStorageModule.multiGet and the Marketplace warmup's own read), and first thing in the
+     * getter of Marketplace's own disk cache (588 `LX/0BPW;->A01`, behind PrimedStorageModule.getItem
+     * and the warmup's read when Facebook's flag sends it there), whose keys carry a
+     * "MarketplaceDiskCache:" start. Answers [key] itself, or for a key Facebook saves Marketplace's
+     * home under while Hide the Marketplace feed is on, one with nothing saved under it, so the read
+     * answers the key as missing. Every answer the home's screen then gets passes the response
+     * hooks, so a fresh open no longer draws Today's picks from the copy saved last time (#643).
+     * Never throws.
+     */
+    @Nullable
+    public static String storedKey(@Nullable String key) {
+        try {
+            String saved = savedHome(key);
+            if (saved == null) {
+                noteReadAsItWas(key);
+                return key;
+            }
+            if (!inBuild() || !hidesFeed()) return key;
+            HookStatus.bound(FamilyNames.SPONSORED_MARKETPLACE, SAVED_HOME);
+            log("left Facebook's saved home (" + saved + ") unread, so Today's picks waits for an answer.");
+            return key + HELD_KEY;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, SAVED_HOME, failure);
+            return key;
+        }
+    }
+
+    /**
+     * Notes, once each and only while the feed is hidden, a Marketplace key either store read as it
+     * was, its digits left out: what a device check reads to find a copy of the home no prefix
+     * names yet.
+     */
+    private static void noteReadAsItWas(@Nullable String key) {
+        if (key == null || readAsItWas.size() >= NOTED_KEYS) return;
+        int name = key.lastIndexOf(':') + 1;
+        if (!key.regionMatches(true, 0, "marketplace", 0, 11)
+                && !key.regionMatches(true, name, "marketplace", 0, 11)) return;
+        if (!inBuild() || !hidesFeed()) return;
+        String shown = key.replaceAll("[0-9]+", "#");
+        if (readAsItWas.add(shown)) log("read " + shown + " as it was.");
+    }
+
+    /** The Marketplace keys {@link #noteReadAsItWas} has noted, digits left out. */
+    private static final Set<String> readAsItWas = Collections.synchronizedSet(new HashSet<>());
+    /** How many such keys get noted at most. */
+    private static final int NOTED_KEYS = 32;
+
+    /**
+     * The start of [key] from {@link #SAVED_HOMES}, without the account's id, else null. A key under
+     * a store's own start, like the disk cache's "MarketplaceDiskCache:", is read after its last
+     * colon.
+     */
+    @Nullable
+    static String savedHome(@Nullable String key) {
+        if (key == null) return null;
+        String name = key.substring(key.lastIndexOf(':') + 1);
+        if (!name.startsWith("marketplace_")) return null;
+        for (String saved : SAVED_HOMES) {
+            if (name.startsWith(saved)) return saved;
+        }
+        return null;
+    }
+
+    /** The home query [queryHash] names, when it's held back right now, else null. */
+    @Nullable
+    private static String heldPrefetch(@Nullable String queryHash) {
+        if (queryHash == null || !inBuild()) return null;
+        String query = prefetchedQuery(queryHash);
+        if (query == null || !hidesFeed()) return null;
+        return query;
+    }
+
+    /**
+     * The Marketplace home query [queryHash] names, else null: the run of letters and digits from
+     * "Marketplace" on, when it's one whose answers {@link #homeQuery} reads.
+     */
+    @Nullable
+    static String prefetchedQuery(String queryHash) {
+        int start = queryHash.indexOf(MARKETPLACE);
+        if (start < 0) return null;
+        int end = start;
+        while (end < queryHash.length() && Character.isLetterOrDigit(queryHash.charAt(end))) end++;
+        String query = queryHash.substring(start, end);
+        return homeQuery(RELAY + query) != null ? query : null;
+    }
+
     /** A listing page answer's reading, or null when the listing date is switched off. */
     @Nullable
     private static MarketplaceListingAge.Answer newListingAnswer() {
@@ -432,6 +621,63 @@ public final class MarketplaceAdFilter {
         HookStatus.bound(FamilyNames.SPONSORED_MARKETPLACE, SEARCH_ANSWER);
         return new MarketplaceSearchAds.Answer(query, switchedOn(),
                 advancedSearch() ? MarketplaceSearchSyntax.active() : null);
+    }
+
+    /**
+     * A home answer's reading (#643), only made while Hide the Marketplace feed is on: a home feed
+     * answer loses every result, while the home's own answer, which also carries what isn't a
+     * listing, loses only its listings.
+     */
+    private static MarketplaceSearchAds.Answer newFeedAnswer(String query) {
+        HookStatus.invoked(FamilyNames.SPONSORED_MARKETPLACE);
+        RuntimeException failure = failNextForTests;
+        if (failure != null) {
+            failNextForTests = null;
+            throw failure;
+        }
+        HookStatus.bound(FamilyNames.SPONSORED_MARKETPLACE, FEED_ANSWER);
+        if (homeFeedQuery(RELAY + query) == null) return MarketplaceSearchAds.Answer.listingsOnly(query);
+        return new MarketplaceSearchAds.Answer(query, false, null, true);
+    }
+
+    /**
+     * Whether Marketplace's home feed comes without its listings (#643). Out while paused or
+     * before the settings are ready.
+     */
+    static boolean hidesFeed() {
+        try {
+            return Utils.settingsReady() && !HushfacebookPause.isPaused() && Settings.HIDE_MARKETPLACE_FEED.get();
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, "feed switch read", failure);
+            return false;
+        }
+    }
+
+    /**
+     * The query's name when [trackingName] is one of the Marketplace home feed's, the head of its
+     * listings, their next pages and its themed rows alike, else null.
+     */
+    @Nullable
+    static String homeFeedQuery(@Nullable String trackingName) {
+        String query = marketplaceQuery(trackingName);
+        if (query == null || !query.startsWith(MARKETPLACE + HOME_FEED) || query.endsWith(MUTATION)) return null;
+        return query;
+    }
+
+    /**
+     * The query's name when [trackingName] is one of Marketplace's home queries whose answers carry
+     * listings: the home feed's ({@link #homeFeedQuery}), the home's own and the pull-to-refresh
+     * one that asks for it again, {@link #HOME_QUERY}, the highlights' ({@link #HIGHLIGHTS}) and
+     * the client cache check ({@link #CACHE_CHECK}). Else null.
+     */
+    @Nullable
+    static String homeQuery(@Nullable String trackingName) {
+        String feed = homeFeedQuery(trackingName);
+        if (feed != null) return feed;
+        String query = marketplaceQuery(trackingName);
+        if (query == null || query.endsWith(MUTATION)) return null;
+        return query.startsWith(MARKETPLACE + HOME_APP) || query.startsWith(MARKETPLACE + HIGHLIGHTS)
+                || query.equals(HOME_QUERY) || query.equals(CACHE_CHECK) ? query : null;
     }
 
     /**

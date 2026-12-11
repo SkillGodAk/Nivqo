@@ -15,7 +15,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.os.SystemClock;
@@ -36,7 +35,6 @@ import org.robolectric.shadows.ShadowSystemClock;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-import app.morphe.extension.facebook.misc.FacebookSignature;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
 import app.morphe.extension.shared.SettingsContextRule;
@@ -155,35 +153,16 @@ public class MessengerIconTest {
                 + MessengerIcon.CHATS_REFUSED + " 1", statusLine());
     }
 
-    /**
-     * Off, a Messenger under Meta's package name that carries none of Meta's certificates, as
-     * HushMessenger installed in Meta's place does, opens from its launcher entry anyway: Facebook
-     * turns that one down and the icon did nothing (#292). Meta's own Messenger, one whose signers
-     * can't be read, and a long press stay Facebook's.
-     */
     @Test
-    public void offAReSignedMessengerStillOpens() {
-        Signature resigned = new Signature("0a0b0c0d");
-        MessengerIconForTests.install(resigned);
+    public void aResignedMessengerDoesNotChangeTheOffRoute() {
+        MessengerIconForTests.install(new Signature("0a0b0c0d"));
         assertTrue(MessengerIcon.open(app, false));
         Intent started = MessengerIconForTests.nextStarted();
-        assertNotNull("nothing was started", started);
-        assertEquals(MessengerIconForTests.HOME, started.getComponent());
-        assertTrue("Messenger doesn't get a task of its own",
-                (started.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);
-        assertEquals(FamilyNames.MESSENGER_ICON + ": invoked 1, 0 found, 0 missing. Counted: "
-                + MessengerIcon.OPENED_RESIGNED + " 1", statusLine());
-
-        PackageInfo katana = new PackageInfo();
-        katana.packageName = "com.facebook.katana";
-        MessengerIconForTests.install(FacebookSignature.fbnsSigners(katana, new Signature[0])[0]);
-        assertFalse("Meta's Messenger was taken from Facebook", MessengerIcon.open(app, false));
-        MessengerIconForTests.install();
-        assertFalse("unreadable signers were taken as re-signed", MessengerIcon.open(app, false));
-        assertNull("something was started", MessengerIconForTests.nextStarted());
-
-        MessengerIconForTests.install(resigned);
-        assertFalse("a long press opened Messenger", MessengerIcon.open(app, true));
+        assertNotNull("Facebook Chats was not started", started);
+        assertEquals(app.getPackageName(), started.getComponent().getPackageName());
+        assertEquals("com.facebook.messaginginblue.inbox.activities.InboxActivity",
+                started.getComponent().getClassName());
+        assertFalse("a long press opened an activity", MessengerIcon.open(app, true));
         assertNull(MessengerIconForTests.nextStarted());
     }
 
@@ -280,34 +259,17 @@ public class MessengerIconTest {
         assertFalse(MessengerIcon.isFacebookCopy(null));
     }
 
-    /**
-     * Off, a copy of Facebook opens a copy of Messenger installed beside Meta's, the one Facebook
-     * would hand the tap to (#595). Facebook under its own name, and a copy with no Messenger copy or
-     * with only the copy and no Meta's Messenger, leave the tap to Facebook.
-     */
     @Test
-    public void offACopyOfFacebookOpensTheMessengerCopyOverMetas() {
+    public void theOffRouteOpensChatsInTheRunningFacebookCopy() {
         Context copy = running("com.facebook.katana.hush");
         MessengerIconForTests.install();
-        assertFalse("Meta's Messenger alone was taken from Facebook", MessengerIcon.open(copy, false));
-        assertNull("something was started", MessengerIconForTests.nextStarted());
-
         MessengerIconForTests.installLauncher(MessengerIconForTests.CLONE_HOME);
-        assertFalse("Facebook under its own name lost the tap",
-                MessengerIcon.open(running(MessengerIcon.FACEBOOK), false));
-        assertNull("something was started", MessengerIconForTests.nextStarted());
         assertTrue(MessengerIcon.open(copy, false));
         Intent started = MessengerIconForTests.nextStarted();
-        assertNotNull("nothing was started", started);
-        assertEquals(MessengerIconForTests.CLONE_HOME, started.getComponent());
-        assertEquals(FamilyNames.MESSENGER_ICON + ": invoked 3, 0 found, 0 missing. Counted: "
-                + MessengerIcon.OPENED_COPY + " 1", statusLine());
-        assertFalse("a long press opened the copy", MessengerIcon.open(copy, true));
-        assertNull(MessengerIconForTests.nextStarted());
-
-        MessengerCardForTests.uninstall();
-        assertFalse("the copy was opened where Facebook shows its own Chats", MessengerIcon.open(copy, false));
-        assertNull("something was started", MessengerIconForTests.nextStarted());
+        assertNotNull("the copy did not start its own Chats", started);
+        assertEquals(copy.getPackageName(), started.getComponent().getPackageName());
+        assertEquals("com.facebook.messaginginblue.inbox.activities.InboxActivity",
+                started.getComponent().getClassName());
     }
 
     /** A context answering [packageName] as the running app's package, the rest from the test app. */
