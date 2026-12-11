@@ -39,10 +39,10 @@ interface PatchBundleDao {
 
     /** The uid a removed source of the endpoint [source] had, so adding it back finds its selections. */
     @Query(
-        "SELECT uid FROM patch_bundles WHERE removed = 1 AND source = :source COLLATE NOCASE" +
+        "SELECT uid FROM patch_bundles WHERE removed = 1 AND uid != :excludedUid AND source = :source COLLATE NOCASE" +
                 " ORDER BY updated_at DESC LIMIT 1"
     )
-    suspend fun removedUidOf(source: String): Int?
+    suspend fun removedUidOf(source: String, excludedUid: Int): Int?
 
     @Query("SELECT name, display_name, version, source, enabled, sort_order, created_at, updated_at FROM patch_bundles WHERE uid = :uid AND removed = 0")
     suspend fun getProps(uid: Int): PatchBundleProperties?

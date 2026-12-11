@@ -9,8 +9,8 @@ Nivqo 是第三方衍生與整合專案。以下列出主要上游來源。
 ### HushFacebook
 
 - Upstream: https://github.com/SysAdminDoc/HushFacebook
-- Nivqo 主要修改：完整繁體中文化與介面語言選擇；Facebook → Messenger 跳轉改採上游正式 `Open the Messenger app` 實作
-- 同步上游正式 Release：v0.6.0 / commit 22ae40c9c4ab574c0b36caed28b31ae608359446
+- Nivqo 主要修改：完整繁體中文化與介面語言選擇；Facebook 頂部 Messenger 按鈕可在外部 Messenger 與 Facebook 內建聊天室之間切換
+- 同步上游正式 Release：`v0.27.0` / commit `382ed32081de4cceae085ce058600b166c4fa302`
 - 更新政策：預設只同步正式 Release／Tag；上游 main、未發版 commit 與 prerelease 不自動納入。
 - 原始授權與 NOTICE 保留於 `source/hushfacebook`
 
@@ -18,33 +18,11 @@ Nivqo 是第三方衍生與整合專案。以下列出主要上游來源。
 
 - Upstream: https://github.com/SysAdminDoc/HushMessenger
 - Nivqo 主要修改：完整繁體中文化與介面語言選擇；設定入口改採上游正式 Menu 列 / Patch 控制 / 可隱藏 app drawer icon，不再保留舊 Nivqo 自製 SettingsEntry
-- 同步上游正式 Release：`v0.14.0` / commit `c3d91c8200337cd826c2c92ef06e1f9c261f8e62`
+- 同步上游正式 Release：`v0.32.0` / commit `c3c1d4e6045301f17cc33679899ec0cbed45659c`
 - 更新政策：預設只同步正式 Release／Tag；上游 `main`、未發版 commit 與 prerelease 不自動納入。
 - 原始授權與 NOTICE 保留於 `source/hushmessenger`
 
-目前 Nivqo 同步的 Messenger `580.0.0.49.91` arm64 支援 build：
-
-- `346013354`
-- `346013355`
-- `346013356`
-- `346013357`
-- `346013358`
-- `346013359`
-- `346013370`
-- `346013372`
-- `346013374`
-- `346013375`
-- `346013387`
-- `346013391`
-- `346013394`
-- `346013423`
-- `346013427`
-- `346013440`
-- `346013441`
-- `346013442`
-- `346013443`
-- `346013444`
-- `346013445`
+Messenger 目標版本為 `588.1.0.66.98`。支援的 versionCode 以 `source/hushmessenger/patches/src/main/kotlin/app/hushmessenger/patches/MessengerTarget.kt` 為準。
 
 ## Morphe
 
@@ -58,10 +36,10 @@ Nivqo Manager 基於 Morphe Manager 與其相關元件。
 - JADB: `source/jadb`
 
 
-Current Nivqo Manager sync:
+本機專案同步的正式版本
 
-- Morphe Manager `v1.33.0` / upstream main `2d9e7f65af9e03370650d7840d20a47096def3be`
-- Morphe Patcher `v1.15.0` / upstream `524b9d8de5c2ec8f8cea0022cbce9a026d098679`
+- Morphe Manager `v2.10.2` / commit `8e4bd6b53f02f7a1140de6d44a26e3e7e5d195c8`
+- Morphe Patcher `v2.8.2` / commit `b3ec1e5994373d952c22a72942fab29b100cf672`
 
 Nivqo 使用獨立品牌與 package `app.nivqo.manager`，用來清楚區分本專案與原始 Morphe 版本。
 

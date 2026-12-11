@@ -903,8 +903,10 @@ class PatchBundleRepository(
         // one avoids the uids of removed sources too, whose rows would otherwise come along
         val resolvedUid = uid
             ?: source.takeIf { it is Source.Remote || it is Source.GitHubPullRequest }
-                ?.let { dao.removedUidOf(it.toString()) }
-            ?: dao.allUids().toSet().let { taken -> generateSequence { generateUid() }.first { it !in taken } }
+                ?.let { dao.removedUidOf(it.toString(), DEFAULT_SOURCE_UID) }
+            ?: dao.allUids().toSet().let { taken ->
+                generateSequence { generateUid() }.first { it != DEFAULT_SOURCE_UID && it !in taken }
+            }
         val existingProps = dao.getProps(resolvedUid)
         val normalizedDisplayName = displayName?.takeUnless { it.isBlank() }
             ?: existingProps?.displayName?.takeUnless { it.isBlank() }
